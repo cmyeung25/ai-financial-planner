@@ -2,6 +2,8 @@
 
 2026-11-21 分階段財務規劃與分類月度收支更新：source 加入顧問理解／逐步整理／按月盤點／確定性分析的互動指引，分類預算及實際記錄、PlanRevision 快照引用、唯讀分類差額和明確確認的 Canvas 批次保存。對話中清楚提供的分類金額可按精確原句預填，不能核對就不預填，且不會因預填而寫入資料。Store v11 → v12 migration 不拆解舊五欄收支。此更新只屬 source/documentation，尚未 typecheck、build、測試、HTTP/Canvas walkthrough、live-model 或 finance review；此前所有證據不覆蓋這批改動。
 
+2026-11-21 as-is-first 規劃入口更新：首頁開場白明確說明全面規劃先了解目前財務狀況，首個快捷入口改為逐步整理現況；目標規劃 prompt 和 advisor contract 要求在個人化分析前先了解相關 as-is 資料，並區分實際開支與預算安排。產品／UX／驗收文件已同步。此為 source/documentation 更新，尚未 typecheck、build、測試、瀏覽器驗收、live-model 或 finance review；此前證據不覆蓋這批改動。
+
 2026-11-17 多計劃工作區更新：產品負責人要求為未來合成示範保留多個獨立計劃。已加入本機計劃索引、每計劃 JSON store、建立／列表／切換頁及舊分頁 scope check。修改過的 JS/MJS 檔案通過 `node --check` 語法核對；尚未執行測試、browser walkthrough、backup/restore exercise 或 crash recovery check。以下既有證據不覆蓋這項更新，不能據此宣稱多計劃功能通過驗收。
 
 2026-11-17 對話紀錄保存更新：按產品負責人明確要求，目前 source 為每個計劃另存完整可見聊天逐字紀錄，重新打開計劃時載入。成功且允許的近期回合可在目前同意條件下重建模型上下文；未完成／失敗回合和 session-note 回合只顯示於本機紀錄，不提供為模型上下文。現有計劃備份不包含 transcript。這只是 source 實作，尚未測試、browser walkthrough 或納入以下證據；下方歷史測試不驗證此功能。
