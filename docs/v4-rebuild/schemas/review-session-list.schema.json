@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://northstar.local/schemas/review-session-list-1.0.0.schema.json",
+  "title": "North Star Plan-wide ReviewSession list result",
+  "description": "The result payload returned by reviews.list and GET /api/reviews, excluding the outer planning envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "sessions", "page", "readOnly"],
+  "properties": {
+    "type": { "const": "review-session-list" },
+    "sessions": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/ReviewSession" }
+    },
+    "page": { "$ref": "#/$defs/Page" },
+    "readOnly": { "const": true }
+  },
+  "$defs": {
+    "Page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit", "hasMore", "nextCursor"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "hasMore": { "type": "boolean" },
+        "nextCursor": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["beforeStartedAt", "beforeReviewSessionId"],
+              "properties": {
+                "beforeStartedAt": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Timestamp" },
+                "beforeReviewSessionId": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Id" }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}

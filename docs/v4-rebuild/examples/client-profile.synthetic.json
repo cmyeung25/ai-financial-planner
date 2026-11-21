@@ -1,0 +1,206 @@
+{
+  "schemaVersion": "0.1.0",
+  "profileId": "prf_synthetic_household_01",
+  "createdAt": "2026-11-15T00:00:00+08:00",
+  "updatedAt": "2026-11-15T00:00:00+08:00",
+  "household": {
+    "scopeStatus": "partial",
+    "completenessStatus": "unknown",
+    "members": [
+      {
+        "memberId": "mem_synthetic_self",
+        "relationship": "self",
+        "planningInclusion": "included"
+      },
+      {
+        "memberId": "mem_synthetic_child",
+        "relationship": "child",
+        "planningInclusion": "unknown",
+        "ageObservation": {
+          "reportedAge": 4,
+          "unit": "months",
+          "asOf": "2026-11",
+          "certainty": "estimate",
+          "sourceRef": "turn_synthetic_01"
+        }
+      }
+    ]
+  },
+  "goals": [
+    {
+      "goalId": "goal_synthetic_housing",
+      "domain": "housing",
+      "description": "比較較大住屋與育兒開支的每月安排",
+      "priority": 1,
+      "targetAmount": null,
+      "targetDate": null,
+      "status": "user_confirmed",
+      "sourceRef": "turn_synthetic_01"
+    }
+  ],
+  "facts": [
+    {
+      "factId": "fact_synthetic_income",
+      "fieldId": "monthly_income",
+      "subjectId": null,
+      "valueState": "known",
+      "value": {
+        "amountMinor": 8000000,
+        "currency": "HKD"
+      },
+      "unit": "HKD cents per month",
+      "currency": "HKD",
+      "effectivePeriod": {
+        "kind": "monthly",
+        "validFrom": "2026-11",
+        "validTo": null
+      },
+      "certainty": "confirmed",
+      "source": {
+        "kind": "user_statement",
+        "sourceRef": "turn_synthetic_02"
+      },
+      "collectionStatus": "saved",
+      "ownerId": null,
+      "payerId": null,
+      "dataClass": "sensitive_financial",
+      "persistenceScope": "local_plan",
+      "recordedAt": "2026-11-15T00:00:00+08:00"
+    },
+    {
+      "factId": "fact_synthetic_current_rent",
+      "fieldId": "current_rent",
+      "subjectId": null,
+      "valueState": "known",
+      "value": {
+        "amountMinor": 2000000,
+        "currency": "HKD"
+      },
+      "unit": "HKD cents per month",
+      "currency": "HKD",
+      "effectivePeriod": {
+        "kind": "monthly",
+        "validFrom": "2026-11",
+        "validTo": null
+      },
+      "certainty": "estimate",
+      "source": {
+        "kind": "user_statement",
+        "sourceRef": "turn_synthetic_02"
+      },
+      "collectionStatus": "saved",
+      "ownerId": null,
+      "payerId": null,
+      "dataClass": "sensitive_financial",
+      "persistenceScope": "local_plan",
+      "recordedAt": "2026-11-15T00:00:00+08:00"
+    },
+    {
+      "factId": "fact_synthetic_commitments",
+      "fieldId": "monthly_commitments",
+      "subjectId": null,
+      "valueState": "known",
+      "value": {
+        "amountMinor": 2400000,
+        "currency": "HKD"
+      },
+      "unit": "HKD cents per month",
+      "currency": "HKD",
+      "effectivePeriod": {
+        "kind": "monthly",
+        "validFrom": "2026-11",
+        "validTo": null
+      },
+      "certainty": "estimate",
+      "source": {
+        "kind": "user_statement",
+        "sourceRef": "turn_synthetic_02"
+      },
+      "collectionStatus": "saved",
+      "ownerId": null,
+      "payerId": null,
+      "dataClass": "sensitive_financial",
+      "persistenceScope": "local_plan",
+      "recordedAt": "2026-11-15T00:00:00+08:00"
+    },
+    {
+      "factId": "fact_synthetic_care_education",
+      "fieldId": "care_education",
+      "subjectId": "mem_synthetic_child",
+      "valueState": "unknown",
+      "unit": "HKD cents per month",
+      "currency": "HKD",
+      "effectivePeriod": {
+        "kind": "monthly",
+        "validFrom": "2026-11",
+        "validTo": null
+      },
+      "certainty": "unknown",
+      "source": {
+        "kind": "user_statement",
+        "sourceRef": "turn_synthetic_03"
+      },
+      "collectionStatus": "validated",
+      "ownerId": null,
+      "payerId": null,
+      "dataClass": "sensitive_financial",
+      "persistenceScope": "local_plan",
+      "recordedAt": "2026-11-15T00:00:00+08:00"
+    },
+    {
+      "factId": "fact_synthetic_target_rent",
+      "fieldId": "target_rent",
+      "subjectId": null,
+      "valueState": "known",
+      "value": {
+        "amountMinor": 2500000,
+        "currency": "HKD"
+      },
+      "unit": "HKD cents per month",
+      "currency": "HKD",
+      "effectivePeriod": {
+        "kind": "monthly",
+        "validFrom": null,
+        "validTo": null
+      },
+      "certainty": "assumption",
+      "source": {
+        "kind": "user_statement",
+        "sourceRef": "turn_synthetic_04"
+      },
+      "collectionStatus": "candidate",
+      "ownerId": null,
+      "payerId": null,
+      "dataClass": "sensitive_financial",
+      "persistenceScope": "session_only",
+      "recordedAt": "2026-11-15T00:00:00+08:00"
+    }
+  ],
+  "analysisReadiness": [
+    {
+      "analysisId": "rent_childcare_monthly_scenario",
+      "status": "blocked",
+      "requiredFieldIds": [
+        "monthly_income",
+        "target_rent",
+        "monthly_commitments",
+        "care_education"
+      ],
+      "missingFieldIds": [
+        "care_education"
+      ],
+      "blockedReasons": [
+        "合成例中育兒及教育費仍未知，不能生成完整比較。",
+        "目前計算政策仍待財務審核。"
+      ],
+      "calcPolicyId": null
+    }
+  ],
+  "metadata": {
+    "locale": "zh-HK",
+    "defaultCurrency": "HKD",
+    "collectionProtocolVersion": "interview-proposal-0.1",
+    "domainSchemaVersion": "profile-proposal-0.1.0",
+    "profileRevisionId": "rev_synthetic_01"
+  }
+}

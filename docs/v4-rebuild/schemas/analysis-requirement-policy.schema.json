@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://northstar.local/schemas/analysis-requirement-policy-1.0.0.schema.json",
+  "title": "North Star Financial Data Requirement Policy",
+  "description": "Platform-managed policy for checking whether saved FinancialFacts, FinancialItems, and BalanceObservations cover either a holistic review or a Goal category. This does not authorize calculations or recommendations. No policy instances are currently approved or active.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["policyId", "version", "status", "scope", "fieldDictionary", "jurisdiction", "effectivePeriod", "approval", "requirements"],
+  "properties": {
+    "policyId": { "$ref": "#/$defs/Id" },
+    "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "status": { "type": "string", "enum": ["draft", "pending_review", "approved", "rejected", "retired"] },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "enum": ["goal_category", "holistic_review"] },
+        "goalCategory": { "type": "string", "enum": ["housing", "education", "retirement", "career", "caregiving", "emergency_reserve", "debt_reduction", "other", "unclassified"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "goal_category" } }, "required": ["kind"] },
+          "then": { "required": ["goalCategory"] },
+          "else": { "not": { "required": ["goalCategory"] } }
+        }
+      ]
+    },
+    "fieldDictionary": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/FieldDictionaryRef" }] },
+    "jurisdiction": {
+      "oneOf": [
+        { "type": "string", "pattern": "^[A-Z]{2}$" },
+        { "const": "jurisdiction_independent" }
+      ]
+    },
+    "effectivePeriod": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["validFrom", "validTo"],
+      "properties": {
+        "validFrom": { "$ref": "#/$defs/DateOrMonth" },
+        "validTo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/DateOrMonth" }] }
+      }
+    },
+    "approval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewerRef", "approvedAt", "evidenceRef"],
+      "properties": {
+        "reviewerRef": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "approvedAt": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "date-time" }] },
+        "evidenceRef": { "oneOf": [{ "type": "null" }, { "type": "string", "minLength": 1, "maxLength": 180 }] }
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "contains": { "properties": { "requiredness": { "const": "required" } }, "required": ["requiredness"] },
+      "items": { "$ref": "#/$defs/Requirement" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "approved" } }, "required": ["status"] },
+      "then": {
+        "properties": {
+          "approval": {
+            "properties": {
+              "reviewerRef": { "$ref": "#/$defs/Id" },
+              "approvedAt": { "type": "string", "format": "date-time" },
+              "evidenceRef": { "type": "string", "minLength": 1, "maxLength": 180 }
+            }
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "approval": {
+            "properties": {
+              "reviewerRef": { "type": "null" },
+              "approvedAt": { "type": "null" },
+              "evidenceRef": { "type": "null" }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "requirements": {
+            "contains": { "properties": { "dataKind": { "const": "financial_fact" } }, "required": ["dataKind"] }
+          }
+        },
+        "required": ["requirements"]
+      },
+      "then": { "properties": { "fieldDictionary": { "$ref": "#/$defs/FieldDictionaryRef" } } },
+      "else": { "properties": { "fieldDictionary": { "type": "null" } } }
+    }
+  ],
+  "$defs": {
+    "Id": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+    "FieldId": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+    "FieldDictionaryRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["dictionaryId", "version"],
+      "properties": {
+        "dictionaryId": { "$ref": "#/$defs/Id" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" }
+      }
+    },
+    "DateOrMonth": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12][0-9]|3[01]))?$" },
+    "Requirement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requirementId", "label", "requiredness", "minimumCount", "dataKind", "selector", "acceptedCertainty", "acceptedValidityStatuses"],
+      "properties": {
+        "requirementId": { "$ref": "#/$defs/Id" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "requiredness": { "type": "string", "enum": ["required", "optional"] },
+        "minimumCount": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "dataKind": { "type": "string", "enum": ["financial_fact", "financial_item", "balance_observation"] },
+        "selector": {
+          "oneOf": [
+            { "$ref": "#/$defs/FinancialFactSelector" },
+            { "$ref": "#/$defs/FinancialItemSelector" },
+            { "$ref": "#/$defs/BalanceObservationSelector" }
+          ]
+        },
+        "acceptedCertainty": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["confirmed", "estimate", "assumption"] }
+        },
+        "acceptedValidityStatuses": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "enum": ["within_declared_period", "no_declared_period"] }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "dataKind": { "const": "financial_fact" } }, "required": ["dataKind"] },
+          "then": {
+            "properties": {
+              "selector": { "$ref": "#/$defs/FinancialFactSelector" },
+              "acceptedCertainty": { "minItems": 1 },
+              "acceptedValidityStatuses": { "minItems": 1 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "dataKind": { "const": "financial_item" } }, "required": ["dataKind"] },
+          "then": {
+            "properties": {
+              "selector": { "$ref": "#/$defs/FinancialItemSelector" },
+              "acceptedCertainty": { "maxItems": 0 },
+              "acceptedValidityStatuses": { "maxItems": 0 }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "dataKind": { "const": "balance_observation" } }, "required": ["dataKind"] },
+          "then": {
+            "properties": {
+              "selector": { "$ref": "#/$defs/BalanceObservationSelector" },
+              "acceptedCertainty": { "minItems": 1 },
+              "acceptedValidityStatuses": { "maxItems": 0 }
+            }
+          }
+        }
+      ]
+    },
+    "FinancialFactSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fieldId", "scopeMode"],
+      "properties": {
+        "fieldId": { "$ref": "#/$defs/FieldId" },
+        "scopeMode": { "type": "string", "enum": ["plan_only", "any_scope"] }
+      }
+    },
+    "FinancialItemSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "category"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["asset", "liability", "income", "expense"] },
+        "category": { "type": "string", "enum": ["cash", "deposit", "investment", "property", "pension", "mortgage", "loan", "credit_card", "salary", "business", "rental", "interest", "housing", "education", "care", "living", "insurance", "tax", "other", "unclassified"] }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "asset" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["cash", "deposit", "investment", "property", "pension", "other", "unclassified"] } } } },
+        { "if": { "properties": { "kind": { "const": "liability" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["mortgage", "loan", "credit_card", "other", "unclassified"] } } } },
+        { "if": { "properties": { "kind": { "const": "income" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["salary", "business", "rental", "interest", "other", "unclassified"] } } } },
+        { "if": { "properties": { "kind": { "const": "expense" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["housing", "education", "care", "living", "insurance", "tax", "other", "unclassified"] } } } }
+      ]
+    },
+    "BalanceObservationSelector": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "category"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["asset", "liability"] },
+        "category": { "type": "string", "enum": ["cash", "deposit", "investment", "property", "pension", "mortgage", "loan", "credit_card", "other", "unclassified"] }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "asset" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["cash", "deposit", "investment", "property", "pension", "other", "unclassified"] } } } },
+        { "if": { "properties": { "kind": { "const": "liability" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["mortgage", "loan", "credit_card", "other", "unclassified"] } } } }
+      ]
+    }
+  }
+}

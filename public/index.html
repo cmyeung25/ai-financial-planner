@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-HK">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="ns-token" content="__NORTHSTAR_SESSION_TOKEN__">
+    <meta name="ns-plan" content="__NORTHSTAR_ACTIVE_PLAN_ID__">
+    <meta name="theme-color" content="#F4F7FA">
+    <title>North Star｜一起整理家庭金錢安排</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/design-tokens.css">
+    <link rel="stylesheet" href="/design-library.css">
+  <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/workspace.css">
+  </head>
+  <body>
+    <div class="app-shell workspace-shell" data-canvas-open="true">
+      <aside class="workspace-sidebar" id="workspace-sidebar" aria-label="計劃與對話導覽">
+        <a class="brand" href="/" aria-label="North Star 首頁">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span class="brand-copy">
+            <span class="brand-name">North Star</span>
+            <span class="brand-caption">財務規劃工作區</span>
+          </span>
+        </a>
+        <a class="sidebar-global-link" href="/plans"><span aria-hidden="true">▦</span>所有計劃</a>
+        <label class="sidebar-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="workspace-search" type="search" autocomplete="off" placeholder="搜尋計劃或對話" aria-label="搜尋計劃或目前計劃的對話">
+          <kbd>/</kbd>
+        </label>
+        <section class="sidebar-section plans-sidebar-section" aria-labelledby="sidebar-plans-heading">
+          <div class="sidebar-section-heading">
+            <h2 id="sidebar-plans-heading">切換計劃</h2>
+            <a href="/plans?create=1" class="sidebar-icon-link" aria-label="建立計劃" title="建立計劃">＋</a>
+          </div>
+          <div class="sidebar-plan-list" id="sidebar-plan-list" aria-live="polite">
+            <p class="sidebar-loading">正在讀取計劃…</p>
+          </div>
+          <a class="sidebar-view-all" id="sidebar-all-plans" href="/plans">查看所有計劃</a>
+        </section>
+        <section class="sidebar-current-plan" aria-labelledby="sidebar-current-plan-title">
+          <div class="sidebar-current-plan-heading">
+            <span class="sidebar-overline">目前計劃</span>
+          </div>
+          <strong id="sidebar-current-plan-title">載入中</strong>
+          <button class="ns-button ns-button--primary sidebar-new-conversation" id="new-conversation" type="button"><span aria-hidden="true">＋</span>新對話</button>
+          <div class="sidebar-list-heading"><span>最近對話</span><button class="sidebar-text-button" id="conversation-history-toggle" type="button" aria-expanded="false">查看全部</button></div>
+          <div class="sidebar-conversation-list" id="sidebar-conversation-list" aria-live="polite">
+            <p class="sidebar-loading">正在讀取對話…</p>
+          </div>
+          <button class="sidebar-memory-button" id="manage-plan-memory" type="button">
+            <span class="sidebar-memory-icon" aria-hidden="true">◈</span>
+            <span><strong>偏好與背景</strong><small>跨本計劃對話使用</small></span>
+          </button>
+        </section>
+        <div class="sidebar-bottom">
+          <span class="sidebar-local-state"><i aria-hidden="true"></i>資料保存在這部電腦</span>
+          <button class="sidebar-profile-button" id="platform-settings-open" type="button" aria-haspopup="dialog" aria-controls="platform-settings">
+            <span class="profile-mark" aria-hidden="true">N</span><span>設定與 AI 連接</span><span class="profile-gear" aria-hidden="true">⚙</span>
+          </button>
+        </div>
+      </aside>
+
+      <div class="workspace-scrim" id="workspace-scrim" hidden></div>
+      <div class="app-main">
+        <header class="workspace-topbar">
+          <button class="mobile-nav-toggle" id="sidebar-toggle" type="button" aria-label="開啟計劃導覽" aria-expanded="false">☰</button>
+          <div class="workspace-breadcrumb" aria-label="目前位置">
+            <a href="/plans" aria-label="所有計劃">所有計劃</a><span aria-hidden="true">/</span>
+            <strong id="active-plan-name">載入中</strong><span aria-hidden="true">/</span>
+            <span id="active-conversation-name">新對話</span>
+            <button class="conversation-rename-top" id="rename-conversation" type="button" aria-label="更改對話名稱" title="更改對話名稱">✎</button>
+          </div>
+          <div class="topbar-controls">
+            <span class="topbar-status"><span class="status-indicator" aria-hidden="true"></span><span>只保存在本機</span></span>
+            <button class="canvas-toggle ns-button ns-button--quiet" id="canvas-toggle" type="button" aria-expanded="true"><span aria-hidden="true">▤</span><span>Canvas</span></button>
+            <button class="mobile-nav-toggle canvas-close-toggle" id="canvas-close-toggle" type="button" aria-label="關閉 Canvas">×</button>
+          </div>
+        </header>
+
+      <dialog class="platform-settings" id="platform-settings" aria-labelledby="platform-settings-title">
+        <div class="settings-dialog-header">
+          <div>
+            <p class="settings-kicker">NORTH STAR</p>
+            <h2 id="platform-settings-title">設定</h2>
+          </div>
+          <button class="ns-button ns-button--quiet settings-close" id="platform-settings-close" type="button" aria-label="關閉設定">×</button>
+        </div>
+        <section class="settings-section" aria-labelledby="advisor-settings-title">
+          <div class="settings-section-heading">
+            <div>
+              <p class="settings-kicker">AI 助手</p>
+              <h3 id="advisor-settings-title">AI 助手設定</h3>
+            </div>
+            <span class="settings-status-mark" id="settings-status-mark" data-state="local" aria-hidden="true"><span></span></span>
+          </div>
+          <p class="settings-advisor-mode" id="settings-advisor-mode" role="status">離線示範助手</p>
+          <div class="chatgpt-connection-actions" id="chatgpt-connection-actions" hidden>
+            <p class="chatgpt-connection-status" id="chatgpt-connection-status" role="status">尚未連接 ChatGPT。</p>
+            <div class="settings-connection-buttons">
+              <button class="ns-button ns-button--primary" id="connect-chatgpt" type="button">連接 ChatGPT</button>
+              <button class="ns-button ns-button--quiet" id="disconnect-chatgpt" type="button" hidden>中斷 ChatGPT 連接</button>
+              <button class="ns-button ns-button--secondary" id="check-chatgpt-model" type="button" hidden>檢查 AI 是否可用</button>
+            </div>
+            <p class="settings-check-status" id="chatgpt-model-check-status" role="status" hidden></p>
+          </div>
+          <p class="settings-data-note" id="settings-data-note">目前使用示範助手；對話不會傳送到 AI 服務。</p>
+        </section>
+        <section class="settings-section chatgpt-consent-settings" id="chatgpt-consent-settings" aria-labelledby="chatgpt-consent-title" hidden>
+          <div class="settings-section-heading">
+            <div>
+              <p class="settings-kicker">是否傳送對話</p>
+              <h3 id="chatgpt-consent-title">把對話傳到 OpenAI</h3>
+            </div>
+          </div>
+          <label class="consent-setting-row" for="chatgpt-consent-setting">
+            <span>允許把對話傳到 OpenAI</span>
+            <input id="chatgpt-consent-setting" type="checkbox" checked aria-describedby="chatgpt-consent-setting-copy chatgpt-consent-setting-status">
+          </label>
+          <p class="consent-setting-copy" id="chatgpt-consent-setting-copy">預設開啟。每份計劃的多段對話、偏好與背景和財務資料都會留在這部電腦。開啟後，這次訊息、目前對話的近期內容和已確認的偏好與背景會傳到 OpenAI，並使用你的 ChatGPT 額度。關閉後，新訊息不會傳送；本機記錄仍會留在這部電腦。</p>
+          <p class="consent-setting-status" id="chatgpt-consent-setting-status" role="status">設定已開啟；連接 ChatGPT 後就會生效。</p>
+        </section>
+        <div class="settings-dialog-footer">
+          <span>North Star · 只在這部電腦</span>
+          <button class="ns-button ns-button--secondary" id="platform-settings-done" type="button">完成</button>
+        </div>
+      </dialog>
+
+      <dialog class="plan-memory-dialog" id="plan-memory-dialog" aria-labelledby="plan-memory-heading">
+        <div class="plan-memory-dialog-inner">
+          <header class="settings-dialog-header">
+            <div>
+              <p class="settings-kicker">PLAN MEMORY</p>
+              <h2 id="plan-memory-heading">偏好與背景</h2>
+            </div>
+            <button class="settings-close" id="plan-memory-close" type="button" aria-label="關閉計劃記憶">×</button>
+          </header>
+          <section class="settings-section plan-memory-intro">
+            <p>這些內容會在目前計劃的不同對話之間共用。只記下你希望助手記住的偏好或背景；它們不會當作已確認的財務數字。模型同意開啟時，助手會收到這些記憶。目前計劃備份不包括計劃記憶或對話逐字稿。</p>
+          </section>
+          <section class="plan-memory-list-section" aria-labelledby="plan-memory-list-heading">
+            <h3 id="plan-memory-list-heading">目前記住的內容</h3>
+            <div id="plan-memory-list" class="plan-memory-list" aria-live="polite"></div>
+          </section>
+          <form id="plan-memory-form" class="plan-memory-form">
+            <input type="hidden" id="plan-memory-id">
+            <label for="plan-memory-kind">記憶類別</label>
+            <select id="plan-memory-kind" required>
+              <option value="preference">偏好</option>
+              <option value="context">個人背景</option>
+            </select>
+            <label for="plan-memory-content">想讓助手記住甚麼</label>
+            <textarea id="plan-memory-content" rows="3" maxlength="800" required placeholder="例如：我比較重視每月安排穩定。"></textarea>
+            <div class="plan-memory-form-actions">
+              <button class="ns-button ns-button--quiet" id="plan-memory-edit-cancel" type="button" hidden>取消修改</button>
+              <button class="ns-button ns-button--primary" id="plan-memory-save" type="submit">記下這項內容</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+
+      <main class="workspace">
+        <section class="conversation-panel" aria-labelledby="conversation-heading">
+          <div class="conversation-intro">
+            <div class="conversation-heading-row">
+              <div><p class="conversation-kicker">財務策劃師</p><h1 id="conversation-heading">新對話</h1></div>
+              <span class="conversation-save-state" id="conversation-save-state"><i aria-hidden="true"></i>已保存在本機</span>
+            </div>
+            <p class="intro-copy">你可以從明確目標開始，也可以先檢視現況；未有方向時，亦可以慢慢整理。</p>
+            <label class="sr-only" for="conversation-picker">目前對話</label>
+            <select id="conversation-picker" class="conversation-picker-hidden" aria-label="切換對話"></select>
+          </div>
+
+          <div class="conversation-body">
+            <div class="message-list" id="message-list" aria-live="polite" aria-relevant="additions">
+              <article class="message assistant-message opening-message">
+                <div class="advisor-avatar" aria-hidden="true"><span class="avatar-star">✳</span></div>
+                <div class="message-content">
+                  <div class="message-meta"><strong>理財助手</strong><span>開始對話</span></div>
+                  <p>你好。開始財務規劃前，我會先陪你了解目前狀況：每月收入、近期實際開支、現有預算、資產、負債和家庭責任，再一起看目標和安排。不用一次答完，我們可以逐步整理。你想先從每月收入和主要開支開始，還是先說最近最想處理的事？</p>
+                </div>
+              </article>
+            </div>
+
+            <div class="example-prompts" id="example-prompts">
+              <p class="example-label">可以從這些方向開始</p>
+              <button class="prompt-chip" type="button" data-prompt="我想先整理目前財務現況。請先查看已保存資料，再逐步了解每月收入、主要實際開支、現有預算、資產、負債和家庭責任；每次整理一個相關部分，分清實際、預算、估算和未知，不要把未知當成零，也不要一次列出完整清單。"><span class="chip-spark" aria-hidden="true">✳</span>先整理財務現況<span class="chip-arrow" aria-hidden="true">↳</span></button>
+              <button class="prompt-chip" type="button" data-prompt="我有一個財務目標想規劃。請先了解目標，再查看已保存資料，逐步了解與它相關的目前財務狀況，釐清後才作個人化分析；確認前不要保存新目標。"><span class="chip-spark" aria-hidden="true">✳</span>我有個目標<span class="chip-arrow" aria-hidden="true">↳</span></button>
+              <button class="prompt-chip" type="button" data-prompt="我還未有清晰方向，想先了解目前財務現況。請先查看已保存資料，再從每月收入和主要開支開始帶我逐步整理。"><span class="chip-spark" aria-hidden="true">✳</span>我還未有方向<span class="chip-arrow" aria-hidden="true">↳</span></button>
+            </div>
+          </div>
+
+          <form class="composer" id="composer">
+            <label class="sr-only" for="intent-input">說說你最近在想甚麼</label>
+            <textarea id="intent-input" rows="1" maxlength="1200" placeholder="例如：最近有些迷惘，想先看看目前的財務狀況。" required></textarea>
+            <p class="composer-disclosure" id="composer-disclosure">對話會跟隨計劃記錄在這部電腦；目前沒有連接 AI。</p>
+            <div class="model-consent-control" id="model-consent-control" hidden>
+              <label class="model-consent-label" id="model-consent-label" for="model-consent">
+                <input id="model-consent" type="checkbox">
+                <span id="model-consent-copy">我同意把這次訊息、目前對話的近期內容和已確認的計劃記憶交給這部電腦上的 AI。取消勾選後，AI 會停止處理；本機記錄仍會留在這部電腦。</span>
+              </label>
+              <p class="model-consent-status" id="model-consent-status" role="status">還未同意；這部電腦上的 AI 不會收到資料。</p>
+            </div>
+            <div class="composer-tools">
+              <span class="composer-hint"><span class="key-hint">↵</span> 傳送 <span class="hint-separator">·</span> Shift + ↵ 換行</span>
+              <div class="composer-actions">
+              <button class="ns-button ns-button--quiet cancel-run" id="cancel-run" type="button" hidden>停止整理</button>
+              <button class="send-button ns-button ns-button--primary" type="submit" aria-label="傳送你的想法">
+                <span>開始整理</span><span class="send-arrow" aria-hidden="true">↗</span>
+              </button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <div class="canvas-dock" id="canvas-dock">
+          <nav class="canvas-nav" aria-label="計劃內容">
+            <button class="canvas-nav-item is-active" type="button" aria-pressed="true" data-canvas-view="summary"><span aria-hidden="true">◫</span><span>摘要</span></button>
+            <button class="canvas-nav-item" type="button" aria-pressed="false" data-canvas-view="goals"><span aria-hidden="true">◇</span><span>目標</span></button>
+            <button class="canvas-nav-item" type="button" aria-pressed="false" data-canvas-view="data"><span aria-hidden="true">▤</span><span>財務資料</span></button>
+            <button class="canvas-nav-item" type="button" aria-pressed="false" data-canvas-view="reviews"><span aria-hidden="true">◷</span><span>回訪</span></button>
+            <button class="canvas-nav-item" type="button" aria-pressed="false" data-canvas-view="projections"><span aria-hidden="true">⌁</span><span>未來影響</span></button>
+          </nav>
+          <aside class="canvas-panel" aria-labelledby="canvas-heading">
+            <div class="canvas-header">
+              <div class="canvas-header-main">
+                <div class="canvas-kicker"><span class="canvas-light" aria-hidden="true"></span> 目前計劃</div>
+                <div class="canvas-title-row">
+                  <h2 id="canvas-heading">計劃摘要</h2>
+                  <div class="canvas-compass" aria-hidden="true"><span>✳</span><i></i></div>
+                </div>
+              </div>
+            </div>
+            <div class="canvas-live-view" id="canvas-live-view" role="region" aria-labelledby="canvas-heading">
+              <div class="canvas-content" id="canvas-content" aria-live="polite" aria-atomic="false">
+                <section class="canvas-welcome">
+                  <div class="welcome-mark" aria-hidden="true">✳</div>
+                  <div class="welcome-copy">
+                    <h3>先說想做甚麼，再確認需要的資料。</h3>
+                    <p>需要時我會開表格；未知的資料會保持未知。</p>
+                  </div>
+                </section>
+              </div>
+              <details class="local-data-tools">
+                <summary>備份和還原資料</summary>
+                <p>備份包括計劃資料及更新記錄；不包括對話逐字稿和偏好與背景。</p>
+                <div class="data-tool-actions">
+                  <button class="ns-button ns-button--secondary" id="export-backup" type="button">下載備份</button>
+                  <label class="backup-file-label">選擇備份檔案<input id="import-backup" type="file" accept="application/json,.json"></label>
+                </div>
+                <div class="restore-status" id="restore-status" role="status" aria-live="polite"></div>
+              </details>
+              <div class="canvas-footer"><div class="footer-seal" aria-hidden="true">N</div><span>數值和分析會標示資料來源與限制。</span></div>
+            </div>
+            <section class="canvas-record-view" id="canvas-record-view" role="region" aria-labelledby="canvas-heading" aria-live="polite" hidden></section>
+          </aside>
+        </div>
+      </main>
+
+      <footer class="app-footer">
+        <span>NORTH STAR <i>·</i> 離線示範</span>
+        <span>示範資料 <b>／</b> 不是真實家庭資料</span>
+      </footer>
+      <div class="toast-region" id="toast-region" role="status" aria-live="polite"></div>
+      </div>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>
+

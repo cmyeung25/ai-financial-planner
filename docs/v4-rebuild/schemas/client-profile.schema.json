@@ -1,0 +1,622 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://northstar.local/schemas/client-profile-0.1.0.json",
+  "title": "North Star V4 Client Profile Proposal",
+  "description": "Proposed analysis-intake/profile snapshot for synthetic, candidate, and locally confirmed facts. Embedded goals are analysis-scoped signals, not canonical persistent Plan Goals; use financial-planning.schema.json for durable Goal lifecycle. Field-specific policy remains in the platform field registry.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "profileId",
+    "createdAt",
+    "updatedAt",
+    "household",
+    "goals",
+    "facts",
+    "analysisReadiness",
+    "metadata"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": "0.1.0"
+    },
+    "profileId": {
+      "type": "string",
+      "pattern": "^prf_[A-Za-z0-9_-]{8,64}$"
+    },
+    "createdAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "household": {
+      "$ref": "#/$defs/household"
+    },
+    "goals": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/goal"
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fact"
+      }
+    },
+    "analysisReadiness": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/analysisReadiness"
+      }
+    },
+    "metadata": {
+      "$ref": "#/$defs/profileMetadata"
+    }
+  },
+  "$defs": {
+    "household": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "scopeStatus",
+        "completenessStatus",
+        "members"
+      ],
+      "properties": {
+        "scopeStatus": {
+          "enum": [
+            "unknown",
+            "partial",
+            "confirmed"
+          ]
+        },
+        "completenessStatus": {
+          "enum": [
+            "unknown",
+            "partial",
+            "confirmed"
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/member"
+          }
+        }
+      }
+    },
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "memberId",
+        "relationship",
+        "planningInclusion"
+      ],
+      "properties": {
+        "memberId": {
+          "type": "string",
+          "pattern": "^mem_[A-Za-z0-9_-]{4,64}$"
+        },
+        "relationship": {
+          "enum": [
+            "self",
+            "partner",
+            "child",
+            "other"
+          ]
+        },
+        "planningInclusion": {
+          "enum": [
+            "unknown",
+            "included",
+            "excluded"
+          ]
+        },
+        "ageObservation": {
+          "$ref": "#/$defs/ageObservation"
+        }
+      }
+    },
+    "ageObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reportedAge",
+        "unit",
+        "certainty",
+        "sourceRef"
+      ],
+      "properties": {
+        "reportedAge": {
+          "type": "number",
+          "minimum": 0
+        },
+        "unit": {
+          "enum": [
+            "days",
+            "months",
+            "years"
+          ]
+        },
+        "asOf": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "certainty": {
+          "enum": [
+            "confirmed",
+            "estimate"
+          ]
+        },
+        "sourceRef": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "money": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "amountMinor",
+        "currency"
+      ],
+      "properties": {
+        "amountMinor": {
+          "type": "integer"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        }
+      }
+    },
+    "range": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "minimum",
+        "maximum"
+      ],
+      "properties": {
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        }
+      }
+    },
+    "effectivePeriod": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "validFrom",
+        "validTo"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "unknown",
+            "one_time",
+            "weekly",
+            "monthly",
+            "annual",
+            "dated_observation",
+            "range"
+          ]
+        },
+        "validFrom": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "validTo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "observedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "sourceRef"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "user_statement",
+            "user_record",
+            "document",
+            "system_derived"
+          ]
+        },
+        "sourceRef": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "fact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "factId",
+        "fieldId",
+        "subjectId",
+        "valueState",
+        "unit",
+        "currency",
+        "effectivePeriod",
+        "certainty",
+        "source",
+        "collectionStatus",
+        "ownerId",
+        "payerId",
+        "dataClass",
+        "persistenceScope",
+        "recordedAt"
+      ],
+      "properties": {
+        "factId": {
+          "type": "string",
+          "pattern": "^fact_[A-Za-z0-9_-]{4,64}$"
+        },
+        "fieldId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+        },
+        "subjectId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "valueState": {
+          "enum": [
+            "known",
+            "unknown",
+            "declined",
+            "not_applicable"
+          ]
+        },
+        "value": {
+          "oneOf": [
+            {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            {
+              "$ref": "#/$defs/money"
+            },
+            {
+              "$ref": "#/$defs/range"
+            }
+          ]
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "currency": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[A-Z]{3}$"
+        },
+        "effectivePeriod": {
+          "$ref": "#/$defs/effectivePeriod"
+        },
+        "certainty": {
+          "enum": [
+            "confirmed",
+            "estimate",
+            "assumption",
+            "unknown",
+            "declined"
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/source"
+        },
+        "collectionStatus": {
+          "enum": [
+            "heard",
+            "candidate",
+            "needs_clarification",
+            "validated",
+            "saved",
+            "superseded",
+            "rejected"
+          ]
+        },
+        "ownerId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "payerId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dataClass": {
+          "enum": [
+            "personal",
+            "financial",
+            "sensitive_financial"
+          ]
+        },
+        "persistenceScope": {
+          "enum": [
+            "session_only",
+            "local_plan"
+          ]
+        },
+        "recordedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "supersedesFactId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "valueState": {
+                "const": "known"
+              }
+            },
+            "required": [
+              "valueState"
+            ]
+          },
+          "then": {
+            "required": [
+              "value"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "valueState": {
+                "enum": [
+                  "unknown",
+                  "declined",
+                  "not_applicable"
+                ]
+              }
+            },
+            "required": [
+              "valueState"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "value"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "persistenceScope": {
+                "const": "session_only"
+              }
+            },
+            "required": [
+              "persistenceScope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "collectionStatus": {
+                "enum": [
+                  "candidate",
+                  "needs_clarification",
+                  "validated",
+                  "rejected"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "goal": {
+      "type": "object",
+      "description": "Goal signal captured in this profile snapshot only. Status describes profile intake; durable Plan Goal state and revisions are defined in financial-planning.schema.json.",
+      "additionalProperties": false,
+      "required": [
+        "goalId",
+        "domain",
+        "description",
+        "priority",
+        "status",
+        "sourceRef"
+      ],
+      "properties": {
+        "goalId": {
+          "type": "string",
+          "pattern": "^goal_[A-Za-z0-9_-]{4,64}$"
+        },
+        "domain": {
+          "enum": [
+            "cashflow",
+            "housing",
+            "care_education",
+            "debt",
+            "liquidity",
+            "investment",
+            "retirement",
+            "insurance",
+            "other"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "priority": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "targetAmount": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/money"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "targetDate": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "status": {
+          "enum": [
+            "candidate",
+            "user_confirmed",
+            "saved",
+            "completed",
+            "paused",
+            "discarded"
+          ]
+        },
+        "sourceRef": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "analysisReadiness": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analysisId",
+        "status",
+        "requiredFieldIds",
+        "missingFieldIds",
+        "blockedReasons",
+        "calcPolicyId"
+      ],
+      "properties": {
+        "analysisId": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "status": {
+          "enum": [
+            "not_requested",
+            "collecting",
+            "ready",
+            "blocked",
+            "deferred"
+          ]
+        },
+        "requiredFieldIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "missingFieldIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "blockedReasons": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "calcPolicyId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "profileMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "locale",
+        "defaultCurrency",
+        "collectionProtocolVersion",
+        "domainSchemaVersion",
+        "profileRevisionId"
+      ],
+      "properties": {
+        "locale": {
+          "type": "string",
+          "minLength": 2
+        },
+        "defaultCurrency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "collectionProtocolVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domainSchemaVersion": {
+          "type": "string",
+          "minLength": 1
+        },
+        "profileRevisionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    }
+  }
+}

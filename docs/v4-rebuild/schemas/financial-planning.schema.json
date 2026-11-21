@@ -1,0 +1,1193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://northstar.local/schemas/financial-planning-1.4.0.schema.json",
+  "title": "North Star V4 Financial Planning Domain Contract 1.4.0",
+  "description": "Canonical domain aggregate shape for Plan, Goals, reviews, financial records, categorized monthly budgets and actuals, and deterministic projection evidence. This is not the current local-store envelope.",
+  "$comment": "Planning enum identifiers and FinancialItem kind/category compatibility align with src/domain/financial-planning-taxonomy.mjs northstar-financial-planning-taxonomy@1.1.0. Monthly cashflow category IDs and budget/actual semantics align with src/domain/monthly-cashflow-planning.mjs northstar-monthly-cashflow-planning@1.0.0.",
+  "$ref": "#/$defs/PlanPlanningAggregate",
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160
+    },
+    "NonEmptyText": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2000
+    },
+    "SourceRef": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180
+    },
+    "IdempotencyKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "DateOrMonth": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])(-([0-2][0-9]|3[01]))?$"
+    },
+    "Month": {
+      "type": "string",
+      "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+    },
+    "Timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "Currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$"
+    },
+    "MinorUnits": {
+      "type": "string",
+      "pattern": "^-?(0|[1-9][0-9]*)$"
+    },
+    "NonNegativeMinorUnits": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "GoalDiscoveryState": {
+      "type": "string",
+      "enum": ["unrecorded", "not_discussed", "exploring", "none_for_now", "goal_led"]
+    },
+    "Source": {
+      "type": "string",
+      "enum": ["user_statement", "imported_user_record", "document", "system_derived"]
+    },
+    "Certainty": {
+      "type": "string",
+      "enum": ["confirmed", "estimate", "assumption", "unknown", "declined"]
+    },
+    "TemporalDate": {
+      "$ref": "#/$defs/DateOrMonth"
+    },
+    "Person": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "personId",
+        "relationship",
+        "planningInclusion",
+        "ageObservation",
+        "sourceRef",
+        "sourceLabel",
+        "createdAt"
+      ],
+      "properties": {
+        "personId": { "$ref": "#/$defs/Id" },
+        "relationship": { "type": "string", "enum": ["child", "partner"] },
+        "planningInclusion": { "type": "string", "enum": ["unknown", "included", "excluded"] },
+        "ageObservation": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["amount", "unit", "precision", "asOf"],
+              "properties": {
+                "amount": { "type": "string", "pattern": "^[1-9][0-9]{0,2}$" },
+                "unit": { "type": "string", "enum": ["months", "years"] },
+                "precision": { "type": "string", "enum": ["stated", "approximate"] },
+                "asOf": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Timestamp" }] }
+              }
+            }
+          ]
+        },
+        "sourceRef": { "$ref": "#/$defs/SourceRef" },
+        "sourceLabel": { "$ref": "#/$defs/NonEmptyText" },
+        "createdAt": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+    "Plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planId",
+        "currency",
+        "createdAt",
+        "activeRevisionId",
+        "revisionNumber",
+        "scopeStatus",
+        "householdCompleteness",
+        "goalDiscoveryState",
+        "goalDiscoveryStateUpdatedAt",
+        "schemaVersion",
+        "calcPolicyId"
+      ],
+      "properties": {
+        "planId": { "$ref": "#/$defs/Id" },
+        "displayName": { "oneOf": [{ "type": "null" }, { "type": "string", "maxLength": 120 }] },
+        "currency": { "$ref": "#/$defs/Currency" },
+        "createdAt": { "$ref": "#/$defs/Timestamp" },
+        "activeRevisionId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "revisionNumber": { "type": "integer", "minimum": 0 },
+        "scopeStatus": { "type": "string", "enum": ["unknown", "partial", "confirmed"] },
+        "householdCompleteness": { "type": "string", "enum": ["unknown", "partial", "confirmed"] },
+        "goalDiscoveryState": { "$ref": "#/$defs/GoalDiscoveryState" },
+        "goalDiscoveryStateUpdatedAt": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Timestamp" }] },
+        "schemaVersion": { "const": "northstar-plan-domain-1" },
+        "calcPolicyId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] }
+      }
+    },
+    "FinancialFact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "factId",
+        "fieldId",
+        "value",
+        "unit",
+        "currency",
+        "cadence",
+        "source",
+        "sourceRef",
+        "sourceLabel",
+        "certainty",
+        "temporalBasis",
+        "validFrom",
+        "validTo",
+        "financialItemId",
+        "ownerId",
+        "payerId",
+        "status",
+        "reviewedAt",
+        "createdAt"
+      ],
+      "properties": {
+        "factId": { "$ref": "#/$defs/Id" },
+        "subjectId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "financialItemId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "fieldId": { "$ref": "#/$defs/Id" },
+        "value": { "oneOf": [{ "type": "null" }, { "type": "string" }, { "type": "boolean" }] },
+        "unit": { "$ref": "#/$defs/Id" },
+        "currency": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Currency" }] },
+        "cadence": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "enum": ["one_time", "weekly", "monthly", "quarterly", "yearly"] }
+          ]
+        },
+        "source": { "$ref": "#/$defs/Source" },
+        "sourceRef": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/SourceRef" }] },
+        "sourceLabel": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/NonEmptyText" }] },
+        "certainty": { "$ref": "#/$defs/Certainty" },
+        "temporalBasis": { "$ref": "#/$defs/Id" },
+        "validFrom": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/TemporalDate" }] },
+        "validTo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/TemporalDate" }] },
+        "ownerId": { "oneOf": [{ "type": "null" }, { "const": "person-self" }, { "$ref": "#/$defs/Id" }] },
+        "payerId": { "oneOf": [{ "type": "null" }, { "const": "person-self" }, { "$ref": "#/$defs/Id" }] },
+        "status": { "type": "string", "enum": ["saved", "superseded"] },
+        "reviewedAt": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Timestamp" }] },
+        "createdAt": { "$ref": "#/$defs/Timestamp" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "certainty": { "enum": ["unknown", "declined"] } }, "required": ["certainty"] },
+          "then": { "properties": { "value": { "type": "null" } } },
+          "else": { "properties": { "value": { "oneOf": [{ "type": "string" }, { "type": "boolean" }] } } }
+        },
+        {
+          "if": { "properties": { "unit": { "const": "minor_currency_unit" } }, "required": ["unit"] },
+          "then": {
+            "properties": {
+              "value": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" },
+              "currency": { "$ref": "#/$defs/Currency" }
+            }
+          }
+        }
+      ]
+    },
+    "MonthlyCashflowRecord": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["recordId", "planId", "recordKind", "flowType", "categoryId", "month", "amountMinor", "currency", "certainty", "source", "sourceRef", "sourceLabel", "status", "supersedesRecordId", "recordedAt", "reviewedAt"],
+      "properties": {
+        "recordId": { "$ref": "#/$defs/Id" },
+        "planId": { "$ref": "#/$defs/Id" },
+        "recordKind": { "type": "string", "enum": ["budget", "actual"] },
+        "flowType": { "type": "string", "enum": ["income", "expense"] },
+        "categoryId": { "type": "string", "enum": ["salary", "business", "rental", "investment", "benefit", "housing", "daily_essentials", "transport", "household", "childcare", "education", "travel", "insurance", "tax", "debt_repayment", "healthcare", "subscriptions", "other", "unclassified"] },
+        "month": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" },
+        "amountMinor": { "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" }] },
+        "currency": { "$ref": "#/$defs/Currency" },
+        "certainty": { "type": "string", "enum": ["confirmed", "estimate", "unknown"] },
+        "source": { "type": "string", "enum": ["user_statement", "imported_user_record", "document", "system_derived"] },
+        "sourceRef": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/SourceRef" }] },
+        "sourceLabel": { "$ref": "#/$defs/NonEmptyText" },
+        "status": { "type": "string", "enum": ["saved", "superseded"] },
+        "supersedesRecordId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "recordedAt": { "$ref": "#/$defs/Timestamp" },
+        "reviewedAt": { "$ref": "#/$defs/Timestamp" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "certainty": { "const": "unknown" } }, "required": ["certainty"] },
+          "then": { "properties": { "amountMinor": { "type": "null" } } },
+          "else": { "properties": { "amountMinor": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" } } }
+        },
+        {
+          "if": { "properties": { "flowType": { "const": "income" } }, "required": ["flowType"] },
+          "then": { "properties": { "categoryId": { "enum": ["salary", "business", "rental", "investment", "benefit", "other", "unclassified"] } } },
+          "else": { "properties": { "categoryId": { "enum": ["housing", "daily_essentials", "transport", "household", "childcare", "education", "travel", "insurance", "tax", "debt_repayment", "healthcare", "subscriptions", "other", "unclassified"] } } }
+        }
+      ]
+    },
+    "FinancialFactDraftInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fieldId", "subjectId", "financialItemId", "value", "unit", "currency", "cadence", "certainty", "temporalBasis", "validFrom", "validTo", "ownerId", "payerId"],
+      "properties": {
+        "fieldId": { "$ref": "#/$defs/Id" },
+        "subjectId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "financialItemId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "value": { "oneOf": [{ "type": "null" }, { "type": "string" }, { "type": "boolean" }] },
+        "unit": { "$ref": "#/$defs/Id" },
+        "currency": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Currency" }] },
+        "cadence": { "oneOf": [{ "type": "null" }, { "type": "string", "enum": ["one_time", "weekly", "monthly", "quarterly", "yearly"] }] },
+        "certainty": { "$ref": "#/$defs/Certainty" },
+        "temporalBasis": { "$ref": "#/$defs/Id" },
+        "validFrom": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/TemporalDate" }] },
+        "validTo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/TemporalDate" }] },
+        "ownerId": { "oneOf": [{ "type": "null" }, { "const": "person-self" }, { "$ref": "#/$defs/Id" }] },
+        "payerId": { "oneOf": [{ "type": "null" }, { "const": "person-self" }, { "$ref": "#/$defs/Id" }] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "certainty": { "enum": ["unknown", "declined"] } }, "required": ["certainty"] },
+          "then": { "properties": { "value": { "type": "null" } } },
+          "else": { "properties": { "value": { "oneOf": [{ "type": "string" }, { "type": "boolean" }] } } }
+        },
+        {
+          "if": { "properties": { "unit": { "const": "minor_currency_unit" } }, "required": ["unit"] },
+          "then": {
+            "properties": {
+              "value": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)$" },
+              "currency": { "$ref": "#/$defs/Currency" }
+            }
+          }
+        }
+      ]
+    },
+    "FinancialFactConfirmInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["draftId"],
+      "properties": { "draftId": { "$ref": "#/$defs/Id" } }
+    },
+    "PlanRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "revisionId",
+        "revisionNumber",
+        "parentRevisionId",
+        "command",
+        "calcPolicyId",
+        "scopeStatus",
+        "householdCompleteness",
+        "goalDiscoveryState",
+        "createdAt",
+        "facts",
+        "members",
+        "financialItemRevisionRefs",
+        "balanceObservationIds",
+        "cashflowRecordIds"
+      ],
+      "properties": {
+        "revisionId": { "$ref": "#/$defs/Id" },
+        "revisionNumber": { "type": "integer", "minimum": 1 },
+        "parentRevisionId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "command": { "$ref": "#/$defs/Id" },
+        "calcPolicyId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "scopeStatus": { "type": "string", "enum": ["unknown", "partial", "confirmed"] },
+        "householdCompleteness": { "type": "string", "enum": ["unknown", "partial", "confirmed"] },
+        "goalDiscoveryState": { "$ref": "#/$defs/GoalDiscoveryState" },
+        "createdAt": { "$ref": "#/$defs/Timestamp" },
+        "facts": { "type": "array", "items": { "$ref": "#/$defs/FinancialFact" } },
+        "members": { "type": "array", "items": { "$ref": "#/$defs/Person" } },
+        "financialItemRevisionRefs": {
+          "description": "Null only for migrated legacy revisions whose historical FinancialItem snapshot cannot be reconstructed.",
+          "oneOf": [{ "type": "null" }, { "type": "array", "items": { "$ref": "#/$defs/FinancialItemRevisionRef" } }]
+        },
+        "balanceObservationIds": {
+          "description": "Null only for migrated legacy revisions whose historical balance snapshot cannot be reconstructed.",
+          "oneOf": [{ "type": "null" }, { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } }]
+        },
+        "cashflowRecordIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } }
+      }
+    },
+    "GoalPeriod": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start", "end", "precision", "certainty"],
+      "properties": {
+        "start": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/DateOrMonth" }] },
+        "end": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/DateOrMonth" }] },
+        "precision": { "type": "string", "enum": ["exact_date", "month", "year", "range", "unknown"] },
+        "certainty": { "$ref": "#/$defs/Certainty" }
+      }
+    },
+    "GoalFinancialTarget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["measure", "amountMinor", "currency", "asOfDate", "cadence", "capitalMetric"],
+      "properties": {
+        "measure": { "type": "string", "enum": ["one_time_cost", "recurring_cashflow", "capital_level", "debt_balance", "other"] },
+        "amountMinor": { "$ref": "#/$defs/NonNegativeMinorUnits" },
+        "currency": { "$ref": "#/$defs/Currency" },
+        "asOfDate": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/DateOrMonth" }] },
+        "cadence": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "enum": ["one_time", "weekly", "monthly", "quarterly", "yearly"] }
+          ]
+        },
+        "capitalMetric": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "enum": ["net_worth", "liquid_capital", "investable_capital"] }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "measure": { "const": "recurring_cashflow" } }, "required": ["measure"] },
+          "then": { "properties": { "cadence": { "type": "string", "enum": ["weekly", "monthly", "quarterly", "yearly"] } } }
+        },
+        {
+          "if": { "properties": { "measure": { "const": "capital_level" } }, "required": ["measure"] },
+          "then": { "properties": { "capitalMetric": { "type": "string", "enum": ["net_worth", "liquid_capital", "investable_capital"] } } }
+        }
+      ]
+    },
+    "Goal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goalId", "planId", "currentRevisionId", "createdAt", "updatedAt"],
+      "properties": {
+        "goalId": { "$ref": "#/$defs/Id" },
+        "planId": { "$ref": "#/$defs/Id" },
+        "currentRevisionId": { "$ref": "#/$defs/Id" },
+        "createdAt": { "$ref": "#/$defs/Timestamp" },
+        "updatedAt": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+    "GoalRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "goalRevisionId",
+        "planId",
+        "goalId",
+        "revisionNumber",
+        "previousGoalRevisionId",
+        "description",
+        "category",
+        "status",
+        "priority",
+        "targetPeriod",
+        "financialTarget",
+        "relatedPersonIds",
+        "dependsOnGoalIds",
+        "sourceConversationIds",
+        "confirmedAt"
+      ],
+      "properties": {
+        "goalRevisionId": { "$ref": "#/$defs/Id" },
+        "planId": { "$ref": "#/$defs/Id" },
+        "goalId": { "$ref": "#/$defs/Id" },
+        "revisionNumber": { "type": "integer", "minimum": 1 },
+        "previousGoalRevisionId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "description": { "$ref": "#/$defs/NonEmptyText" },
+        "category": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "enum": ["housing", "education", "retirement", "career", "caregiving", "emergency_reserve", "debt_reduction", "other", "unclassified"] }
+          ]
+        },
+        "status": { "type": "string", "enum": ["active", "paused", "completed", "abandoned"] },
+        "priority": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "enum": ["essential", "important", "flexible", "unset"] }
+          ]
+        },
+        "targetPeriod": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/GoalPeriod" }] },
+        "financialTarget": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/GoalFinancialTarget" }] },
+        "relatedPersonIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "dependsOnGoalIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/Id" },
+          "description": "Explicit user-confirmed dependencies. The current Goal dependency graph must be acyclic."
+        },
+        "sourceConversationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "confirmedAt": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+    "GoalProposalInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["description", "category", "priority", "targetPeriod", "financialTarget"],
+      "properties": {
+        "description": { "$ref": "#/$defs/NonEmptyText" },
+        "category": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "enum": ["housing", "education", "retirement", "career", "caregiving", "emergency_reserve", "debt_reduction", "other", "unclassified"] }
+          ]
+        },
+        "priority": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "enum": ["essential", "important", "flexible", "unset"] }
+          ]
+        },
+        "targetPeriod": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/GoalPeriod" }] },
+        "financialTarget": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/GoalFinancialTarget" }] }
+      }
+    },
+    "GoalConfirmInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["draftId"],
+      "properties": {
+        "draftId": { "$ref": "#/$defs/Id" }
+      }
+    },
+    "GoalDiscoveryStateUpdate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state"],
+      "properties": {
+        "state": { "type": "string", "enum": ["not_discussed", "exploring", "none_for_now", "goal_led"] }
+      }
+    },
+    "GoalRevisionRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goalId", "goalRevisionId"],
+      "properties": {
+        "goalId": { "$ref": "#/$defs/Id" },
+        "goalRevisionId": { "$ref": "#/$defs/Id" }
+      }
+    },
+    "FinancialItemRevisionRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["financialItemId", "financialItemRevisionId"],
+      "properties": {
+        "financialItemId": { "$ref": "#/$defs/Id" },
+        "financialItemRevisionId": { "$ref": "#/$defs/Id" }
+      }
+    },
+    "ReviewDecision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decisionId", "text", "goalIds", "projectionRunId", "confirmedAt"],
+      "properties": {
+        "decisionId": { "$ref": "#/$defs/Id" },
+        "text": { "$ref": "#/$defs/NonEmptyText" },
+        "goalIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "projectionRunId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "confirmedAt": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+    "ReviewDecisionDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "goalIds", "projectionRunId"],
+      "properties": {
+        "text": { "$ref": "#/$defs/NonEmptyText" },
+        "goalIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "projectionRunId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] }
+      }
+    },
+    "ActionItemStatus": {
+      "type": "string",
+      "enum": ["open", "in_progress", "completed", "deferred", "cancelled"]
+    },
+    "ActionItemStatusEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "changedAt"],
+      "properties": {
+        "status": { "$ref": "#/$defs/ActionItemStatus" },
+        "changedAt": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+    "ActionItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actionItemId", "planId", "reviewSessionId", "text", "goalIds", "dueDate", "status", "createdAt", "updatedAt", "completedAt", "statusHistory"],
+      "properties": {
+        "actionItemId": { "$ref": "#/$defs/Id" },
+        "planId": { "$ref": "#/$defs/Id" },
+        "reviewSessionId": { "$ref": "#/$defs/Id" },
+        "text": { "$ref": "#/$defs/NonEmptyText" },
+        "goalIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" }, "description": "Only Goals explicitly associated by the user with this accepted action and linked to its source ReviewSession; otherwise empty." },
+        "dueDate": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/DateOrMonth" }] },
+        "status": { "$ref": "#/$defs/ActionItemStatus" },
+        "createdAt": { "$ref": "#/$defs/Timestamp" },
+        "updatedAt": { "$ref": "#/$defs/Timestamp" },
+        "completedAt": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Timestamp" }] },
+        "statusHistory": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/ActionItemStatusEvent" } }
+      }
+    },
+    "ReviewSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["overview", "confirmedDecisions", "nextSteps", "actionItemIds", "reviewedFactIds", "reviewedObservationIds", "reviewedAssumptionIds", "confirmedAt"],
+      "properties": {
+        "overview": { "$ref": "#/$defs/NonEmptyText" },
+        "confirmedDecisions": { "type": "array", "items": { "$ref": "#/$defs/ReviewDecision" } },
+        "nextSteps": { "type": "array", "items": { "$ref": "#/$defs/NonEmptyText" }, "description": "Only user-accepted next steps; each is materialized as an ActionItem when this summary is confirmed." },
+        "actionItemIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "reviewedFactIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "reviewedObservationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "reviewedAssumptionIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "confirmedAt": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+    "ReviewSummaryDraft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["overview", "confirmedDecisions", "nextSteps", "reviewedFactIds", "reviewedObservationIds", "reviewedAssumptionIds"],
+      "properties": {
+        "overview": { "$ref": "#/$defs/NonEmptyText" },
+        "confirmedDecisions": { "type": "array", "items": { "$ref": "#/$defs/ReviewDecisionDraft" } },
+        "nextSteps": { "type": "array", "items": { "$ref": "#/$defs/NonEmptyText" } },
+        "reviewedFactIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "reviewedObservationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "reviewedAssumptionIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } }
+      }
+    },
+    "ReviewStartInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "focus"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["initial_planning", "periodic_review", "life_event", "goal_review", "data_update"] },
+        "focus": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/NonEmptyText" }] }
+      }
+    },
+    "ReviewSummaryConfirmInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewSessionId", "draftId"],
+      "properties": {
+        "reviewSessionId": { "$ref": "#/$defs/Id" },
+        "draftId": { "$ref": "#/$defs/Id" }
+      }
+    },
+    "ReviewSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reviewSessionId",
+        "planId",
+        "kind",
+        "status",
+        "startedAt",
+        "completedAt",
+        "focus",
+        "startRevisionId",
+        "endRevisionId",
+        "goalDiscoveryStateAtStart",
+        "goalDiscoveryStateAtEnd",
+        "goalRevisionRefs",
+        "conversationIds",
+        "projectionRunIds",
+        "summary"
+      ],
+      "properties": {
+        "reviewSessionId": { "$ref": "#/$defs/Id" },
+        "planId": { "$ref": "#/$defs/Id" },
+        "kind": { "type": "string", "enum": ["initial_planning", "periodic_review", "life_event", "goal_review", "data_update"] },
+        "status": { "type": "string", "enum": ["open", "completed", "cancelled"] },
+        "startedAt": { "$ref": "#/$defs/Timestamp" },
+        "completedAt": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Timestamp" }] },
+        "focus": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/NonEmptyText" }] },
+        "startRevisionId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "endRevisionId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "goalDiscoveryStateAtStart": { "$ref": "#/$defs/GoalDiscoveryState" },
+        "goalDiscoveryStateAtEnd": { "$ref": "#/$defs/GoalDiscoveryState" },
+        "goalRevisionRefs": { "type": "array", "items": { "$ref": "#/$defs/GoalRevisionRef" } },
+        "conversationIds": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "projectionRunIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "summary": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/ReviewSummary" }] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "const": "completed" } }, "required": ["status"] },
+          "then": {
+            "properties": {
+              "completedAt": { "$ref": "#/$defs/Timestamp" },
+              "summary": { "$ref": "#/$defs/ReviewSummary" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["open", "cancelled"] } }, "required": ["status"] },
+          "then": {
+            "properties": {
+              "completedAt": { "type": "null" },
+              "summary": { "type": "null" }
+            }
+          }
+        }
+      ]
+    },
+    "FinancialItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["financialItemId", "planId", "currentRevisionId", "createdAt"],
+      "properties": {
+        "financialItemId": { "$ref": "#/$defs/Id" },
+        "planId": { "$ref": "#/$defs/Id" },
+        "currentRevisionId": { "$ref": "#/$defs/Id" },
+        "createdAt": { "$ref": "#/$defs/Timestamp" }
+      }
+    },
+    "FinancialItemRevision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "financialItemRevisionId",
+        "planId",
+        "financialItemId",
+        "revisionNumber",
+        "previousFinancialItemRevisionId",
+        "kind",
+        "category",
+        "label",
+        "currency",
+        "liquidityClass",
+        "investabilityClass",
+        "encumbranceStatus",
+        "securedByFinancialItemId",
+        "status",
+        "confirmedAt"
+      ],
+      "properties": {
+        "financialItemRevisionId": { "$ref": "#/$defs/Id" },
+        "planId": { "$ref": "#/$defs/Id" },
+        "financialItemId": { "$ref": "#/$defs/Id" },
+        "revisionNumber": { "type": "integer", "minimum": 1 },
+        "previousFinancialItemRevisionId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "kind": { "type": "string", "enum": ["asset", "liability", "income", "expense"] },
+        "category": { "type": "string", "enum": ["cash", "deposit", "investment", "property", "pension", "mortgage", "loan", "credit_card", "salary", "business", "rental", "interest", "housing", "education", "care", "living", "insurance", "tax", "other", "unclassified"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\u0000-\\u001F\\u007F]+$" },
+        "currency": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Currency" }] },
+        "liquidityClass": { "type": "string", "enum": ["immediate", "short_term", "illiquid", "restricted", "unknown", "not_applicable"] },
+        "investabilityClass": { "type": "string", "enum": ["investable", "not_investable", "unknown", "not_applicable"] },
+        "encumbranceStatus": { "type": "string", "enum": ["unencumbered", "encumbered", "unknown", "not_applicable"] },
+        "securedByFinancialItemId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "status": { "type": "string", "enum": ["active", "closed"] },
+        "confirmedAt": { "$ref": "#/$defs/Timestamp" }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "asset" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["cash", "deposit", "investment", "property", "pension", "other", "unclassified"] } } } },
+        { "if": { "properties": { "kind": { "const": "liability" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["mortgage", "loan", "credit_card", "other", "unclassified"] } } } },
+        { "if": { "properties": { "kind": { "const": "income" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["salary", "business", "rental", "interest", "other", "unclassified"] } } } },
+        { "if": { "properties": { "kind": { "const": "expense" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["housing", "education", "care", "living", "insurance", "tax", "other", "unclassified"] } } } }
+      ]
+    },
+    "FinancialItemPrepareInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "category", "label", "currency", "liquidityClass", "investabilityClass", "encumbranceStatus", "securedByFinancialItemId"],
+      "properties": {
+        "kind": { "type": "string", "enum": ["asset", "liability", "income", "expense"] },
+        "category": { "type": "string", "enum": ["cash", "deposit", "investment", "property", "pension", "mortgage", "loan", "credit_card", "salary", "business", "rental", "interest", "housing", "education", "care", "living", "insurance", "tax", "other", "unclassified"] },
+        "label": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\u0000-\\u001F\\u007F]+$" },
+        "currency": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Currency" }] },
+        "liquidityClass": { "type": "string", "enum": ["immediate", "short_term", "illiquid", "restricted", "unknown", "not_applicable"] },
+        "investabilityClass": { "type": "string", "enum": ["investable", "not_investable", "unknown", "not_applicable"] },
+        "encumbranceStatus": { "type": "string", "enum": ["unencumbered", "encumbered", "unknown", "not_applicable"] },
+        "securedByFinancialItemId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] }
+      },
+      "allOf": [
+        { "if": { "properties": { "kind": { "const": "asset" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["cash", "deposit", "investment", "property", "pension", "other", "unclassified"] } } } },
+        { "if": { "properties": { "kind": { "const": "liability" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["mortgage", "loan", "credit_card", "other", "unclassified"] } } } },
+        { "if": { "properties": { "kind": { "const": "income" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["salary", "business", "rental", "interest", "other", "unclassified"] } } } },
+        { "if": { "properties": { "kind": { "const": "expense" } }, "required": ["kind"] }, "then": { "properties": { "category": { "enum": ["housing", "education", "care", "living", "insurance", "tax", "other", "unclassified"] } } } }
+      ]
+    },
+    "FinancialItemConfirmInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["draftId"],
+      "properties": {
+        "draftId": { "$ref": "#/$defs/Id" }
+      }
+    },
+    "BalanceObservationInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["financialItemId", "amountMinor", "currency", "asOfDate", "precision", "certainty", "ownerId", "payerId", "observationKind", "supersedesObservationId"],
+      "properties": {
+        "financialItemId": { "$ref": "#/$defs/Id" },
+        "amountMinor": { "$ref": "#/$defs/NonNegativeMinorUnits" },
+        "currency": { "$ref": "#/$defs/Currency" },
+        "asOfDate": { "type": "string", "format": "date" },
+        "precision": { "type": "string", "enum": ["exact", "rounded", "approximate"] },
+        "certainty": { "type": "string", "enum": ["confirmed", "estimate", "assumption"] },
+        "ownerId": { "oneOf": [{ "type": "null" }, { "const": "person-self" }, { "$ref": "#/$defs/Id" }] },
+        "payerId": { "oneOf": [{ "type": "null" }, { "const": "person-self" }, { "$ref": "#/$defs/Id" }] },
+        "observationKind": { "type": "string", "enum": ["reported", "unchanged", "correction"] },
+        "supersedesObservationId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "observationKind": { "const": "reported" } }, "required": ["observationKind"] },
+          "then": { "properties": { "supersedesObservationId": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "observationKind": { "enum": ["unchanged", "correction"] } }, "required": ["observationKind"] },
+          "then": { "properties": { "supersedesObservationId": { "$ref": "#/$defs/Id" } } }
+        }
+      ]
+    },
+    "BalanceObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observationId",
+        "planId",
+        "financialItemId",
+        "financialItemRevisionId",
+        "amountMinor",
+        "currency",
+        "asOfDate",
+        "recordedAt",
+        "precision",
+        "certainty",
+        "source",
+        "sourceRef",
+        "ownerId",
+        "payerId",
+        "observationKind",
+        "supersedesObservationId"
+      ],
+      "properties": {
+        "observationId": { "$ref": "#/$defs/Id" },
+        "planId": { "$ref": "#/$defs/Id" },
+        "financialItemId": { "$ref": "#/$defs/Id" },
+        "financialItemRevisionId": { "$ref": "#/$defs/Id" },
+        "amountMinor": { "$ref": "#/$defs/NonNegativeMinorUnits" },
+        "currency": { "$ref": "#/$defs/Currency" },
+        "asOfDate": { "type": "string", "format": "date" },
+        "recordedAt": { "$ref": "#/$defs/Timestamp" },
+        "precision": { "type": "string", "enum": ["exact", "rounded", "approximate"] },
+        "certainty": { "type": "string", "enum": ["confirmed", "estimate", "assumption"] },
+        "source": { "$ref": "#/$defs/Source" },
+        "sourceRef": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/SourceRef" }] },
+        "ownerId": { "oneOf": [{ "type": "null" }, { "const": "person-self" }, { "$ref": "#/$defs/Id" }] },
+        "payerId": { "oneOf": [{ "type": "null" }, { "const": "person-self" }, { "$ref": "#/$defs/Id" }] },
+        "observationKind": { "type": "string", "enum": ["reported", "unchanged", "correction"] },
+        "supersedesObservationId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "observationKind": { "const": "reported" } }, "required": ["observationKind"] },
+          "then": { "properties": { "supersedesObservationId": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "observationKind": { "enum": ["unchanged", "correction"] } }, "required": ["observationKind"] },
+          "then": { "properties": { "supersedesObservationId": { "$ref": "#/$defs/Id" } } }
+        }
+      ]
+    },
+    "ActualObservation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "scopeId", "accountLabel", "amountCents", "currency", "asOfDate", "certainty", "observationKind", "supersedesObservationId", "source", "observationId", "idempotencyKey", "sourceLabel", "recordedAt", "status"],
+      "properties": {
+        "type": { "const": "cash-balance-observation" },
+        "scopeId": { "type": "string", "enum": ["single_cash_account", "cash_on_hand"] },
+        "accountLabel": { "oneOf": [{ "type": "null" }, { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[^\\u0000-\\u001F\\u007F]+$" }] },
+        "amountCents": { "$ref": "#/$defs/NonNegativeMinorUnits" },
+        "currency": { "const": "HKD" },
+        "asOfDate": { "type": "string", "format": "date" },
+        "certainty": { "type": "string", "enum": ["confirmed", "estimate", "unknown"] },
+        "observationKind": { "type": "string", "enum": ["reported", "unchanged", "correction"] },
+        "supersedesObservationId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "source": { "const": "user_statement" },
+        "observationId": { "$ref": "#/$defs/Id" },
+        "idempotencyKey": { "$ref": "#/$defs/IdempotencyKey" },
+        "sourceLabel": { "type": "string", "enum": ["你在本機實際觀察表格提供", "你在對話中提供"] },
+        "recordedAt": { "$ref": "#/$defs/Timestamp" },
+        "status": { "const": "saved" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "scopeId": { "const": "cash_on_hand" } }, "required": ["scopeId"] },
+          "then": { "properties": { "accountLabel": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "scopeId": { "const": "single_cash_account" } }, "required": ["scopeId"] },
+          "then": { "properties": { "accountLabel": { "type": "string", "minLength": 1, "maxLength": 80 } } }
+        },
+        {
+          "if": { "properties": { "observationKind": { "const": "reported" } }, "required": ["observationKind"] },
+          "then": { "properties": { "supersedesObservationId": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "observationKind": { "enum": ["unchanged", "correction"] } }, "required": ["observationKind"] },
+          "then": { "properties": { "supersedesObservationId": { "$ref": "#/$defs/Id" } } }
+        }
+      ]
+    },
+    "ProjectionAssumption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["assumptionId", "fieldId", "value", "unit", "currency", "certainty", "sourceFactId", "sourceRef"],
+      "properties": {
+        "assumptionId": { "$ref": "#/$defs/Id" },
+        "fieldId": { "$ref": "#/$defs/Id" },
+        "value": { "oneOf": [{ "type": "string" }, { "type": "boolean" }] },
+        "unit": { "$ref": "#/$defs/Id" },
+        "currency": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Currency" }] },
+        "certainty": { "type": "string", "enum": ["confirmed", "estimate", "assumption"] },
+        "sourceFactId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "sourceRef": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/SourceRef" }] }
+      },
+      "anyOf": [
+        { "properties": { "sourceFactId": { "$ref": "#/$defs/Id" } } },
+        { "properties": { "sourceRef": { "$ref": "#/$defs/SourceRef" } } }
+      ]
+    },
+    "ProjectionAssumptionInput": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fieldId", "value", "unit", "currency", "certainty"],
+      "properties": {
+        "fieldId": { "$ref": "#/$defs/Id" },
+        "value": { "oneOf": [{ "type": "string" }, { "type": "boolean" }] },
+        "unit": { "$ref": "#/$defs/Id" },
+        "currency": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Currency" }] },
+        "certainty": { "type": "string", "enum": ["estimate", "assumption"] }
+      }
+    },
+    "ProjectionRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["variant", "startMonth", "endMonth", "goalRevisionRefs", "scenarioId", "assumptions"],
+      "properties": {
+        "variant": { "type": "string", "enum": ["baseline", "goal", "portfolio"] },
+        "startMonth": { "$ref": "#/$defs/Month" },
+        "endMonth": { "$ref": "#/$defs/Month" },
+        "goalRevisionRefs": { "type": "array", "items": { "$ref": "#/$defs/GoalRevisionRef" } },
+        "scenarioId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "assumptions": { "type": "array", "items": { "$ref": "#/$defs/ProjectionAssumptionInput" } }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "variant": { "const": "baseline" } }, "required": ["variant"] },
+          "then": { "properties": { "goalRevisionRefs": { "maxItems": 0 }, "assumptions": { "maxItems": 0 } } }
+        },
+        {
+          "if": { "properties": { "variant": { "const": "goal" } }, "required": ["variant"] },
+          "then": { "properties": { "goalRevisionRefs": { "minItems": 1, "maxItems": 1 } } }
+        },
+        {
+          "if": { "properties": { "variant": { "const": "portfolio" } }, "required": ["variant"] },
+          "then": { "properties": { "goalRevisionRefs": { "minItems": 2 } } }
+        }
+      ]
+    },
+    "ProjectionPoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["period", "coverage", "missingInputIds"],
+      "properties": {
+        "period": { "$ref": "#/$defs/Month" },
+        "valueMinor": { "$ref": "#/$defs/MinorUnits" },
+        "coverage": { "type": "string", "enum": ["complete_for_metric", "partial", "insufficient"] },
+        "missingInputIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "coverage": { "const": "complete_for_metric" } }, "required": ["coverage"] },
+          "then": { "required": ["valueMinor"] }
+        },
+        {
+          "if": { "properties": { "coverage": { "const": "insufficient" } }, "required": ["coverage"] },
+          "then": { "not": { "required": ["valueMinor"] } }
+        }
+      ]
+    },
+    "ProjectionMetric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["metricId", "currency", "coverage", "points", "missingInputIds", "limitations"],
+      "properties": {
+        "metricId": { "type": "string", "enum": ["net_worth", "liquid_capital", "investable_capital"] },
+        "currency": { "$ref": "#/$defs/Currency" },
+        "coverage": { "type": "string", "enum": ["complete_for_metric", "partial", "insufficient"] },
+        "points": { "type": "array", "items": { "$ref": "#/$defs/ProjectionPoint" } },
+        "missingInputIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "limitations": { "type": "array", "items": { "$ref": "#/$defs/NonEmptyText" } }
+      }
+    },
+    "ProjectionEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eventId", "period", "eventType", "amountMinor", "currency", "financialItemId", "sourceFactIds", "sourceObservationIds", "goalIds", "certainty"],
+      "properties": {
+        "eventId": { "$ref": "#/$defs/Id" },
+        "period": { "$ref": "#/$defs/Month" },
+        "eventType": { "type": "string", "enum": ["income", "expense", "asset_movement", "liability_movement", "contribution", "withdrawal", "valuation_change", "other"] },
+        "amountMinor": { "$ref": "#/$defs/MinorUnits" },
+        "currency": { "$ref": "#/$defs/Currency" },
+        "financialItemId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "sourceFactIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "sourceObservationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "goalIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "certainty": { "type": "string", "enum": ["confirmed", "estimate", "assumption"] }
+      }
+    },
+    "ProjectionRun": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "projectionRunId",
+        "planId",
+        "planRevisionId",
+        "goalRevisionRefs",
+        "financialItemRevisionRefs",
+        "variant",
+        "scenarioId",
+        "comparisonGroupId",
+        "startMonth",
+        "endMonth",
+        "periodicity",
+        "currency",
+        "calcPolicyId",
+        "calcPolicyReviewStatus",
+        "projectionEngineVersion",
+        "inputHash",
+        "generatedAt",
+        "status",
+        "coverage",
+        "sourceFactIds",
+        "sourceObservationIds",
+        "assumptions",
+        "events",
+        "metrics",
+        "limitations"
+      ],
+      "properties": {
+        "projectionRunId": { "$ref": "#/$defs/Id" },
+        "planId": { "$ref": "#/$defs/Id" },
+        "planRevisionId": { "$ref": "#/$defs/Id" },
+        "goalRevisionRefs": { "type": "array", "items": { "$ref": "#/$defs/GoalRevisionRef" } },
+        "financialItemRevisionRefs": { "type": "array", "items": { "$ref": "#/$defs/FinancialItemRevisionRef" } },
+        "variant": { "type": "string", "enum": ["baseline", "goal", "portfolio"] },
+        "scenarioId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "comparisonGroupId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "startMonth": { "$ref": "#/$defs/Month" },
+        "endMonth": { "$ref": "#/$defs/Month" },
+        "periodicity": { "const": "monthly" },
+        "currency": { "$ref": "#/$defs/Currency" },
+        "calcPolicyId": { "$ref": "#/$defs/Id" },
+        "calcPolicyReviewStatus": { "type": "string", "enum": ["approved", "pending_independent_review", "rejected"] },
+        "projectionEngineVersion": { "$ref": "#/$defs/Id" },
+        "inputHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "generatedAt": { "$ref": "#/$defs/Timestamp" },
+        "status": { "type": "string", "enum": ["complete", "partial", "insufficient"] },
+        "coverage": { "type": "string", "enum": ["complete_for_metric", "partial", "insufficient"] },
+        "sourceFactIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "sourceObservationIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "assumptions": { "type": "array", "items": { "$ref": "#/$defs/ProjectionAssumption" } },
+        "events": { "type": "array", "items": { "$ref": "#/$defs/ProjectionEvent" } },
+        "metrics": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/ProjectionMetric" }
+        },
+        "limitations": { "type": "array", "items": { "$ref": "#/$defs/NonEmptyText" } }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "variant": { "const": "baseline" } }, "required": ["variant"] },
+          "then": { "properties": { "goalRevisionRefs": { "maxItems": 0 }, "assumptions": { "maxItems": 0 } } }
+        },
+        {
+          "if": { "properties": { "variant": { "const": "goal" } }, "required": ["variant"] },
+          "then": { "properties": { "goalRevisionRefs": { "minItems": 1, "maxItems": 1 } } }
+        },
+        {
+          "if": { "properties": { "variant": { "const": "portfolio" } }, "required": ["variant"] },
+          "then": { "properties": { "goalRevisionRefs": { "minItems": 2 } } }
+        }
+      ]
+    },
+    "LocalPlanRevisionV10": {
+      "description": "V4 local storage adapter. Canonical PlanRevision facts are materialized by joining financialFactIds; facts retains the existing budget-only map.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revisionId", "revisionNumber", "parentRevisionId", "command", "calcPolicyId", "scopeStatus", "householdCompleteness", "goalDiscoveryState", "createdAt", "facts", "members", "financialFactIds"],
+      "properties": {
+        "revisionId": { "$ref": "#/$defs/Id" },
+        "revisionNumber": { "type": "integer", "minimum": 1 },
+        "parentRevisionId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "command": { "$ref": "#/$defs/Id" },
+        "calcPolicyId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "scopeStatus": { "type": "string", "enum": ["unknown", "partial", "confirmed"] },
+        "householdCompleteness": { "type": "string", "enum": ["unknown", "partial", "confirmed"] },
+        "goalDiscoveryState": { "$ref": "#/$defs/GoalDiscoveryState" },
+        "createdAt": { "$ref": "#/$defs/Timestamp" },
+        "facts": { "type": "object", "description": "Legacy fixed monthly-budget fact map; not a complete profile.", "additionalProperties": true },
+        "members": { "type": "array", "items": { "$ref": "#/$defs/Person" } },
+        "financialFactIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } }
+      }
+    },
+    "LocalPlanningCollectionsV10": {
+      "description": "Normalized local V4 planning collections, including ActionItems created from user-confirmed review next steps.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domainSchemaVersion", "goals", "goalRevisions", "reviewSessions", "actionItems", "financialFacts", "financialItems", "financialItemRevisions", "balanceObservations", "projectionRuns", "receipts"],
+      "properties": {
+        "domainSchemaVersion": { "const": "northstar-financial-planning-domain-1.2.0" },
+        "goals": { "type": "array", "items": { "$ref": "#/$defs/Goal" } },
+        "goalRevisions": { "type": "array", "items": { "$ref": "#/$defs/GoalRevision" } },
+        "reviewSessions": { "type": "array", "items": { "$ref": "#/$defs/ReviewSession" } },
+        "actionItems": { "type": "array", "items": { "$ref": "#/$defs/ActionItem" } },
+        "financialFacts": { "type": "array", "items": { "$ref": "#/$defs/FinancialFact" } },
+        "financialItems": { "type": "array", "items": { "$ref": "#/$defs/FinancialItem" } },
+        "financialItemRevisions": { "type": "array", "items": { "$ref": "#/$defs/FinancialItemRevision" } },
+        "balanceObservations": { "type": "array", "items": { "$ref": "#/$defs/BalanceObservation" } },
+        "projectionRuns": { "type": "array", "items": { "$ref": "#/$defs/ProjectionRun" } },
+        "receipts": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "LocalPlanRevisionV11": {
+      "description": "V4 local PlanRevision with pinned current FinancialItem revisions and eligible BalanceObservation IDs. Null snapshots are preserved only for migrated legacy revisions.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revisionId", "revisionNumber", "parentRevisionId", "command", "calcPolicyId", "scopeStatus", "householdCompleteness", "goalDiscoveryState", "createdAt", "facts", "members", "financialFactIds", "financialItemRevisionRefs", "balanceObservationIds"],
+      "properties": {
+        "revisionId": { "$ref": "#/$defs/Id" },
+        "revisionNumber": { "type": "integer", "minimum": 1 },
+        "parentRevisionId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "command": { "$ref": "#/$defs/Id" },
+        "calcPolicyId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "scopeStatus": { "type": "string", "enum": ["unknown", "partial", "confirmed"] },
+        "householdCompleteness": { "type": "string", "enum": ["unknown", "partial", "confirmed"] },
+        "goalDiscoveryState": { "$ref": "#/$defs/GoalDiscoveryState" },
+        "createdAt": { "$ref": "#/$defs/Timestamp" },
+        "facts": { "type": "object", "description": "Legacy fixed monthly-budget fact map; not a complete profile.", "additionalProperties": true },
+        "members": { "type": "array", "items": { "$ref": "#/$defs/Person" } },
+        "financialFactIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "financialItemRevisionRefs": { "oneOf": [{ "type": "null" }, { "type": "array", "items": { "$ref": "#/$defs/FinancialItemRevisionRef" } }] },
+        "balanceObservationIds": { "oneOf": [{ "type": "null" }, { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } }] }
+      }
+    },
+    "LocalPlanningCollectionsV11": {
+      "description": "Normalized local V4 planning collections with PlanRevision financial record snapshots.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domainSchemaVersion", "goals", "goalRevisions", "reviewSessions", "actionItems", "financialFacts", "financialItems", "financialItemRevisions", "balanceObservations", "projectionRuns", "receipts"],
+      "properties": {
+        "domainSchemaVersion": { "const": "northstar-financial-planning-domain-1.3.0" },
+        "goals": { "type": "array", "items": { "$ref": "#/$defs/Goal" } },
+        "goalRevisions": { "type": "array", "items": { "$ref": "#/$defs/GoalRevision" } },
+        "reviewSessions": { "type": "array", "items": { "$ref": "#/$defs/ReviewSession" } },
+        "actionItems": { "type": "array", "items": { "$ref": "#/$defs/ActionItem" } },
+        "financialFacts": { "type": "array", "items": { "$ref": "#/$defs/FinancialFact" } },
+        "financialItems": { "type": "array", "items": { "$ref": "#/$defs/FinancialItem" } },
+        "financialItemRevisions": { "type": "array", "items": { "$ref": "#/$defs/FinancialItemRevision" } },
+        "balanceObservations": { "type": "array", "items": { "$ref": "#/$defs/BalanceObservation" } },
+        "projectionRuns": { "type": "array", "items": { "$ref": "#/$defs/ProjectionRun" } },
+        "receipts": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "LocalPlanRevisionV12": {
+      "description": "V4 local PlanRevision with pinned FinancialItem, BalanceObservation, and categorized monthly budget/actual snapshots.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["revisionId", "revisionNumber", "parentRevisionId", "command", "calcPolicyId", "scopeStatus", "householdCompleteness", "goalDiscoveryState", "createdAt", "facts", "members", "financialFactIds", "financialItemRevisionRefs", "balanceObservationIds", "cashflowRecordIds"],
+      "properties": {
+        "revisionId": { "$ref": "#/$defs/Id" },
+        "revisionNumber": { "type": "integer", "minimum": 1 },
+        "parentRevisionId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "command": { "$ref": "#/$defs/Id" },
+        "calcPolicyId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
+        "scopeStatus": { "type": "string", "enum": ["unknown", "partial", "confirmed"] },
+        "householdCompleteness": { "type": "string", "enum": ["unknown", "partial", "confirmed"] },
+        "goalDiscoveryState": { "$ref": "#/$defs/GoalDiscoveryState" },
+        "createdAt": { "$ref": "#/$defs/Timestamp" },
+        "facts": { "type": "object" },
+        "members": { "type": "array", "items": { "$ref": "#/$defs/Person" } },
+        "financialFactIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } },
+        "financialItemRevisionRefs": { "oneOf": [{ "type": "null" }, { "type": "array", "items": { "$ref": "#/$defs/FinancialItemRevisionRef" } }] },
+        "balanceObservationIds": { "oneOf": [{ "type": "null" }, { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } }] },
+        "cashflowRecordIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/Id" } }
+      }
+    },
+    "LocalPlanningCollectionsV12": {
+      "description": "Normalized local V4 planning collections with categorized monthly budgets and month-specific actuals.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domainSchemaVersion", "goals", "goalRevisions", "reviewSessions", "actionItems", "financialFacts", "monthlyCashflowRecords", "financialItems", "financialItemRevisions", "balanceObservations", "projectionRuns", "receipts"],
+      "properties": {
+        "domainSchemaVersion": { "const": "northstar-financial-planning-domain-1.4.0" },
+        "goals": { "type": "array", "items": { "$ref": "#/$defs/Goal" } },
+        "goalRevisions": { "type": "array", "items": { "$ref": "#/$defs/GoalRevision" } },
+        "reviewSessions": { "type": "array", "items": { "$ref": "#/$defs/ReviewSession" } },
+        "actionItems": { "type": "array", "items": { "$ref": "#/$defs/ActionItem" } },
+        "financialFacts": { "type": "array", "items": { "$ref": "#/$defs/FinancialFact" } },
+        "monthlyCashflowRecords": { "type": "array", "items": { "$ref": "#/$defs/MonthlyCashflowRecord" } },
+        "financialItems": { "type": "array", "items": { "$ref": "#/$defs/FinancialItem" } },
+        "financialItemRevisions": { "type": "array", "items": { "$ref": "#/$defs/FinancialItemRevision" } },
+        "balanceObservations": { "type": "array", "items": { "$ref": "#/$defs/BalanceObservation" } },
+        "projectionRuns": { "type": "array", "items": { "$ref": "#/$defs/ProjectionRun" } },
+        "receipts": { "type": "array", "items": { "type": "object" } }
+      }
+    },
+    "PlanPlanningAggregate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domainSchemaVersion",
+        "plan",
+        "revisions",
+        "goals",
+        "goalRevisions",
+        "reviewSessions",
+        "actionItems",
+        "financialFacts",
+        "monthlyCashflowRecords",
+        "financialItems",
+        "financialItemRevisions",
+        "actualObservations",
+        "balanceObservations",
+        "projectionRuns"
+      ],
+      "properties": {
+        "domainSchemaVersion": { "const": "northstar-financial-planning-domain-1.4.0" },
+        "plan": { "$ref": "#/$defs/Plan" },
+        "revisions": { "type": "array", "items": { "$ref": "#/$defs/PlanRevision" } },
+        "goals": { "type": "array", "items": { "$ref": "#/$defs/Goal" } },
+        "goalRevisions": { "type": "array", "items": { "$ref": "#/$defs/GoalRevision" } },
+        "reviewSessions": { "type": "array", "items": { "$ref": "#/$defs/ReviewSession" } },
+        "actionItems": { "type": "array", "items": { "$ref": "#/$defs/ActionItem" } },
+        "financialFacts": { "type": "array", "items": { "$ref": "#/$defs/FinancialFact" } },
+        "monthlyCashflowRecords": { "type": "array", "items": { "$ref": "#/$defs/MonthlyCashflowRecord" } },
+        "financialItems": { "type": "array", "items": { "$ref": "#/$defs/FinancialItem" } },
+        "financialItemRevisions": { "type": "array", "items": { "$ref": "#/$defs/FinancialItemRevision" } },
+        "actualObservations": { "type": "array", "items": { "$ref": "#/$defs/ActualObservation" } },
+        "balanceObservations": { "type": "array", "items": { "$ref": "#/$defs/BalanceObservation" } },
+        "projectionRuns": { "type": "array", "items": { "$ref": "#/$defs/ProjectionRun" } }
+      }
+    }
+  }
+}

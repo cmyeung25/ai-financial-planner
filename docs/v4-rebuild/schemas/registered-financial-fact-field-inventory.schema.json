@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://northstar.local/schemas/registered-financial-fact-field-inventory-1.0.0.json",
+  "title": "Registered FinancialFact Field Inventory",
+  "description": "A dictionary-bounded inventory of saved generic FinancialFact records. This is not an intake checklist, profile completeness assessment, freshness assessment, or calculation authorization.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "authority", "sourceCollection", "completenessAssessment", "fields"],
+  "properties": {
+    "schemaVersion": { "const": "1.0.0" },
+    "authority": { "const": "registered_field_record_inventory_only" },
+    "sourceCollection": { "const": "planning.financialFacts" },
+    "completenessAssessment": { "const": "not_assessed" },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/field" }
+    }
+  },
+  "$defs": {
+    "count": { "type": "integer", "minimum": 0 },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fieldId", "label", "meaning", "dictionaryId", "dictionaryVersion", "dictionaryCompleteness",
+        "dataScope", "temporalBasis", "temporalRole", "unit", "currency", "cadence", "dataState",
+        "savedFactCount", "certaintyCounts", "declaredValidityCounts", "recordCollection", "calculationStatus"
+      ],
+      "properties": {
+        "fieldId": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "meaning": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "dictionaryId": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "dictionaryVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "dictionaryCompleteness": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z][a-z0-9_]*$" },
+        "dataScope": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z][a-z0-9_]*$" },
+        "temporalBasis": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z][a-z0-9_]*$" },
+        "temporalRole": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z][a-z0-9_]*$" },
+        "unit": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z][a-z0-9_]*$" },
+        "currency": { "oneOf": [{ "const": "any" }, { "type": "string", "pattern": "^[A-Z]{3}$" }] },
+        "cadence": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z][a-z0-9_]*$" },
+        "dataState": { "enum": ["recorded", "explicitly_unknown", "mixed", "not_recorded", "scenario_only"] },
+        "savedFactCount": { "$ref": "#/$defs/count" },
+        "certaintyCounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["confirmed", "estimate", "assumption", "unknown"],
+          "properties": {
+            "confirmed": { "$ref": "#/$defs/count" },
+            "estimate": { "$ref": "#/$defs/count" },
+            "assumption": { "$ref": "#/$defs/count" },
+            "unknown": { "$ref": "#/$defs/count" }
+          }
+        },
+        "declaredValidityCounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["within_declared_period", "expired", "not_yet_valid", "no_declared_period"],
+          "properties": {
+            "within_declared_period": { "$ref": "#/$defs/count" },
+            "expired": { "$ref": "#/$defs/count" },
+            "not_yet_valid": { "$ref": "#/$defs/count" },
+            "no_declared_period": { "$ref": "#/$defs/count" }
+          }
+        },
+        "recordCollection": { "const": "planning.financialFacts" },
+        "calculationStatus": { "const": "not_mapped" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "dataState": { "const": "scenario_only" } }, "required": ["dataState"] },
+          "then": { "properties": { "temporalRole": { "const": "scenario_input" } } },
+          "else": { "properties": { "temporalRole": { "not": { "const": "scenario_input" } } } }
+        },
+        {
+          "if": { "properties": { "dataState": { "const": "not_recorded" } }, "required": ["dataState"] },
+          "then": { "properties": { "savedFactCount": { "const": 0 } } }
+        }
+      ]
+    }
+  }
+}

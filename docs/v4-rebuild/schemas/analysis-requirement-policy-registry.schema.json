@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://northstar.local/schemas/analysis-requirement-policy-registry-1.0.0.schema.json",
+  "title": "North Star Financial Data Requirement Policy Registry",
+  "description": "Versioned inventory of platform-managed financial data requirement policies. An empty registry means no holistic or Goal input requirements have been approved; this registry does not approve calculations, recommendations, or a financial health assessment.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registryId", "registryVersion", "policies"],
+  "properties": {
+    "registryId": { "const": "northstar-financial-data-requirement-policies" },
+    "registryVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "policies": {
+      "type": "array",
+      "maxItems": 500,
+      "items": { "$ref": "https://northstar.local/schemas/analysis-requirement-policy-1.0.0.schema.json" }
+    }
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "northstar-review-progress-comparison-1.0.0",
+  "title": "North Star completed-review Goal and ActionItem comparison",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "comparisonStatus", "baselineCompletedAt", "goals", "actions", "limitations", "readOnly"],
+  "properties": {
+    "type": { "const": "review-progress-comparison" },
+    "comparisonStatus": { "type": "string", "enum": ["compared", "baseline_unavailable"] },
+    "baselineCompletedAt": { "oneOf": [{ "type": "null" }, { "type": "string", "format": "date-time" }] },
+    "baselineReviewSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewSessionId", "kind", "completedAt"],
+      "properties": {
+        "reviewSessionId": { "$ref": "financial-planning.schema.json#/$defs/Id" },
+        "kind": { "type": "string", "enum": ["initial_planning", "periodic_review", "life_event", "goal_review", "data_update"] },
+        "completedAt": { "$ref": "financial-planning.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "goals": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/GoalComparison" }] },
+    "actions": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/ActionComparison" }] },
+    "limitations": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "readOnly": { "const": true }
+  },
+  "$defs": {
+    "GoalRevisionView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goalRevisionId", "revisionNumber", "description", "category", "status", "priority", "targetPeriod", "financialTarget", "relatedPersonIds", "dependsOnGoalIds"],
+      "properties": {
+        "goalRevisionId": { "$ref": "financial-planning.schema.json#/$defs/Id" },
+        "revisionNumber": { "type": "integer", "minimum": 1 },
+        "description": { "$ref": "financial-planning.schema.json#/$defs/NonEmptyText" },
+        "category": { "oneOf": [{ "type": "null" }, { "type": "string", "enum": ["housing", "education", "retirement", "career", "caregiving", "emergency_reserve", "debt_reduction", "other", "unclassified"] }] },
+        "status": { "type": "string", "enum": ["active", "paused", "completed", "abandoned"] },
+        "priority": { "oneOf": [{ "type": "null" }, { "type": "string", "enum": ["essential", "important", "flexible", "unset"] }] },
+        "targetPeriod": { "oneOf": [{ "type": "null" }, { "$ref": "financial-planning.schema.json#/$defs/GoalPeriod" }] },
+        "financialTarget": { "oneOf": [{ "type": "null" }, { "$ref": "financial-planning.schema.json#/$defs/GoalFinancialTarget" }] },
+        "relatedPersonIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "financial-planning.schema.json#/$defs/Id" } },
+        "dependsOnGoalIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "financial-planning.schema.json#/$defs/Id" } }
+      }
+    },
+    "GoalChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changeType", "goalId", "before", "current"],
+      "properties": {
+        "changeType": { "type": "string", "enum": ["changed", "reaffirmed"] },
+        "goalId": { "$ref": "financial-planning.schema.json#/$defs/Id" },
+        "before": { "$ref": "#/$defs/GoalRevisionView" },
+        "current": { "$ref": "#/$defs/GoalRevisionView" }
+      }
+    },
+    "GoalComparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baselineStatus", "changes", "totalChanges", "changedCount", "reaffirmedCount", "unchangedCount", "addedSinceBaselineCount", "outsideBaselineCount", "boundaryUncertainCount", "unavailableCount", "page"],
+      "properties": {
+        "baselineStatus": { "type": "string", "enum": ["linked_goals_available", "no_goals_linked", "goal_revisions_unavailable"] },
+        "changes": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/GoalChange" } },
+        "totalChanges": { "type": "integer", "minimum": 0 },
+        "changedCount": { "type": "integer", "minimum": 0 },
+        "reaffirmedCount": { "type": "integer", "minimum": 0 },
+        "unchangedCount": { "type": "integer", "minimum": 0 },
+        "addedSinceBaselineCount": { "type": "integer", "minimum": 0 },
+        "outsideBaselineCount": { "type": "integer", "minimum": 0 },
+        "boundaryUncertainCount": { "type": "integer", "minimum": 0 },
+        "unavailableCount": { "type": "integer", "minimum": 0 },
+        "page": { "$ref": "#/$defs/GoalPage" }
+      }
+    },
+    "GoalPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit", "hasMore", "nextCursor"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "hasMore": { "type": "boolean" },
+        "nextCursor": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["beforeGoalId"],
+              "properties": { "beforeGoalId": { "$ref": "financial-planning.schema.json#/$defs/Id" } }
+            }
+          ]
+        }
+      }
+    },
+    "ActionStatusEvent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "changedAt"],
+      "properties": {
+        "status": { "$ref": "financial-planning.schema.json#/$defs/ActionItemStatus" },
+        "changedAt": { "$ref": "financial-planning.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "ActionStatusChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changeType", "actionItemId", "text", "goalIds", "createdAt", "statusAtBaseline", "status", "statusEventsSinceBaseline", "statusEventCount", "statusEventsTruncated"],
+      "properties": {
+        "changeType": { "const": "status_changed" },
+        "actionItemId": { "$ref": "financial-planning.schema.json#/$defs/Id" },
+        "text": { "$ref": "financial-planning.schema.json#/$defs/NonEmptyText" },
+        "goalIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "financial-planning.schema.json#/$defs/Id" } },
+        "createdAt": { "$ref": "financial-planning.schema.json#/$defs/Timestamp" },
+        "statusAtBaseline": { "$ref": "financial-planning.schema.json#/$defs/ActionItemStatus" },
+        "status": { "$ref": "financial-planning.schema.json#/$defs/ActionItemStatus" },
+        "statusEventsSinceBaseline": { "type": "array", "minItems": 1, "maxItems": 50, "items": { "$ref": "#/$defs/ActionStatusEvent" } },
+        "statusEventCount": { "type": "integer", "minimum": 1 },
+        "statusEventsTruncated": { "type": "boolean" }
+      }
+    },
+    "AddedAction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["changeType", "actionItemId", "text", "goalIds", "createdAt", "status"],
+      "properties": {
+        "changeType": { "const": "added_since_baseline" },
+        "actionItemId": { "$ref": "financial-planning.schema.json#/$defs/Id" },
+        "text": { "$ref": "financial-planning.schema.json#/$defs/NonEmptyText" },
+        "goalIds": { "type": "array", "uniqueItems": true, "items": { "$ref": "financial-planning.schema.json#/$defs/Id" } },
+        "createdAt": { "$ref": "financial-planning.schema.json#/$defs/Timestamp" },
+        "status": { "$ref": "financial-planning.schema.json#/$defs/ActionItemStatus" }
+      }
+    },
+    "ActionChange": { "oneOf": [{ "$ref": "#/$defs/ActionStatusChange" }, { "$ref": "#/$defs/AddedAction" }] },
+    "ActionPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit", "hasMore", "nextCursor"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+        "hasMore": { "type": "boolean" },
+        "nextCursor": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["beforeCreatedAt", "beforeActionItemId"],
+              "properties": {
+                "beforeCreatedAt": { "$ref": "financial-planning.schema.json#/$defs/Timestamp" },
+                "beforeActionItemId": { "$ref": "financial-planning.schema.json#/$defs/Id" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "ActionComparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baselineStatus", "changes", "totalChanges", "statusChangedCount", "addedSinceBaselineCount", "unchangedCount", "boundaryUncertainCount", "unavailableCount", "page"],
+      "properties": {
+        "baselineStatus": { "const": "available" },
+        "changes": { "type": "array", "maxItems": 100, "items": { "$ref": "#/$defs/ActionChange" } },
+        "totalChanges": { "type": "integer", "minimum": 0 },
+        "statusChangedCount": { "type": "integer", "minimum": 0 },
+        "addedSinceBaselineCount": { "type": "integer", "minimum": 0 },
+        "unchangedCount": { "type": "integer", "minimum": 0 },
+        "boundaryUncertainCount": { "type": "integer", "minimum": 0 },
+        "unavailableCount": { "type": "integer", "minimum": 0 },
+        "page": { "$ref": "#/$defs/ActionPage" }
+      }
+    }
+  }
+}

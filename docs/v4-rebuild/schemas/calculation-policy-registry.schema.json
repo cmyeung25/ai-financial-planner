@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://northstar.local/schemas/calculation-policy-registry-1.0.0.schema.json",
+  "title": "North Star Calculation Policy Registry",
+  "description": "Governance metadata for calculation policies used by the local platform. It does not contain formulas or itself approve financial outputs.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registryVersion", "policies"],
+  "properties": {
+    "registryVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+    "policies": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/Policy" }
+    }
+  },
+  "$defs": {
+    "Id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "^[a-z0-9][a-z0-9._-]*$"
+    },
+    "Policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policyId",
+        "version",
+        "domain",
+        "reviewState",
+        "outputReviewStatus",
+        "outputMode",
+        "review"
+      ],
+      "properties": {
+        "policyId": { "$ref": "#/$defs/Id" },
+        "version": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$" },
+        "domain": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,79}$" },
+        "reviewState": { "type": "string", "enum": ["pending_review", "approved", "rejected", "retired"] },
+        "outputReviewStatus": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "outputMode": { "type": "string", "enum": ["candidate_numeric_with_limits", "no_numeric_output_until_approved"] },
+        "review": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/ReviewEvidence" }] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "reviewState": { "const": "pending_review" } }, "required": ["reviewState"] },
+          "then": { "properties": { "review": { "type": "null" } } }
+        },
+        {
+          "if": { "properties": { "reviewState": { "enum": ["approved", "rejected"] } }, "required": ["reviewState"] },
+          "then": { "properties": { "review": { "$ref": "#/$defs/ReviewEvidence" } } }
+        }
+      ]
+    },
+    "ReviewEvidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewerRef", "reviewedAt", "evidenceRef", "decisionSummary"],
+      "properties": {
+        "reviewerRef": { "$ref": "#/$defs/Id" },
+        "reviewedAt": { "type": "string", "format": "date-time" },
+        "evidenceRef": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "decisionSummary": { "type": "string", "minLength": 1, "maxLength": 1200 }
+      }
+    }
+  }
+}

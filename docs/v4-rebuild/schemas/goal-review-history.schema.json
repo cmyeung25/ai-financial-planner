@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://northstar.local/schemas/goal-review-history-1.0.0.schema.json",
+  "title": "North Star Goal-linked review history result",
+  "description": "The result payload returned by planning.get_goal_review_history and GET /api/goals/:goalId/reviews, excluding the outer planning envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["type", "goal", "sessions", "page", "readOnly", "transcriptIncluded"],
+  "properties": {
+    "type": { "const": "goal-review-history" },
+    "goal": { "$ref": "#/$defs/GoalView" },
+    "sessions": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/GoalReviewSession" } },
+    "page": { "$ref": "#/$defs/Page" },
+    "readOnly": { "const": true },
+    "transcriptIncluded": { "const": false }
+  },
+  "$defs": {
+    "GoalView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goalId", "currentRevision"],
+      "properties": {
+        "goalId": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Id" },
+        "currentRevision": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["goalRevisionId", "revisionNumber", "description", "category", "status"],
+              "properties": {
+                "goalRevisionId": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Id" },
+                "revisionNumber": { "type": "integer", "minimum": 1 },
+                "description": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/NonEmptyText" },
+                "category": { "$ref": "#/$defs/GoalCategoryOrNull" },
+                "status": { "type": "string", "enum": ["active", "paused", "completed", "abandoned"] }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "GoalReviewSession": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reviewSession", "confirmedGoalReviewOverview", "goalRevisions", "goalRevisionsTotal",
+        "confirmedDecisions", "confirmedDecisionsTotal", "acceptedActions", "acceptedActionsTotal",
+        "projectionRuns", "projectionRunsTotal"
+      ],
+      "properties": {
+        "reviewSession": { "$ref": "#/$defs/ReviewSessionView" },
+        "confirmedGoalReviewOverview": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["text", "confirmedAt"],
+              "properties": {
+                "text": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/NonEmptyText" },
+                "confirmedAt": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Timestamp" }
+              }
+            }
+          ],
+          "description": "Present only for a completed goal_review linked to exactly one distinct Goal. This is the user's confirmed historical summary, not evidence of current circumstances or progress."
+        },
+        "goalRevisions": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/GoalRevisionView" } },
+        "goalRevisionsTotal": { "type": "integer", "minimum": 0 },
+        "confirmedDecisions": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/ConfirmedDecisionView" } },
+        "confirmedDecisionsTotal": { "type": "integer", "minimum": 0 },
+        "acceptedActions": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/AcceptedActionView" } },
+        "acceptedActionsTotal": { "type": "integer", "minimum": 0 },
+        "projectionRuns": { "type": "array", "maxItems": 10, "items": { "$ref": "#/$defs/ProjectionRunView" } },
+        "projectionRunsTotal": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "ReviewSessionView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reviewSessionId", "kind", "status", "startedAt", "completedAt"],
+      "properties": {
+        "reviewSessionId": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Id" },
+        "kind": { "type": "string", "enum": ["initial_planning", "periodic_review", "life_event", "goal_review", "data_update"] },
+        "status": { "type": "string", "enum": ["open", "completed", "cancelled"] },
+        "startedAt": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Timestamp" },
+        "completedAt": { "oneOf": [{ "type": "null" }, { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Timestamp" }] }
+      }
+    },
+    "GoalRevisionView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goalRevisionId", "revisionNumber", "description", "category", "status", "priority", "targetPeriod", "confirmedAt"],
+      "properties": {
+        "goalRevisionId": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Id" },
+        "revisionNumber": { "type": "integer", "minimum": 1 },
+        "description": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/NonEmptyText" },
+        "category": { "$ref": "#/$defs/GoalCategoryOrNull" },
+        "status": { "type": "string", "enum": ["active", "paused", "completed", "abandoned"] },
+        "priority": { "oneOf": [{ "type": "null" }, { "type": "string", "enum": ["essential", "important", "flexible", "unset"] }] },
+        "targetPeriod": { "oneOf": [{ "type": "null" }, { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/GoalPeriod" }] },
+        "confirmedAt": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "ConfirmedDecisionView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "confirmedAt", "projectionRunId"],
+      "properties": {
+        "text": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/NonEmptyText" },
+        "confirmedAt": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Timestamp" },
+        "projectionRunId": { "oneOf": [{ "type": "null" }, { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Id" }] }
+      }
+    },
+    "AcceptedActionView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["text", "currentStatus", "createdAt", "statusLastChangedAt"],
+      "properties": {
+        "text": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/NonEmptyText" },
+        "currentStatus": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/ActionItemStatus" },
+        "createdAt": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Timestamp" },
+        "statusLastChangedAt": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Timestamp" }
+      }
+    },
+    "ProjectionRunView": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["projectionRunId", "variant", "status", "generatedAt", "calcPolicyReviewStatus"],
+      "properties": {
+        "projectionRunId": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Id" },
+        "variant": { "type": "string", "enum": ["baseline", "goal", "portfolio"] },
+        "status": { "type": "string", "enum": ["complete", "partial", "insufficient"] },
+        "generatedAt": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Timestamp" },
+        "calcPolicyReviewStatus": { "type": "string", "enum": ["approved", "pending_independent_review", "rejected"] }
+      }
+    },
+    "GoalCategoryOrNull": {
+      "oneOf": [
+        { "type": "null" },
+        { "type": "string", "enum": ["housing", "education", "retirement", "career", "caregiving", "emergency_reserve", "debt_reduction", "other", "unclassified"] }
+      ]
+    },
+    "Page": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["limit", "hasMore", "nextCursor"],
+      "properties": {
+        "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+        "hasMore": { "type": "boolean" },
+        "nextCursor": {
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["beforeStartedAt", "beforeReviewSessionId"],
+              "properties": {
+                "beforeStartedAt": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Timestamp" },
+                "beforeReviewSessionId": { "$ref": "https://northstar.local/schemas/financial-planning-1.3.0.schema.json#/$defs/Id" }
+              }
+            }
+          ]
+        }
+      }
+    }
+  }
+}
