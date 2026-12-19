@@ -12,7 +12,7 @@ test("registered FinancialFact inventory has a versioned, explicit scope", () =>
   const jsonSchema = JSON.parse(readFileSync(fileURLToPath(new URL(
     "../docs/v4-rebuild/schemas/registered-financial-fact-field-inventory.schema.json", import.meta.url
   )), "utf8"));
-  assert.equal(inventory.schemaVersion, "1.0.0");
+  assert.equal(inventory.schemaVersion, "1.1.0");
   assert.equal(jsonSchema.properties.schemaVersion.const, inventory.schemaVersion);
   assert.equal(inventory.sourceCollection, "planning.financialFacts");
   assert.equal(inventory.authority, "registered_field_record_inventory_only");
@@ -28,14 +28,14 @@ test("registered FinancialFact inventory rejects inconsistent field states and c
   const recordedWithoutValue = structuredClone(inventory);
   Object.assign(recordedWithoutValue.fields.find((field) => field.fieldId === "monthly_income"), {
     dataState: "recorded", savedFactCount: 1,
-    certaintyCounts: { confirmed: 1, estimate: 0, assumption: 0, unknown: 0 },
     declaredValidityCounts: { within_declared_period: 0, expired: 0, not_yet_valid: 0, no_declared_period: 1 }
   });
   assert.equal(REGISTERED_FINANCIAL_FACT_FIELD_INVENTORY_SCHEMA.safeParse(recordedWithoutValue).success, true);
 
   const impossibleUnknown = structuredClone(recordedWithoutValue);
   Object.assign(impossibleUnknown.fields.find((field) => field.fieldId === "monthly_income"), {
-    dataState: "explicitly_unknown", certaintyCounts: { confirmed: 1, estimate: 0, assumption: 0, unknown: 0 }
+    dataState: "explicitly_unknown", savedFactCount: 0,
+    declaredValidityCounts: { within_declared_period: 0, expired: 0, not_yet_valid: 0, no_declared_period: 0 }
   });
   assert.equal(REGISTERED_FINANCIAL_FACT_FIELD_INVENTORY_SCHEMA.safeParse(impossibleUnknown).success, false);
 

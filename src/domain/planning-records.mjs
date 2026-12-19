@@ -15,7 +15,7 @@ import { getCalculationPolicy } from "./calculation-policy-registry.mjs";
 import { hasGoalDependencyCycle } from "./goal-dependencies.mjs";
 import { snapshotMonthlyCashflowRecordIds, validMonthlyCashflowRecord } from "./monthly-cashflow-planning.mjs";
 
-const DOMAIN_SCHEMA_VERSION = "northstar-financial-planning-domain-1.4.0";
+const DOMAIN_SCHEMA_VERSION = "northstar-financial-planning-domain-1.6.0";
 const GOAL_STATES = new Set(["not_discussed", "exploring", "none_for_now", "goal_led", "unrecorded"]);
 const GOAL_STATUSES = new Set(GOAL_STATUS_IDS);
 const CATEGORIES = new Set(GOAL_CATEGORY_IDS);
@@ -145,7 +145,8 @@ function validCurrency(value) {
 }
 
 function validFinancialFact(value, financialItemIds, personIds) {
-  if (!exactKeys(value, ["factId", "fieldId", "value", "unit", "currency", "cadence", "source", "sourceRef", "sourceLabel", "certainty", "temporalBasis", "validFrom", "validTo", "financialItemId", "ownerId", "payerId", "status", "reviewedAt", "createdAt"], ["subjectId"]) ||
+  if (!exactKeys(value, ["factId", "fieldId", "value", "unit", "currency", "cadence", "source", "sourceRef", "sourceLabel", "certainty", "temporalBasis", "validFrom", "validTo", "financialItemId", "ownerId", "payerId", "status", "reviewedAt", "createdAt"], ["subjectId", "purpose"]) ||
+      !(value.purpose === undefined || value.fieldId === "as_is_monthly_expenses_total" && ["budget", "actual"].includes(value.purpose)) ||
       !validId(value.factId) || !validText(value.fieldId, 160) || value.fieldId.trim() !== value.fieldId ||
       !validText(value.unit, 160) || value.unit.trim() !== value.unit || !validText(value.temporalBasis, 160) || value.temporalBasis.trim() !== value.temporalBasis ||
       !(value.subjectId === undefined || value.subjectId === null || personIds.has(value.subjectId)) ||
@@ -327,6 +328,8 @@ export function createEmptyPlanningCollections() {
     actionItems: [],
     financialFacts: [],
     monthlyCashflowRecords: [],
+    pendingMonthlyCashflowCaptures: [],
+    pendingMonthlyCashflowClarificationScopes: [],
     financialItems: [],
     financialItemRevisions: [],
     balanceObservations: [],
@@ -340,12 +343,14 @@ export function validGoalDiscoveryState(value) {
 }
 
 export function assertPlanningRecords({ plan, revisions, actualObservations, planning }) {
-  if (!exactKeys(planning, ["domainSchemaVersion", "goals", "goalRevisions", "reviewSessions", "actionItems", "financialFacts", "monthlyCashflowRecords", "financialItems", "financialItemRevisions", "balanceObservations", "projectionRuns", "receipts"]) ||
+  if (!exactKeys(planning, ["domainSchemaVersion", "goals", "goalRevisions", "reviewSessions", "actionItems", "financialFacts", "monthlyCashflowRecords", "pendingMonthlyCashflowCaptures", "pendingMonthlyCashflowClarificationScopes", "financialItems", "financialItemRevisions", "balanceObservations", "projectionRuns", "receipts"]) ||
       planning.domainSchemaVersion !== DOMAIN_SCHEMA_VERSION ||
       !Array.isArray(planning.goals) || !Array.isArray(planning.goalRevisions) || !Array.isArray(planning.reviewSessions) ||
       !Array.isArray(planning.actionItems) ||
       !Array.isArray(planning.financialFacts) ||
       !Array.isArray(planning.monthlyCashflowRecords) ||
+      !Array.isArray(planning.pendingMonthlyCashflowCaptures) ||
+      !Array.isArray(planning.pendingMonthlyCashflowClarificationScopes) ||
       !Array.isArray(planning.financialItems) || !Array.isArray(planning.financialItemRevisions) || !Array.isArray(planning.balanceObservations) ||
       !Array.isArray(planning.projectionRuns) || !Array.isArray(planning.receipts)) throw new Error("長期財務規劃資料格式無法安全讀取。");
 
@@ -430,18 +435,97 @@ export function assertPlanningRecords({ plan, revisions, actualObservations, pla
     monthlyCashflowRecordIds.add(record.recordId);
     monthlyCashflowRecordsById.set(record.recordId, record);
     if (record.status === "saved") {
-      const key = [record.recordKind, record.flowType, record.categoryId, record.month].join("\u0000");
+      const key = [record.recordKind, record.flowType, record.categoryId, record.customLabel ?? "", record.month].join("\u0000");
       if (activeCashflowKeys.has(key)) throw new Error("同一月份和分類不可有多筆有效預算或實際資料。");
       activeCashflowKeys.add(key);
+    }
+  }
+  const pendingCaptureIds = new Set();
+  const pendingCapturesById = new Map();
+  for (const capture of planning.pendingMonthlyCashflowCaptures) {
+    if (!exactKeys(capture, ["captureId", "planId", "conversationId", "label", "amountMinor", "currency", "cadence", "sourceExcerpt", "sourceType", "sourceMessageId", "version", "status", "resolvedRecordIds", "createdAt", "updatedAt"]) ||
+        !validId(capture.captureId) || pendingCaptureIds.has(capture.captureId) || capture.planId !== plan.planId ||
+        !validId(capture.conversationId) || !validText(capture.label, 120) ||
+        typeof capture.amountMinor !== "string" || !/^(0|[1-9][0-9]*)$/u.test(capture.amountMinor) ||
+        !(capture.currency === null || typeof capture.currency === "string" && /^[A-Z]{3}$/u.test(capture.currency)) ||
+        capture.cadence !== "monthly" || !validText(capture.sourceExcerpt, 320) ||
+        !["conversation", "canvas_edit"].includes(capture.sourceType) ||
+        !(capture.sourceMessageId === null || validId(capture.sourceMessageId)) ||
+        !Number.isInteger(capture.version) || capture.version < 1 ||
+        !["pending", "resolved", "removed"].includes(capture.status) || !Array.isArray(capture.resolvedRecordIds) ||
+        !uniqueStrings(capture.resolvedRecordIds) || !validTimestamp(capture.createdAt) || !validTimestamp(capture.updatedAt) ||
+        capture.updatedAt < capture.createdAt ||
+        (capture.status !== "resolved" && capture.resolvedRecordIds.length !== 0) ||
+        (capture.status === "resolved" && capture.resolvedRecordIds.length === 0) ||
+        capture.resolvedRecordIds.some((id) => {
+          const record = monthlyCashflowRecordsById.get(id);
+          return !record || record.flowType !== "expense" || record.amountMinor !== capture.amountMinor;
+        }) || (capture.status === "resolved" && monthlyCashflowRecordsById.get(capture.resolvedRecordIds.at(-1))?.currency !== capture.currency)) {
+      throw new Error("待整理的每月開支資料無法安全讀取。");
+    }
+    pendingCaptureIds.add(capture.captureId);
+    pendingCapturesById.set(capture.captureId, capture);
+  }
+  const pendingScopeIds = new Set();
+  const pendingScopesById = new Map();
+  const cashflowReceiptsById = new Map(planning.receipts.map((receipt) => [receipt.receiptId, receipt]));
+  const pendingScopeStatuses = new Set(["awaiting_question", "open", "partially_resolved", "resolved", "stale"]);
+  const pendingScopeItemStatuses = new Set(["open", "needs_currency", "saved", "stale", "rejected"]);
+  for (const scope of planning.pendingMonthlyCashflowClarificationScopes) {
+    if (!exactKeys(scope, ["scopeId", "planId", "conversationId", "fieldId", "openingMessageId", "questionMessageIds", "questionPromptMessageId", "receiptId", "status", "captureRefs", "createdAt", "updatedAt"]) ||
+        !validId(scope.scopeId) || pendingScopeIds.has(scope.scopeId) || scope.planId !== plan.planId ||
+        !validId(scope.conversationId) || scope.fieldId !== "monthly_cashflow_record.recordKind" ||
+        !validId(scope.openingMessageId) || !Array.isArray(scope.questionMessageIds) || !uniqueStrings(scope.questionMessageIds) ||
+        !(scope.questionPromptMessageId === null || validId(scope.questionPromptMessageId)) ||
+        !(scope.receiptId === null || validId(scope.receiptId)) ||
+        (scope.receiptId !== null && (cashflowReceiptsById.get(scope.receiptId)?.entityType !== "monthly_cashflow_clarification_scope" ||
+          cashflowReceiptsById.get(scope.receiptId)?.entityId !== scope.scopeId)) ||
+        !pendingScopeStatuses.has(scope.status) || !Array.isArray(scope.captureRefs) || scope.captureRefs.length < 1 || scope.captureRefs.length > 25 ||
+        !validTimestamp(scope.createdAt) || !validTimestamp(scope.updatedAt) || scope.updatedAt < scope.createdAt ||
+        (!(["awaiting_question", "open"].includes(scope.status)) && scope.questionMessageIds.length === 0)) {
+      throw new Error("待整理開支用途澄清範圍無法安全讀取。");
+    }
+    const scopedCaptureIds = new Set();
+    for (const ref of scope.captureRefs) {
+      const capture = pendingCapturesById.get(ref?.captureId);
+      const record = ref?.recordId ? monthlyCashflowRecordsById.get(ref.recordId) : null;
+      const receipt = ref?.receiptId ? cashflowReceiptsById.get(ref.receiptId) : null;
+      if (!exactKeys(ref, ["captureId", "expectedVersion", "status", "purpose", "priorRecordId", "recordId", "receiptId", "answerMessageId"]) ||
+          !capture || scopedCaptureIds.has(ref.captureId) || !Number.isInteger(ref.expectedVersion) || ref.expectedVersion < 1 ||
+          ref.expectedVersion > capture.version || !pendingScopeItemStatuses.has(ref.status) ||
+          !(ref.purpose === null || ["budget", "actual"].includes(ref.purpose)) ||
+          !(ref.priorRecordId === null || validId(ref.priorRecordId)) || !(ref.recordId === null || validId(ref.recordId)) || !(ref.receiptId === null || validId(ref.receiptId)) ||
+          !(ref.answerMessageId === null || validId(ref.answerMessageId)) ||
+          (ref.status === "saved" && (!record || !receipt || receipt.entityType !== "monthly_cashflow_record" || receipt.entityId !== record.recordId ||
+            record.recordKind !== ref.purpose || !capture.resolvedRecordIds.includes(record.recordId))) ||
+          (ref.status !== "saved" && (ref.recordId !== null || ref.receiptId !== null)) ||
+          (scope.status === "awaiting_question" && !scope.questionPromptMessageId) ||
+          (scope.status !== "awaiting_question" && scope.questionPromptMessageId !== null)) {
+        throw new Error("待整理開支用途澄清項目無法安全讀取。");
+      }
+      scopedCaptureIds.add(ref.captureId);
+    }
+    pendingScopeIds.add(scope.scopeId);
+    pendingScopesById.set(scope.scopeId, scope);
+  }
+  for (const scope of pendingScopesById.values()) {
+    if (scope.status === "resolved" && scope.captureRefs.some((ref) => ref.status !== "saved") ||
+        scope.status === "stale" && !scope.captureRefs.some((ref) => ref.status === "stale")) {
+      throw new Error("待整理開支用途澄清狀態與項目不一致。");
     }
   }
   const cashflowSuccessors = new Set();
   for (const record of planning.monthlyCashflowRecords) {
     if (!record.supersedesRecordId) continue;
     const previous = monthlyCashflowRecordsById.get(record.supersedesRecordId);
-    if (!previous || previous.recordKind !== record.recordKind || previous.flowType !== record.flowType ||
-        previous.categoryId !== record.categoryId || previous.month !== record.month || previous.currency !== record.currency ||
-        record.status !== "saved" || previous.status !== "superseded" || cashflowSuccessors.has(previous.recordId)) {
+    const purposeReclassification = previous && previous.recordKind !== record.recordKind && previous.sourceRef === record.sourceRef &&
+      previous.amountMinor === record.amountMinor && previous.certainty !== record.certainty;
+    const currencyCorrection = previous && previous.recordKind === record.recordKind && previous.currency !== record.currency &&
+      previous.sourceRef === record.sourceRef && previous.amountMinor === record.amountMinor && previous.certainty === record.certainty;
+    if (!previous || previous.recordKind !== record.recordKind && !purposeReclassification || previous.flowType !== record.flowType ||
+        previous.categoryId !== record.categoryId || (previous.customLabel ?? null) !== (record.customLabel ?? null) ||
+        (previous.month !== record.month && !purposeReclassification) || (previous.currency !== record.currency && !currencyCorrection) ||
+        !["saved", "superseded", "removed"].includes(record.status) || previous.status !== "superseded" || cashflowSuccessors.has(previous.recordId)) {
       throw new Error("每月預算／實際更正來源鏈無法安全讀取。");
     }
     cashflowSuccessors.add(previous.recordId);
@@ -604,7 +688,7 @@ export function assertPlanningRecords({ plan, revisions, actualObservations, pla
   for (const receipt of planning.receipts) {
     if (!exactKeys(receipt, ["receiptId", "idempotencyKey", "payloadHash", "command", "entityType", "entityId", "committedAt"]) ||
         !validId(receipt.receiptId) || receiptIds.has(receipt.receiptId) || !validId(receipt.idempotencyKey) || idempotencyKeys.has(receipt.idempotencyKey) ||
-        !validText(receipt.payloadHash, 4096) || !validId(receipt.command) || !["goal", "review_session", "action_item", "plan", "financial_fact", "financial_item", "balance_observation", "monthly_cashflow_record", "projection_run"].includes(receipt.entityType) ||
+        !validText(receipt.payloadHash, 4096) || !validId(receipt.command) || !["goal", "review_session", "action_item", "plan", "financial_fact", "financial_item", "balance_observation", "monthly_cashflow_record", "monthly_cashflow_clarification_scope", "projection_run"].includes(receipt.entityType) ||
         !validId(receipt.entityId) || !validTimestamp(receipt.committedAt)) throw new Error("長期規劃保存回條無法安全讀取。");
     if ((receipt.entityType === "goal" && !goalIds.has(receipt.entityId)) ||
         (receipt.entityType === "review_session" && !reviewIds.has(receipt.entityId)) ||
@@ -613,6 +697,7 @@ export function assertPlanningRecords({ plan, revisions, actualObservations, pla
         (receipt.entityType === "financial_item" && !financialItemsById.has(receipt.entityId)) ||
         (receipt.entityType === "balance_observation" && !balanceObservationById.has(receipt.entityId)) ||
         (receipt.entityType === "monthly_cashflow_record" && !monthlyCashflowRecordIds.has(receipt.entityId)) ||
+        (receipt.entityType === "monthly_cashflow_clarification_scope" && !pendingScopeIds.has(receipt.entityId)) ||
         (receipt.entityType === "projection_run" && !projectionIds.has(receipt.entityId)) ||
         (receipt.entityType === "plan" && receipt.entityId !== plan.planId)) throw new Error("長期規劃保存回條找不到所屬資料。");
     receiptIds.add(receipt.receiptId);

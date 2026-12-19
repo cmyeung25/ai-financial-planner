@@ -7,6 +7,9 @@ import { CapabilityError, createCapabilityCatalog } from "../src/platform/capabi
 import { MODEL_TOOLS } from "../src/platform/tool-directory.mjs";
 import { createAdvisorRuntime } from "../src/advisor/runtime.mjs";
 
+process.env.NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2 = "1";
+process.env.NORTHSTAR_ADVISOR_ANSWER = "1";
+
 const temporaryRoot = path.join(process.cwd(), ".test-data");
 const REQUIRED_TOOLS = MODEL_TOOLS.map((item) => item.function.name);
 
@@ -169,33 +172,14 @@ test("candidate tools read current data, prepare drafts, and require confirmatio
     });
     assert.equal(adopted.result.receipt.command, "adopt-scenario");
 
-    const firstActual = await catalog.execute("actuals.prepare_observation", {
-      scopeId: "single_cash_account", accountLabel: "Synthetic daily", asOfDate: "2026-10-15", amount: "5000", certainty: "estimate"
-    }, { ...base, runId: "run-synthetic-actual-prepare", explicitUserAction: true });
-    assert.equal(firstActual.result.status, "validated_pending_confirmation");
-    assert.equal((await store.getSnapshot()).actualObservations.length, 0, "preparing an observation does not save it");
-    const { amountCents: _firstCents, observationKind: _firstKind, ...firstObservation } = firstActual.result.observation;
-    const originalSaved = await catalog.execute("actuals.record_observation", firstObservation, {
-      ...base, runId: "run-synthetic-actual-save", userConfirmed: true, idempotencyKey: firstActual.result.candidateId
-    });
-    const correction = await catalog.execute("actuals.correct_observation", {
-      observationId: originalSaved.result.observation.observationId, scopeId: "single_cash_account", accountLabel: "Synthetic daily",
-      asOfDate: "2026-10-15", amount: "5200", certainty: "confirmed"
-    }, { ...base, runId: "run-synthetic-actual-correction", explicitUserAction: true });
-    assert.equal(correction.result.observation.observationKind, "correction");
-    assert.equal(correction.result.observation.supersedesObservationId, originalSaved.result.observation.observationId);
-    const { amountCents: _correctedCents, observationKind: _correctedKind, ...correctedObservation } = correction.result.observation;
-    const corrected = await catalog.execute("actuals.record_observation", correctedObservation, {
-      ...base, runId: "run-synthetic-actual-correction-save", userConfirmed: true, idempotencyKey: correction.result.candidateId
-    });
-    assert.equal(corrected.result.observation.amountCents, "520000");
-    await assert.rejects(catalog.execute("actuals.correct_observation", {
-      observationId: originalSaved.result.observation.observationId, scopeId: "single_cash_account", accountLabel: "Synthetic daily",
-      asOfDate: "2026-10-16", amount: "5300", certainty: "confirmed"
-    }, { ...base, runId: "run-synthetic-stale-actual-correction", explicitUserAction: true }),
-    (error) => error instanceof CapabilityError && error.status === "conflict");
+    const actualSource = "請記錄 Synthetic daily 戶口：2026-10-15 餘額港幣 5,000 元。";
+    const originalSaved = await catalog.execute("actuals.record_observation", {
+      scopeId: "single_cash_account", accountLabel: "Synthetic daily", asOfDate: "2026-10-15", amount: "5000", sourceExcerpt: actualSource
+    }, { ...base, runId: "run-synthetic-actual-save", currentUserText: actualSource, idempotencyKey: "synthetic-actual-save" });
+    assert.equal(originalSaved.result.status, "ok");
+    assert.equal((await store.getSnapshot()).actualObservations.length, 1, "a clear observation is saved after platform validation");
     const coverage = await catalog.execute("planning.get_coverage", {}, { ...base, runId: "run-synthetic-full-coverage" });
-    assert.equal(coverage.result.actualCashObservations.count, 2);
+    assert.equal(coverage.result.actualCashObservations.count, 1);
 
     const createdNote = await catalog.execute("canvas.add_session_note", {
       noteText: "記錄合成筆記",

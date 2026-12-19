@@ -1,0 +1,1614 @@
+[
+  {
+    "id": "family",
+    "i": 1,
+    "kind": "opening",
+    "topic": "income",
+    "text": "我哋兩個都返工，有個小朋友，仲供緊樓。想整理下屋企條數。我每月收入 HKD 48300，太太每月收入 HKD 31600。",
+    "expected": [
+      "self:48300:HKD",
+      "partner:31600:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 78175,
+    "runId": "run-8187f085-e3ba-4590-8bba-d62f880b26f5",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2341,
+    "output": 521,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "ok",
+        null
+      ]
+    ],
+    "revision": 1,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n你的每月收入 HKD 48,300、伴侶的每月收入 HKD 31,600。\n\n整理家庭現金流一般由收入同實際開支對照入手，因為咁樣先睇到每月結餘去咗邊。\n如果某個月收入或者開支有波動，到時可以另外分開正常月份同波動月份去睇，唔需要而家假設。\n\n你哋每月家庭開支而家知唔知大概分咗邊幾類，例如住屋、飲食、交通同小朋友相關支出？",
+    "stored": [
+      "self:48300:HKD",
+      "partner:31600:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "financial-fact-16309ad0-ac3f-4473-aaa8-9b16cae6262d",
+        "self:48300:HKD",
+        "monthly",
+        "currency_amount"
+      ],
+      [
+        "financial-fact-42a2f102-f6f3-43d1-a3e9-dd35f770ca15",
+        "partner:31600:HKD",
+        "monthly",
+        "currency_amount"
+      ]
+    ],
+    "receipts": 3,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "family",
+    "i": 2,
+    "kind": "matched",
+    "topic": "housing",
+    "text": "自住按揭仲欠港幣 2380000，每月供港幣 14280，仲有十八年，冇其他貸款。",
+    "expected": [
+      "mortgage:2380000:HKD",
+      "payment:14280:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 572716,
+    "runId": "run-e0636ab7-dc88-4b0f-a15b-e7ea3615a41c",
+    "terminal": "completed",
+    "calls": 3,
+    "requests": null,
+    "input": 30952,
+    "output": 889,
+    "tools": [
+      [
+        "cashflow.capture_pending_expenses",
+        "invalid",
+        "每月開支項目的名稱或原句格式不正確；沒有保存資料。 "
+      ]
+    ],
+    "revision": 1,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "第 1、2 筆金額未能對應到本輪新增或更新的記錄。若只是查詢或重述，毋須再輸入。\n\n【平台整理狀態】1 項被平台拒絕，未能完成。請以 Canvas 中逐項狀態為準。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [
+      "mortgage:2380000:HKD",
+      "payment:14280:HKD"
+    ],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 3,
+    "source": "verified-platform-outcome",
+    "route": "expand"
+  },
+  {
+    "id": "family",
+    "i": 3,
+    "kind": "nudge",
+    "text": "下一步你想了解啲咩？我可以逐樣答。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 59222,
+    "runId": "run-089f5bba-9f22-4dd5-a9e3-4a68e99f2dae",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2376,
+    "output": 615,
+    "tools": [],
+    "revision": 1,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "今次未能核對操作，計劃資料沒有改動。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 3,
+    "source": "advisor-independent",
+    "disposition": "none",
+    "route": "reject"
+  },
+  {
+    "id": "family",
+    "i": 4,
+    "kind": "volunteer",
+    "topic": "budget",
+    "text": "每月家用預算 HKD 7800，每月育兒預算 HKD 4650，兩項分開，唔包供樓。",
+    "expected": [
+      "household:7800:HKD",
+      "childcare:4650:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 52972,
+    "runId": "run-4ac0a259-80ea-4985-8c9f-501c95f6d9dd",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2479,
+    "output": 526,
+    "tools": [
+      [
+        "cashflow.record_monthly_budget_batch",
+        "saved",
+        null
+      ]
+    ],
+    "revision": 2,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "780000",
+        "HKD"
+      ],
+      [
+        "childcare",
+        "2026-12",
+        "budget",
+        "465000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n2026-12 預算｜家用 HKD 7,800、育兒 HKD 4,650。\n\n預算唔包供樓，即係呢兩個分類淨係處理日常家庭同育兒開支，供樓另行處理，可以避免兩種性質嘅責任混埋一齊影響判斷。\n建議每月實際支出都跟返呢兩個分類去記，咁樣預算同實際嘅差異先有意義，之後想調整都知由邊類落手。\n\n如果某個月育兒開支明顯超出預算，你傾向點處理，係由家用預算撥過去填補，定係當個月壓縮其他非必需開支？",
+    "stored": [
+      "household:7800:HKD",
+      "childcare:4650:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "monthly-cashflow-af64fbdd-ddc8-4bdf-aa67-2544f1d268bc",
+        "household:7800:HKD",
+        "2026-12",
+        "budget"
+      ],
+      [
+        "monthly-cashflow-0825ed03-1878-4292-925b-164dabd69aba",
+        "childcare:4650:HKD",
+        "2026-12",
+        "budget"
+      ]
+    ],
+    "receipts": 5,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "family",
+    "i": 5,
+    "kind": "volunteer",
+    "topic": "cash",
+    "text": "手頭現金 HKD 268500，全部係活期，冇其他投資。",
+    "expected": [
+      "cash:268500:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 94898,
+    "runId": "run-dda2beb5-d690-401e-95a3-82c1cd378053",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2565,
+    "output": 1130,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "ok",
+        null
+      ]
+    ],
+    "revision": 3,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "780000",
+        "HKD"
+      ],
+      [
+        "childcare",
+        "2026-12",
+        "budget",
+        "465000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n手頭現金 HKD 268,500。\n\n比較實用嘅做法係先幫呢筆現金定幾個清楚嘅用途標籤，例如留一部分做完全唔郁嘅緩衝、一部分對應近期已知支出，其餘先當可動用；咁樣做嘅原因係當某個月實際開支偏離預算嗰陣，你唔使臨時決定要抽邊啲錢，亦唔會因為分不清而壓縮到原本想保留嘅部分。\n如果呢筆現金其實有指定用途，或者近期有大額開支計劃，標籤嘅分法可以再調整。\n\n你對呢筆現金有冇一個底線，係想保留一部分完全唔郁嘅緊急緩衝，定係全部都可以隨時動用？",
+    "stored": [
+      "cash:268500:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "financial-fact-fd5230fb-04d2-47e4-9432-82f4618776c7",
+        "cash:268500:HKD",
+        null,
+        "currency_amount"
+      ]
+    ],
+    "receipts": 6,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "family",
+    "i": 6,
+    "kind": "volunteer",
+    "topic": "context",
+    "text": "收入都係稅後固定月薪。個女讀幼稚園，冇其他人要供養，兩個大人都有公司醫保。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 60838,
+    "runId": "run-81b6ca74-b39e-4ad9-8ce5-099c8d46e9cc",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2635,
+    "output": 574,
+    "tools": [
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ],
+      [
+        "financial_facts.list",
+        null,
+        null
+      ]
+    ],
+    "revision": 3,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "780000",
+        "HKD"
+      ],
+      [
+        "childcare",
+        "2026-12",
+        "budget",
+        "465000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "目前計劃有以下記錄。\n\n你的每月收入 HKD 48,300、伴侶的每月收入 HKD 31,600、手頭現金 HKD 268,500。\n\n兩個大人都有公司提供嘅醫療保障，即係醫療支出多數屬臨時自付性質，而唔係每月固定一筆，所以真正需要預先安排嘅反而係每月固定嗰邊。\n幼稚園開支通常有學期節奏，如果某個月未交或者要一次過交，個個月嘅實際流出就會唔同，呢點會直接影響你想留幾多現金喺手。\n\n你哋而家有冇任何要定期還嘅債務或者分期，例如私人貸款、信用卡分期或者向親友借嘅錢？",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 6,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "freelance",
+    "i": 1,
+    "kind": "opening",
+    "topic": "income",
+    "text": "我係自僱攝影師，收款唔定期。我淡季每月收入 HKD 12900。想知點樣開始整理。",
+    "expected": [
+      "lean:12900:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 77644,
+    "runId": "run-005cad23-e131-4080-bfd2-1b50caf0e0d6",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2297,
+    "output": 632,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "ok",
+        null
+      ],
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ]
+    ],
+    "revision": 1,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n淡季每月收入 HKD 12,900。\n\n你旺季嘅收入大概可以維持幾耐，同淡季嘅差距大唔大？",
+    "stored": [
+      "lean:12900:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "financial-fact-980cffd5-0ff0-42bf-b6f1-cbcd46e92a2b",
+        "lean:12900:HKD",
+        "monthly",
+        "minor_currency_unit"
+      ]
+    ],
+    "receipts": 2,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "freelance",
+    "i": 2,
+    "kind": "matched",
+    "topic": "season",
+    "text": "淡季通常連續四個月，其他月份我平均每月收入港幣 36200，已扣生意成本但未扣稅。",
+    "expected": [
+      "normal:36200:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 78101,
+    "runId": "run-898cbac8-5d54-45a2-916c-c75453033826",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2361,
+    "output": 745,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "needs_user_input",
+        "請把需要記錄的項目和問題分開，這次沒有寫入。"
+      ]
+    ],
+    "revision": 1,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "這筆金額未能對應到本輪新增或更新的記錄。若只是查詢或重述，毋須再輸入。\n\n【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [
+      "normal:36200:HKD"
+    ],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 2,
+    "source": "verified-platform-outcome",
+    "route": "execute"
+  },
+  {
+    "id": "freelance",
+    "i": 3,
+    "kind": "nudge",
+    "text": "下一步你想了解啲咩？我可以逐樣答。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 112325,
+    "runId": "run-a2f3aba5-167b-4aeb-ac6b-503ef3b2bcf1",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2316,
+    "output": 1054,
+    "tools": [
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ]
+    ],
+    "revision": 1,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "喺資料咁少嘅情況下，最有用嘅做法係先確認收入本身嘅浮動程度，因為自僱收入唔穩定嘅話，任何安排都要預留較多緩衝，而唔係假設每個月都一樣。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 2,
+    "source": "advisor-coverage-question",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "freelance",
+    "i": 4,
+    "kind": "volunteer",
+    "topic": "budget",
+    "text": "每月交通預算 HKD 1850，每月家用預算 HKD 5200。呢啲係私人開支，唔包括工作成本。",
+    "expected": [
+      "transport:1850:HKD",
+      "household:5200:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 78895,
+    "runId": "run-f9c39e73-d4af-463f-91a3-f11595ebda6e",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2427,
+    "output": 602,
+    "tools": [
+      [
+        "cashflow.record_monthly_budget_batch",
+        "saved",
+        null
+      ]
+    ],
+    "revision": 2,
+    "records": [
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "185000",
+        "HKD"
+      ],
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "520000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n2026-12 預算｜交通 HKD 1,850、家用 HKD 5,200。\n\n呢兩項預算就係每月最基本嘅生活底線，如果之後想睇旺季淡季點樣分配資源，都要先企穩喺呢兩個類別上面。\n\n除咗交通同家用之外，每個月有冇其他一定要付嘅開支，例如債務還款、保險或者保單之類？",
+    "stored": [
+      "transport:1850:HKD",
+      "household:5200:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "monthly-cashflow-ff536e9e-547a-4be0-9ce3-808bb83cc275",
+        "transport:1850:HKD",
+        "2026-12",
+        "budget"
+      ],
+      [
+        "monthly-cashflow-a12e25ce-1360-44bd-b8a4-ce4c3d005d07",
+        "household:5200:HKD",
+        "2026-12",
+        "budget"
+      ]
+    ],
+    "receipts": 4,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "freelance",
+    "i": 5,
+    "kind": "matched",
+    "topic": "housing",
+    "text": "同父母住，冇租金、按揭或者其他貸款，家用已包括畀父母嘅生活費。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 92922,
+    "runId": "run-da1a081b-65d5-40e4-af2f-ff0db1f1d051",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2493,
+    "output": 1018,
+    "tools": [
+      [
+        "cashflow.record_monthly_budget_batch",
+        "needs_user_input",
+        "我未能判斷這些金額是預算還是已發生的實際開支；資料沒有保存。"
+      ]
+    ],
+    "revision": 2,
+    "records": [
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "185000",
+        "HKD"
+      ],
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "520000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "【平台整理狀態】1 項被平台拒絕，未能完成。請以 Canvas 中逐項狀態為準。\n\n如果收入有波動，呢類由自己決定嘅分配一般比有合約約束嘅支出有較大調整空間，但調整之前值得先了解父母嗰邊有冇其他生活費來源。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 4,
+    "source": "advisor-independent",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "freelance",
+    "i": 6,
+    "kind": "volunteer",
+    "topic": "cash",
+    "text": "手頭現金 HKD 96100，私人戶口，唔包未收嘅客戶款。",
+    "expected": [
+      "cash:96100:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 89089,
+    "runId": "run-7d3842c9-ecaa-4672-8e3d-59519b1b9eec",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2518,
+    "output": 832,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "ok",
+        null
+      ]
+    ],
+    "revision": 3,
+    "records": [
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "185000",
+        "HKD"
+      ],
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "520000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n手頭現金 HKD 96,100。\n\n喺其他開支未確認之前，唔可以斷言呢筆現金可以支撐幾耐，亦唔假設淡季或者旺季嘅開支結構會有變化。\n如果之後補上其他必須開支，可用嘅緩衝空間就會相应收窄，所以先確認開支全貌再睇現金是否足夠會穩陣啲。",
+    "stored": [
+      "cash:96100:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "financial-fact-2ed1526e-72cb-4074-9084-d4a83332a05f",
+        "cash:96100:HKD",
+        null,
+        "currency_amount"
+      ]
+    ],
+    "receipts": 5,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "fx",
+    "i": 1,
+    "kind": "opening",
+    "topic": "income",
+    "text": "我收海外公司人工，太太喺香港返工。我每月收入 USD 4250，太太每月收入 HKD 27300。唔好幫我假設匯率。",
+    "expected": [
+      "self:4250:USD",
+      "partner:27300:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 109117,
+    "runId": "run-f7a2f4ca-0f7e-41f9-8432-d4ba61a5b5fb",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2282,
+    "output": 646,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "needs_user_input",
+        "未能核對當輪的財務聲明，沒有寫入。"
+      ]
+    ],
+    "revision": 0,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "第 1、2 筆金額未能對應到本輪新增或更新的記錄。若只是查詢或重述，毋須再輸入。\n\n【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [
+      "self:4250:USD",
+      "partner:27300:HKD"
+    ],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 1,
+    "source": "verified-platform-outcome",
+    "route": "execute"
+  },
+  {
+    "id": "fx",
+    "i": 2,
+    "kind": "nudge",
+    "text": "下一步你想了解啲咩？我可以逐樣答。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 78938,
+    "runId": "run-5d94d730-04c2-42b9-9610-062077e49b2c",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2220,
+    "output": 627,
+    "tools": [
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ],
+      [
+        "financial_facts.list",
+        null,
+        null
+      ]
+    ],
+    "revision": 0,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 1,
+    "source": "verified-platform-outcome",
+    "route": "execute"
+  },
+  {
+    "id": "fx",
+    "i": 3,
+    "kind": "volunteer",
+    "topic": "cash",
+    "text": "手頭現金 USD 19600，呢筆係美金儲備，唔好轉成港紙。",
+    "expected": [
+      "cash:19600:USD"
+    ],
+    "arm": "Plan",
+    "ms": 65727,
+    "runId": "run-976c7ab1-0dba-4844-babc-cdd932e48ba7",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2252,
+    "output": 586,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "needs_user_input",
+        "未能核對當輪的財務聲明，沒有寫入。"
+      ]
+    ],
+    "revision": 0,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "這筆金額未能對應到本輪新增或更新的記錄。若只是查詢或重述，毋須再輸入。\n\n【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [
+      "cash:19600:USD"
+    ],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 1,
+    "source": "verified-platform-outcome",
+    "route": "execute"
+  },
+  {
+    "id": "fx",
+    "i": 4,
+    "kind": "volunteer",
+    "topic": "budget",
+    "text": "每月家用預算 HKD 6350，每月交通預算 HKD 1260。",
+    "expected": [
+      "household:6350:HKD",
+      "transport:1260:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 41186,
+    "runId": "run-d853aefd-c960-4ab9-bdfd-fc95a6f4c64b",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2290,
+    "output": 183,
+    "tools": [
+      [
+        "cashflow.record_monthly_budget_batch",
+        "saved",
+        null
+      ]
+    ],
+    "revision": 1,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "635000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "126000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n2026-12 預算｜家用 HKD 6,350、交通 HKD 1,260。",
+    "stored": [
+      "household:6350:HKD",
+      "transport:1260:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "monthly-cashflow-76fa74df-d6c9-429c-94b4-c47ed709bc64",
+        "household:6350:HKD",
+        "2026-12",
+        "budget"
+      ],
+      [
+        "monthly-cashflow-0095b4b5-e229-4549-b84e-a0c3dd736ed9",
+        "transport:1260:HKD",
+        "2026-12",
+        "budget"
+      ]
+    ],
+    "receipts": 3,
+    "source": "advisor-verified-records",
+    "disposition": "none",
+    "route": "execute"
+  },
+  {
+    "id": "fx",
+    "i": 5,
+    "kind": "volunteer",
+    "topic": "housing",
+    "text": "我哋租屋，月租港幣 16800，唔包括喺家用。冇按揭亦冇其他債。",
+    "expected": [
+      "rent:16800:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 73653,
+    "runId": "run-4a0c0cb9-3adb-46ce-8009-e91b487a5ecc",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2370,
+    "output": 597,
+    "tools": [
+      [
+        "cashflow.record_monthly_budget_batch",
+        "needs_user_input",
+        "我未能判斷這些金額是預算還是已發生的實際開支；資料沒有保存。"
+      ]
+    ],
+    "revision": 1,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "635000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "126000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "這筆金額未能對應到本輪新增或更新的記錄。若只是查詢或重述，毋須再輸入。\n\n【平台整理狀態】1 項被平台拒絕，未能完成。請以 Canvas 中逐項狀態為準。\n\n租金你話唔包括喺家用，所以家用預算同租金會分開兩邊睇，家用嗰邊唔會自動反映住屋開支。\n冇按揭同冇其他債，即係暫時唔需要處理利息、提前還款或者按保呢類考慮。",
+    "stored": [],
+    "missing": [
+      "rent:16800:HKD"
+    ],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 3,
+    "source": "advisor-independent",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "fx",
+    "i": 6,
+    "kind": "volunteer",
+    "topic": "context",
+    "text": "兩份都係固定稅後收入，冇小朋友，暫時唔使供養其他人。公司有醫療保障。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 93199,
+    "runId": "run-46b5c73e-2d53-42ed-9bd9-36e82a712ef0",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2354,
+    "output": 789,
+    "tools": [
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ],
+      [
+        "financial_facts.list",
+        null,
+        null
+      ]
+    ],
+    "revision": 1,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "635000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "126000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 3,
+    "source": "verified-platform-outcome",
+    "route": "execute"
+  },
+  {
+    "id": "retire",
+    "i": 1,
+    "kind": "opening",
+    "topic": "income",
+    "text": "我仲有兩年退休，另一半已經退咗休。我每月收入 HKD 39600，想先摸清現況。",
+    "expected": [
+      "self:39600:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 82844,
+    "runId": "run-508b05b7-0e8c-4fdf-a159-ab548cd076be",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2295,
+    "output": 630,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "ok",
+        null
+      ],
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ]
+    ],
+    "revision": 1,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n你的每月收入 HKD 39,600。\n\n你可以先將日常同固定嘅支出分開列出，慢慢補齊其他項目。\n\n你哋而家每個月嘅家庭開支主要花喺邊幾類項目？",
+    "stored": [
+      "self:39600:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "financial-fact-aed7afb7-78b1-4873-b20e-23ac7fe6967a",
+        "self:39600:HKD",
+        "monthly",
+        "currency_amount"
+      ]
+    ],
+    "receipts": 2,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "retire",
+    "i": 2,
+    "kind": "matched",
+    "topic": "budget",
+    "text": "每月家用預算 HKD 8800，每月交通預算 HKD 940。退休後實際會點仲未知。",
+    "expected": [
+      "household:8800:HKD",
+      "transport:940:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 68853,
+    "runId": "run-aa412106-8f34-4b76-b792-98a35c6bb578",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2411,
+    "output": 534,
+    "tools": [
+      [
+        "cashflow.record_monthly_budget_batch",
+        "saved",
+        null
+      ],
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ]
+    ],
+    "revision": 2,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "880000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "94000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n2026-12 預算｜家用 HKD 8,800、交通 HKD 940。\n\n退休之後實際係點樣，你自己都話未清楚，所以唔好而家幫佢定一個數，可以用「如果到時情況唔同」嘅方式保留彈性，等資料清楚咗再調整。\n\n你想先按而家家用同交通呢兩個預算做基準慢慢觀察，定係想保留彈性、等退休後嘅實際情況清楚咗才定？",
+    "stored": [
+      "household:8800:HKD",
+      "transport:940:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "monthly-cashflow-d7c84cd9-abe2-443a-9fc3-663ff29f025c",
+        "household:8800:HKD",
+        "2026-12",
+        "budget"
+      ],
+      [
+        "monthly-cashflow-c58d4cb2-7c5f-4168-8bfe-bd5686516164",
+        "transport:940:HKD",
+        "2026-12",
+        "budget"
+      ]
+    ],
+    "receipts": 4,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "retire",
+    "i": 3,
+    "kind": "matched",
+    "topic": "goal",
+    "text": "想退休後維持而家生活水平，最擔心醫療費，暫時唔想估投資回報。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 92816,
+    "runId": "run-f0e1c404-6acc-4fb8-89e1-aff6251e5d9c",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2491,
+    "output": 736,
+    "tools": [
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ],
+      [
+        "financial_facts.list",
+        null,
+        null
+      ]
+    ],
+    "revision": 2,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "880000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "94000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 4,
+    "source": "verified-platform-outcome",
+    "route": "execute"
+  },
+  {
+    "id": "retire",
+    "i": 4,
+    "kind": "nudge",
+    "text": "下一步你想了解啲咩？我可以逐樣答。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 107696,
+    "runId": "run-4219caf5-94c2-4db2-9fba-f8f66f48a124",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2470,
+    "output": 795,
+    "tools": [
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ],
+      [
+        "financial_facts.list",
+        null,
+        null
+      ]
+    ],
+    "revision": 2,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "880000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "94000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "目前計劃有以下記錄。\n\n你的每月收入 HKD 39,600。\n\n最有用嘅做法係先確認開支嗰邊嘅覆蓋範圍夠唔夠完整，因為如果 regularly 出現嘅項目未有獨立類別，之後做預算比較、睇低月份或者計現金流都會出現偏差，而家未需要急住落結論。\n喺未清楚其他 regularly 支出之前，可以先當呢兩類預算係其中一部分，唔好當佢係全部。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 4,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "retire",
+    "i": 5,
+    "kind": "volunteer",
+    "topic": "cash",
+    "text": "手頭現金 HKD 752000，另外強積金結餘港幣 1120000，兩筆分開。",
+    "expected": [
+      "cash:752000:HKD",
+      "mpf:1120000:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 248881,
+    "runId": "run-3db352e8-caf1-472b-acf8-27d51c6e77cd",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2521,
+    "output": 789,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "needs_user_input",
+        "請把需要記錄的項目和問題分開，這次沒有寫入。"
+      ]
+    ],
+    "revision": 2,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "880000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "94000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "第 1、2 筆金額未能對應到本輪新增或更新的記錄。若只是查詢或重述，毋須再輸入。\n\n【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [
+      "cash:752000:HKD",
+      "mpf:1120000:HKD"
+    ],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 4,
+    "source": "verified-platform-outcome",
+    "route": "execute"
+  },
+  {
+    "id": "retire",
+    "i": 6,
+    "kind": "volunteer",
+    "topic": "housing",
+    "text": "自住樓已供完，冇其他債。唔考慮賣樓套現。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 96709,
+    "runId": "run-4bbd1977-ef71-49ca-9ee7-02ec01dcc187",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 16987,
+    "output": 737,
+    "tools": [],
+    "revision": 2,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "880000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "94000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 4,
+    "source": "verified-platform-outcome",
+    "route": "expand"
+  },
+  {
+    "id": "uncertain",
+    "i": 1,
+    "kind": "opening",
+    "topic": "start",
+    "text": "我唔係好識理財，冇特別目標，啲數散晒。你可以帶住我逐步整理嗎？",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 71167,
+    "runId": "run-476bbb5d-1f65-4262-a62b-7d03f9c03d8e",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2257,
+    "output": 580,
+    "tools": [
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ],
+      [
+        "financial_facts.list",
+        null,
+        null
+      ]
+    ],
+    "revision": 0,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 1,
+    "source": "verified-platform-outcome",
+    "route": "execute"
+  },
+  {
+    "id": "uncertain",
+    "i": 2,
+    "kind": "nudge",
+    "text": "下一步你想了解啲咩？我可以逐樣答。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 59663,
+    "runId": "run-e1cd720e-63a6-4360-8218-31d5905a7bcc",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2220,
+    "output": 627,
+    "tools": [
+      [
+        "planning.get_coverage",
+        null,
+        null
+      ],
+      [
+        "financial_facts.list",
+        null,
+        null
+      ]
+    ],
+    "revision": 0,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 1,
+    "source": "verified-platform-outcome",
+    "route": "execute"
+  },
+  {
+    "id": "uncertain",
+    "i": 3,
+    "kind": "volunteer",
+    "topic": "income",
+    "text": "我每月收入 HKD 28450，係扣稅後嘅固定人工。",
+    "expected": [
+      "self:28450:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 50614,
+    "runId": "run-49949ab4-7e96-491f-a8b3-5327f1111ab8",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2239,
+    "output": 535,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "needs_user_input",
+        "請把需要記錄的項目和問題分開，這次沒有寫入。"
+      ]
+    ],
+    "revision": 0,
+    "records": [],
+    "pending": 0,
+    "same": true,
+    "reply": "這筆金額未能對應到本輪新增或更新的記錄。若只是查詢或重述，毋須再輸入。\n\n【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [
+      "self:28450:HKD"
+    ],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 1,
+    "source": "verified-platform-outcome",
+    "route": "execute"
+  },
+  {
+    "id": "uncertain",
+    "i": 4,
+    "kind": "volunteer",
+    "topic": "budget",
+    "text": "每月家用預算 HKD 3950，每月交通預算 HKD 830，其他支出未整理。",
+    "expected": [
+      "household:3950:HKD",
+      "transport:830:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 50183,
+    "runId": "run-560d74ff-f031-4f85-84fb-ff204d0d4491",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2304,
+    "output": 532,
+    "tools": [
+      [
+        "cashflow.record_monthly_budget_batch",
+        "saved",
+        null
+      ]
+    ],
+    "revision": 1,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "395000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "83000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n2026-12 預算｜家用 HKD 3,950、交通 HKD 830。\n\n其他支出未整理嘅話，暫時只可以就住已有預算嘅兩項講，未整理嘅部分唔會自動計入任何一類。\n一般做法係先將未整理嘅開支逐項歸入現有範疇，或者另立新範疇，咁樣先至分得到邊一類實際用得最多。\n\n其他未整理嘅支出，你想佢哋併入現有嘅家用或者交通範疇，定係想另外開新嘅分類？",
+    "stored": [
+      "household:3950:HKD",
+      "transport:830:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "monthly-cashflow-89e45d27-d65f-4258-80b3-2268f9e3a1f6",
+        "household:3950:HKD",
+        "2026-12",
+        "budget"
+      ],
+      [
+        "monthly-cashflow-9d1bb6c3-2fb9-44ab-8584-c1ab40228957",
+        "transport:830:HKD",
+        "2026-12",
+        "budget"
+      ]
+    ],
+    "receipts": 3,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "uncertain",
+    "i": 5,
+    "kind": "volunteer",
+    "topic": "cash",
+    "text": "手頭現金 HKD 53700，冇其他投資。",
+    "expected": [
+      "cash:53700:HKD"
+    ],
+    "arm": "Plan",
+    "ms": 59979,
+    "runId": "run-88ce74ec-e89d-4d43-ac97-adfb9d61554d",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 2421,
+    "output": 635,
+    "tools": [
+      [
+        "financial_facts.prepare_batch",
+        "ok",
+        null
+      ]
+    ],
+    "revision": 2,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "395000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "83000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "已記錄以下資料。\n\n手頭現金 HKD 53,700。\n\n喺呢種情況下最穩陣嘅做法，係先將手頭現金視為家庭嘅緩衝層，即係應急同日常周轉用，而唔係當成一筆可以隨時調動去投資或者大額支出嘅錢。\n原因係未睇埋每月流入同流出嘅配搭之前，無從判斷呢筆現金要留幾耐、要應付幾多突发情况，亦唔知有冇其他还款压力会同时出现。\n\n你每月嘅收入流入大致固定，定係會有起伏？",
+    "stored": [
+      "cash:53700:HKD"
+    ],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [
+      [
+        "financial-fact-c93a9cca-f83c-4521-81b6-00ff282d72e9",
+        "cash:53700:HKD",
+        null,
+        "currency_amount"
+      ]
+    ],
+    "receipts": 4,
+    "source": "advisor-verified-records",
+    "disposition": "displayed",
+    "route": "execute"
+  },
+  {
+    "id": "uncertain",
+    "i": 6,
+    "kind": "volunteer",
+    "topic": "housing",
+    "text": "同屋企人住，唔使交租，冇按揭，信用卡每月找清，冇其他債。",
+    "expected": [],
+    "arm": "Plan",
+    "ms": 693149,
+    "runId": "run-110145b3-2588-433b-9f99-c93aa706bfda",
+    "terminal": "completed",
+    "calls": 2,
+    "requests": null,
+    "input": 39043,
+    "output": 587,
+    "tools": [],
+    "revision": 2,
+    "records": [
+      [
+        "household",
+        "2026-12",
+        "budget",
+        "395000",
+        "HKD"
+      ],
+      [
+        "transport",
+        "2026-12",
+        "budget",
+        "83000",
+        "HKD"
+      ]
+    ],
+    "pending": 0,
+    "same": true,
+    "reply": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+    "stored": [],
+    "missing": [],
+    "extra": [],
+    "lost": [],
+    "unexpected": [],
+    "added": [],
+    "receipts": 4,
+    "source": "verified-platform-outcome",
+    "route": "expand"
+  }
+]

@@ -1,9 +1,15 @@
+import {v7Enabled} from '../platform/advisor-v7.mjs';
+import {advisorV6Mode, packAdvisorNarrative} from "../platform/advisor-v6.mjs";
+import { executionMessages } from "./execution-messages.mjs";
 import { request as httpRequest } from "node:http";
+import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
 import { MODEL_TOOLS } from "../platform/tool-directory.mjs";
 import { FIELD_BY_ID } from "../platform/intake-schema.mjs";
-import { PLANNING_ADVISOR_INSTRUCTIONS } from "./planning-advisor-contract.mjs";
+import { ADVISOR_WORKFLOW_STAGES, isAdvisorWorkflowStage, PLANNING_ADVISOR_INSTRUCTIONS } from "./planning-advisor-contract.mjs";
 import { ACTION_ITEM_STATUS_DEFINITIONS } from "../domain/financial-planning-taxonomy.mjs";
+import { expensePurposeScopeV2Enabled } from "../platform/expense-purpose-scope-feature.mjs";
+import { g03A1TypedAdvisoryInstruction } from "../platform/g03-a1-reply-contracts.mjs";
 
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 const DEFAULT_ENDPOINT = "http://127.0.0.1:11434/v1/chat/completions";
@@ -48,17 +54,23 @@ function portlessHostHeaderFrom(value) {
   return endpoint.host;
 }
 
-function stripNumericClaims(message, userSources = []) {
-  if (typeof message !== "string") return null;
+function unsupportedNumericClaims(message, userSources = []) {
+  if (typeof message !== "string") return [];
   const clean = message.trim().slice(0, 1200);
-  if (!clean) return null;
+  if (!clean) return [];
   const sources = userSources.filter((source) => typeof source === "string").map((source) => source.normalize("NFKC"));
   const numericTokens = clean.normalize("NFKC").match(/\d(?:[\d,.]*\d)?/gu) ?? [];
-  if (numericTokens.some((token) => {
+  return numericTokens.filter((token) => {
     const escaped = token.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&");
     const exactToken = new RegExp("(?<![\\d,.])" + escaped + "(?![\\d,.])", "u");
     return !sources.some((source) => exactToken.test(source));
-  })) return null;
+  });
+}
+
+function stripNumericClaims(message, userSources = []) {
+  if (typeof message !== "string") return null;
+  const clean = message.trim().slice(0, 1200);
+  if (!clean || unsupportedNumericClaims(clean, userSources).length > 0) return null;
   return clean;
 }
 
@@ -172,7 +184,6 @@ function financialResultForModel(item) {
       sourceFacts: (result.sourceFacts ?? []).map((fact) => ({
         fieldId: fact.fieldId,
         label: fact.label,
-        certainty: fact.certainty,
         validFrom: fact.validFrom ?? null
       }))
     });
@@ -191,7 +202,6 @@ function savedFactFields(toolResults = []) {
       fieldId: field.fieldId,
       label: field.label ?? FIELD_BY_ID[field.fieldId]?.label ?? field.fieldId,
       amountCents: typeof field.amountCents === "string" ? field.amountCents : null,
-      certainty: field.certainty === "estimate" ? "estimate" : field.certainty === "confirmed" ? "confirmed" : null
     }])).values()];
 }
 
@@ -211,6 +221,70 @@ function formatHkdCents(value) {
   const whole = (absolute / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/gu, ",");
   const fraction = absolute % 100n;
   return (negative ? "-" : "") + "HK$" + whole + (fraction === 0n ? "" : "." + String(fraction).padStart(2, "0").replace(/0$/u, ""));
+}
+
+function monthlyBudgetRecordReceipt(record) {
+  const label = typeof record?.label === "string" && record.label ? record.label : record?.categoryId;
+  if (typeof label !== "string" || !label) return null;
+  if (typeof record.amountMinor !== "string" || !/^\d+$/u.test(record.amountMinor)) return label;
+  const cents = BigInt(record.amountMinor);
+  const whole = (cents / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/gu, ",");
+  const fraction = cents % 100n;
+  const amount = whole + (fraction === 0n ? "" : "." + String(fraction).padStart(2, "0").replace(/0$/u, ""));
+  return label + " " + amount + (typeof record.currency === "string" && record.currency ? " " + record.currency : "");
+}
+
+function minorCurrencyAmount(amountMinor, currency) {
+  if (typeof amountMinor !== "string" || !/^\d+$/u.test(amountMinor)) return null;
+  const minor = BigInt(amountMinor);
+  const whole = new Intl.NumberFormat("en-HK", { maximumFractionDigits: 0 }).format(minor / 100n);
+  const fraction = minor % 100n;
+  const amount = whole + (fraction === 0n ? "" : "." + String(fraction).padStart(2, "0").replace(/0$/u, ""));
+  return amount + (typeof currency === "string" && currency ? " " + currency : "");
+}
+
+function savedFinancialItemReceipts(normalizedToolResults) {
+  const items = new Map();
+  const revisions = new Map();
+  const observations = [];
+  for (const { result } of normalizedToolResults) {
+    if (result?.type === "financial-item-batch-save" && result.status === "ok") {
+      for (const item of result.financialItems ?? []) items.set(item.financialItemId, item);
+      for (const revision of result.financialItemRevisions ?? []) revisions.set(revision.financialItemId, revision);
+    } else if (result?.type === "financial-item-save" && result.status === "ok") {
+      if (result.financialItem) items.set(result.financialItem.financialItemId, result.financialItem);
+      if (result.financialItemRevision) revisions.set(result.financialItemRevision.financialItemId, result.financialItemRevision);
+    } else if (result?.type === "balance-observation-batch-save" && result.status === "ok") {
+      observations.push(...(result.observations ?? []));
+    } else if (result?.type === "balance-observation-save" && result.status === "ok" && result.observation) {
+      observations.push(result.observation);
+    }
+  }
+
+  const observedItemIds = new Set();
+  const balances = observations.map((observation) => {
+    const itemId = observation.financialItemId;
+    observedItemIds.add(itemId);
+    const revision = revisions.get(itemId);
+    const name = revision?.label ?? items.get(itemId)?.label ?? (revision?.kind === "liability" ? "負債餘額" : "資產餘額");
+    const amount = minorCurrencyAmount(observation.amountMinor, observation.currency);
+    if (!amount) return name;
+    const asOf = typeof observation.asOfDate === "string" && observation.asOfDate ? "（截至 " + observation.asOfDate + "）" : "";
+    return name + " " + amount + asOf;
+  });
+  const identities = [...items.keys()].filter((itemId) => !observedItemIds.has(itemId)).map((itemId) => {
+    const revision = revisions.get(itemId);
+    return revision?.label ?? items.get(itemId)?.label ?? (revision?.kind === "liability" ? "負債項目" : "資產項目");
+  });
+  return { balances, identities };
+}
+
+function financialItemReceiptSentences(normalizedToolResults) {
+  const { balances, identities } = savedFinancialItemReceipts(normalizedToolResults);
+  return [
+    balances.length ? "資產／負債餘額亦已記錄：" + balances.join("；") + "。" : "",
+    identities.length ? "財務項目亦已記錄：" + identities.join("、") + "。" : ""
+  ].filter(Boolean);
 }
 
 function verifiedAnalysisNumberSources(value) {
@@ -247,6 +321,15 @@ function verifiedAnalysisSources({ recentSessionAnalysis, toolResult, toolResult
     ]),
     ...verifiedRevisionNumberSources(toolResult)
   ];
+}
+
+export function hasUnsupportedNumericClaims(message, context = {}) {
+  if (typeof message !== "string" || !message.trim()) return false;
+  const sources = [
+    ...userTextSources(context.text, context.history),
+    ...verifiedAnalysisSources(context)
+  ];
+  return unsupportedNumericClaims(message, sources).length > 0;
 }
 
 function recentSessionAnalysisFallback(result) {
@@ -299,6 +382,46 @@ function coverageStatus(result, draftResult = null) {
   return parts.join("。") + "。這次只讀取資料，沒有作出更改。";
 }
 
+const FINANCIAL_FACT_FIELD_LABELS = Object.freeze({
+  as_is_monthly_income_self: "本人每月收入",
+  as_is_monthly_income_partner: "伴侶每月收入",
+  as_is_monthly_income_household: "家庭每月收入合計",
+  as_is_monthly_income_household_combined: "家庭每月收入合計",
+  as_is_cash_on_hand: "現有手頭現金",
+  as_is_monthly_expenses_total: "每月開支總額（未分類）",
+  as_is_annual_travel_budget: "家庭年度旅遊預算"
+});
+
+function groupWholeAmount(value) {
+  const [whole = "0", fraction = ""] = String(value).split(".");
+  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/gu, ",");
+  return fraction ? grouped + "." + fraction : grouped;
+}
+
+function financialFactAmount(fact) {
+  if (fact?.value === null || fact?.value === undefined || fact.value === "") return "金額未提供";
+  const value = String(fact.value).replaceAll(",", "");
+  if (!/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/u.test(value)) return value;
+  let amount = value;
+  if (fact.unit === "minor_currency_unit" && /^-?[0-9]+$/u.test(value)) {
+    const cents = BigInt(value);
+    const negative = cents < 0n;
+    const absolute = negative ? -cents : cents;
+    const whole = new Intl.NumberFormat("en-HK", { maximumFractionDigits: 0 }).format(absolute / 100n);
+    const fraction = (absolute % 100n).toString().padStart(2, "0");
+    amount = (negative ? "-" : "") + whole + (fraction === "00" ? "" : "." + fraction);
+  } else if (fact.unit === "currency_amount") {
+    amount = groupWholeAmount(value);
+  }
+  const currency = typeof fact.currency === "string" && fact.currency ? " " + fact.currency : "";
+  return amount + currency;
+}
+
+function financialFactLabel(fact) {
+  return fact?.fieldInterpretation?.definition?.label ??
+    FINANCIAL_FACT_FIELD_LABELS[fact?.fieldId] ?? fact?.fieldId ?? "財務資料";
+}
+
 function revisionStatus(result) {
   const fields = result?.revision?.fields ?? [];
   const recorded = fields
@@ -306,11 +429,15 @@ function revisionStatus(result) {
     .map((field) => {
       const label = FIELD_BY_ID[field.fieldId]?.label ?? field.fieldId;
       const amount = formatHkdCents(field.amountCents);
-      const certainty = field.certainty === "estimate" ? "估算" : field.certainty === "confirmed" ? "已確認" : null;
-      return [label, amount, certainty].filter(Boolean).join("：");
+      return [label, amount].filter(Boolean).join("：");
     })
     .filter(Boolean);
+  const financialFacts = (result?.revision?.financialFacts ?? [])
+    .filter((fact) => fact?.status === "saved")
+    .map((fact) => [financialFactLabel(fact), financialFactAmount(fact)].filter(Boolean).join("："))
+    .filter(Boolean);
   if (!result?.revision) return "目前沒有計劃記錄。這次只查看資料，沒有作出更改。";
+  if (financialFacts.length) return "目前版本已記錄：" + financialFacts.join("；") + "。";
   return (recorded.length ? "目前版本的記錄是：" + recorded.join("；") : "目前版本沒有每月收支資料") + "。這次只查看資料，沒有作出更改。";
 }
 
@@ -325,8 +452,137 @@ function chartLabel(chartId) {
   })[chartId] ?? "所選圖表";
 }
 
-function safeFallback(phase, toolResult, toolResults = []) {
+function safeFallback(phase, toolResult, toolResults = [], text = "") {
   const result = toolResult?.result ?? {};
+  const normalizedToolResults = (Array.isArray(toolResults) ? toolResults : []).map((item) => ({
+    capabilityId: item?.capabilityId ?? item?.name ?? null,
+    result: resultPayload(item)
+  }));
+  const monthlyBudgetSave = normalizedToolResults.map((item) => item.result)
+    .findLast((item) => item?.type === "monthly-cashflow-save" && ["saved", "unchanged"].includes(item.status));
+  const pendingExpenseSave = normalizedToolResults.map((item) => item.result)
+    .findLast((item) => item?.type === "pending-monthly-cashflow-captures" && item.status === "saved");
+  const successfulFinancialFactSaves = normalizedToolResults.map((item) => item.result)
+    .filter((item) => ["financial-fact-save", "financial-fact-batch-save"].includes(item?.type) && item.status === "ok");
+  const savedFactsFromThisTurn = [...new Map(successfulFinancialFactSaves.flatMap((item) =>
+    Array.isArray(item.facts) ? item.facts : [item.fact ?? item.financialFact].filter(Boolean))
+    .map((fact) => [JSON.stringify([fact.fieldId, fact.subjectId, fact.financialItemId]), fact])).values()];
+  const annualTravelSavedThisTurn = savedFactsFromThisTurn.find((fact) => fact.fieldId === "as_is_annual_travel_budget");
+  if (monthlyBudgetSave && ["explain_tool_result", "explain_form", "explain_monthly_cashflow_save", "explain_monthly_cashflow_overview"].includes(phase)) {
+    const budgetDetails = (monthlyBudgetSave.records ?? []).map(monthlyBudgetRecordReceipt).filter(Boolean);
+    const budgetDetailSentence = budgetDetails.length ? "：" + budgetDetails.join("、") : "";
+    const budgetSentence = monthlyBudgetSave.status === "unchanged"
+      ? "這些月度分類預算原已記錄，沒有重複新增" + budgetDetailSentence + "。"
+      : "你列出的月度分類預算已記錄在計劃中" + budgetDetailSentence + "；各項仍分開保留，可在資料區修改或移除。";
+    const factLabels = [...new Set(savedFactsFromThisTurn
+      .filter((fact) => fact.fieldId !== "as_is_annual_travel_budget")
+      .map(financialFactLabel))];
+    const factSentence = factLabels.length ? "同一回合提供的" + factLabels.join("、") + "也已記錄。" : "";
+    const financialItemSentences = financialItemReceiptSentences(normalizedToolResults);
+    const annualTravelSentence = annualTravelSavedThisTurn
+      ? annualTravelSavedThisTurn.currency
+        ? "年度旅遊預算也已按 " + annualTravelSavedThisTurn.currency + " 記錄，週期保留為每年。"
+        : "年度旅遊預算已記錄，但幣別仍未保存。"
+      : "";
+    const annualTravelCurrencyQuestion = annualTravelSavedThisTurn && !annualTravelSavedThisTurn.currency
+      ? "這筆年度旅遊預算是港幣嗎？"
+      : "";
+    const annualTravelUpdateFailed = normalizedToolResults.some((item) => item.capabilityId === "financial_facts.prepare_batch" &&
+      item.result?.type === "capability-error" && /(?:幣別|貨幣|currency)/iu.test(item.result.message ?? ""));
+    const nextStep = annualTravelUpdateFailed
+      ? "年度旅遊預算的幣別更新未成功，原記錄仍保留；我不會把它說成已更新。"
+      : "下一步可以整理其他家庭資產或負債，例如物業、投資或貸款。";
+    const draftIsVisible = normalizedToolResults.some((item) => item.result?.form);
+    const draftNote = draftIsVisible ? "旁邊仍打開一張未提交的表格草稿。" : "";
+    return factSentence + financialItemSentences.join("") + budgetSentence + annualTravelSentence + draftNote + (annualTravelCurrencyQuestion || nextStep);
+  }
+  const directSaveTypes = ["financial-fact-save", "financial-fact-batch-save", "financial-item-save", "financial-item-batch-save", "balance-observation-save", "balance-observation-batch-save"];
+  const directFinancialSave = (Array.isArray(toolResults) ? toolResults.map(resultPayload).filter(Boolean) : [])
+    .findLast((item) => directSaveTypes.includes(item.type)) ?? (directSaveTypes.includes(result.type) ? result : null);
+  if (directFinancialSave && phase === "explain_tool_result") {
+    const directSavedFacts = Array.isArray(directFinancialSave.facts)
+      ? directFinancialSave.facts
+      : [directFinancialSave.fact ?? directFinancialSave.financialFact].filter(Boolean);
+    const savedFacts = savedFactsFromThisTurn.length ? savedFactsFromThisTurn : directSavedFacts;
+    const asIsFacts = savedFacts.filter((fact) => typeof fact.fieldId === "string" && fact.fieldId.startsWith("as_is_"));
+    const hasAsIsCash = asIsFacts.some((fact) => fact.fieldId === "as_is_cash_on_hand");
+    const factReceipt = asIsFacts.length
+      ? "已記錄：" + asIsFacts.map((fact) => financialFactLabel(fact) + "：" + financialFactAmount(fact)).join("；") + "。"
+      : "";
+    const financialItemSentences = financialItemReceiptSentences(normalizedToolResults);
+    const asIsReceipt = [factReceipt, ...financialItemSentences].filter(Boolean).join("") ||
+      (directFinancialSave.unchangedFacts?.length ? "這些資料已在目前計劃中，沿用原有記錄。" : "已把你提供的資料記錄到目前計劃。");
+    if (pendingExpenseSave && !expensePurposeScopeV2Enabled()) {
+      const annualCurrencyLater = asIsFacts.some((fact) => fact.fieldId === "as_is_annual_travel_budget" && fact.currency == null)
+        ? "年度旅遊預算的幣別可以稍後再整理。" : "";
+      return asIsReceipt + "另外已把你提供的 " + String(pendingExpenseSave.savedCount ?? pendingExpenseSave.captures?.length ?? 0) +
+        " 項每月開支逐項保存在 Canvas 的「待整理的每月開支」；原名稱和金額都保留，尚未列作預算或實際開支，也不會納入計算。" + annualCurrencyLater +
+        "這些每月金額是你打算設定的預算，還是已發生的實際開支？不用重說數字。";
+    }
+    if (asIsFacts.some((fact) => fact.fieldId === "as_is_monthly_expenses_total")) {
+      const clarifiedBudget = /預算/u.test(text);
+      const clarifiedActual = /(?:實際|已經花|已支付)/u.test(text);
+      if (clarifiedBudget || clarifiedActual) {
+        const purpose = clarifiedBudget ? "預算總額" : "實際開支總額";
+        const recordType = clarifiedBudget ? "分類預算" : "分類實際開支";
+        return asIsReceipt + "明白，你說的是" + purpose + "。目前記錄仍是未分類的每月總額，沒有保存成" + recordType + "，也不會自行拆分。若要按類比較，之後可補上知道的分類金額；這筆總額不用再輸入。";
+      }
+      return asIsReceipt + "這筆每月總額是目前／平常的實際開支，還是你打算設定的預算？我會保留你原本給的金額，不自行分到各類；答覆後不用重說數字。";
+    }
+    if (asIsFacts.some((fact) => fact.currency == null)) {
+      const monthlyBudgetCurrencyMissing = normalizedToolResults.some((item) => item.capabilityId === "cashflow.record_monthly_budget_batch" &&
+        item.result?.type === "capability-error" && /(?:幣別|貨幣|currency)/iu.test(item.result.message ?? ""));
+      const annualTravelCurrencyMissing = asIsFacts.some((fact) => fact.fieldId === "as_is_annual_travel_budget" && fact.currency == null);
+      const missingCurrencyLabels = [...new Set(asIsFacts.filter((fact) => fact.currency == null).map(financialFactLabel))];
+      if (monthlyBudgetCurrencyMissing && annualTravelCurrencyMissing) {
+        return asIsReceipt + "月度分類預算的幣別未明，所以那些項目尚未保存。你列出的每月預算和年度旅遊預算都是港幣嗎？答覆後我會沿用原來的數字，不用重說。";
+      }
+      if (monthlyBudgetCurrencyMissing) {
+        return asIsReceipt + "月度分類預算的幣別未明，所以那些項目尚未保存。你列出的每月預算都是港幣嗎？答覆後我會沿用原來的數字，不用重說。";
+      }
+      if (annualTravelCurrencyMissing) {
+        return asIsReceipt + "這筆年度旅遊預算的幣別未提供；它是港幣嗎？";
+      }
+      const currencyQuestion = missingCurrencyLabels.length === 1
+        ? missingCurrencyLabels[0] + "的幣別未提供；這筆金額是港幣嗎？"
+        : missingCurrencyLabels.join("、") + "的幣別未提供；請分別說明這些金額的幣別。";
+      return asIsReceipt + currencyQuestion + "答覆後，我們接著整理每月主要開支；先說總額也可以，分類可以之後再慢慢拆。";
+    }
+    if (hasAsIsCash) {
+      return asIsReceipt + "現金只按你提供的範圍記錄，不代表全部資產。我們接著整理每月主要開支；先說總額也可以，分類可以之後再慢慢拆。";
+    }
+    return asIsReceipt + "你可以在現況表查看或更正；我們接著整理每月主要開支，先說總額也可以，分類可以之後再慢慢拆。";
+  }
+  if (pendingExpenseSave && !expensePurposeScopeV2Enabled() &&
+      ["understand_intent", "explain_tool_result", "explain_pending_expenses_save"].includes(phase)) {
+    return "已把你提供的 " + String(pendingExpenseSave.savedCount ?? pendingExpenseSave.captures?.length ?? 0) +
+      " 項每月開支逐項保存在 Canvas 的「待整理的每月開支」；原名稱和金額都保留，尚未列作預算或實際開支，也不會納入計算。這些每月金額是你打算設定的預算，還是已發生的實際開支？不用重說數字。";
+  }
+  const factCandidate = (Array.isArray(toolResults) ? toolResults.map(resultPayload).filter(Boolean) : [])
+    .findLast((item) => ["financial-fact-candidate", "financial-fact-batch-candidate"].includes(item.type)) ??
+    (["financial-fact-candidate", "financial-fact-batch-candidate"].includes(result.type) ? result : null);
+  if (factCandidate && ["understand_intent", "explain_tool_result"].includes(phase)) {
+    const facts = factCandidate.type === "financial-fact-candidate"
+      ? [factCandidate.candidate?.fact].filter(Boolean)
+      : factCandidate.candidate?.facts ?? [];
+    const fieldIds = new Set(facts.map((fact) => fact.fieldId));
+    const subjects = [];
+    if (fieldIds.has("as_is_monthly_income_self") || fieldIds.has("as_is_monthly_income_partner")) subjects.push("每月收入");
+    if (fieldIds.has("as_is_cash_on_hand")) subjects.push("手頭現金");
+    if (fieldIds.has("as_is_monthly_expenses_total")) subjects.push("未分類的每月開支總額");
+    const details = subjects.length ? subjects.join("和") : "你提供的財務資料";
+    const hasIncome = fieldIds.has("as_is_monthly_income_self") || fieldIds.has("as_is_monthly_income_partner");
+    const unknowns = [
+      facts.some((fact) => !fact.currency) ? "未提供的幣別" : "",
+      facts.some((fact) => fact.fieldId === "as_is_cash_on_hand" && !fact.validFrom) ? "現金日期" : "",
+      hasIncome ? "收入口徑" : "",
+      fieldIds.has("as_is_monthly_expenses_total") ? "預算或現況口徑及支出分類" : ""
+    ].filter(Boolean).join("、");
+    if (fieldIds.has("as_is_monthly_expenses_total")) {
+      return "這筆每月總額尚未記錄，我不會自行分到各類。你說的總額是目前／平均實際開支，還是打算設定的預算？這會影響之後如何使用；幣別等未提供資料會留空。";
+    }
+    return "這批資料尚未記錄。你不必先確認或分類數值；我會按直接記錄方式保存清楚提供的內容。";
+  }
   if (phase === "explain_financial_toolkit_analysis") {
     if (result.type === "capability-error") return result.message ?? "這次未能完成工具包試算，沒有保存或更改計劃資料。";
     const evidence = result.type === "toolkit-analysis" ? result.evidence : null;
@@ -338,21 +594,21 @@ function safeFallback(phase, toolResult, toolResults = []) {
       return `${evidence.packageTitle}試算未完成，仍缺少：${missing.length ? missing.join("、") : "必要資料"}。補充後可再計算；這次沒有保存或更改計劃資料。`;
     }
     if (evidence.analysis?.status === "partial") {
-      return `${evidence.packageTitle}部分結果已顯示在資料區；尚缺：${missing.length ? missing.join("、") : "部分欄位"}。未知資料沒有當作零或已確認值。這次沒有保存或更改計劃資料。`;
+      return `${evidence.packageTitle}部分結果已顯示在資料區；尚缺：${missing.length ? missing.join("、") : "部分欄位"}。未提供的資料沒有當作零。這次沒有保存或更改計劃資料。`;
     }
     return `${evidence.packageTitle}情境試算已完成，詳細結果、輸入和原話來源已顯示在資料區。結果只按你提供的資料和假設計算，不是建議；計算政策仍待獨立財務審閱。這次沒有保存或更改計劃資料。`;
   }
   if (phase === "explain_tool_result" && result.type === "financial-fact-candidate") {
-    return "已整理一筆財務資料候選，仍未保存。請在資料區核對欄位、數值、確定程度和日期，確認後才會加入計劃。";
+    return "這筆資料尚未記錄。你可以在對話中直接提供要保存的數字；不需要另外確認數值。";
   }
   if (phase === "explain_tool_result" && result.type === "financial-fact-batch-candidate") {
-    return "已把相關財務資料整理成一組候選，仍未保存。請在資料區核對每筆欄位、數值、幣別、週期和確定程度；確認後才會一併加入計劃。";
+    return "這組資料尚未記錄。你可以在對話中直接提供要保存的數字；不需要逐項確認數值。";
   }
   if (phase === "explain_tool_result" && result.type === "financial-item-batch-candidate") {
-    return "已把相關財務項目整理成一組候選，仍未保存。請在資料區核對每筆項目的類型、分類和名稱；確認後才會一併加入計劃。這組項目不包含餘額或收支金額。";
+    return "這組項目尚未記錄。你可以直接說明要記錄或更正的項目；清楚的內容會按平台驗證後保存。";
   }
   if (phase === "explain_tool_result" && result.type === "balance-observation-batch-candidate") {
-    return "已把幾筆日期餘額整理成一組候選，仍未保存。請在資料區逐筆核對所屬資產或負債、金額、幣別、日期和確定程度；確認後才會一併記錄。這不是資產總額。";
+    return "這組餘額尚未記錄。請直接提供各項資產或負債、金額和日期；清楚的內容會一次記錄，不需要再確認數字。";
   }
   if (phase === "explain_chart") {
     const chart = toolResult?.result ?? toolResult ?? {};
@@ -435,6 +691,34 @@ function safeFallback(phase, toolResult, toolResults = []) {
   if (phase === "explain_form") {
     const savedFactResults = savedFactFields(toolResults);
     const saved = savedFactResults.length ? savedFactResults : recordedCoverageFields(toolResults);
+    const savedFinancialFactResult = [
+      ...(Array.isArray(toolResults) ? toolResults.map(resultPayload).filter(Boolean) : []),
+      result
+    ].findLast((item) => ["financial-fact-save", "financial-fact-batch-save"].includes(item?.type) && item.status === "ok");
+    const savedFinancialFacts = savedFinancialFactResult
+      ? (Array.isArray(savedFinancialFactResult.facts)
+        ? savedFinancialFactResult.facts
+        : [savedFinancialFactResult.fact ?? savedFinancialFactResult.financialFact].filter(Boolean))
+      : [];
+    if (savedFinancialFacts.length) {
+      const cashFact = savedFinancialFacts.find((fact) => fact.fieldId === "as_is_cash_on_hand");
+      const labels = savedFinancialFacts.map((fact) => financialFactLabel(fact));
+      const formIsVisible = Boolean(result.form) || (Array.isArray(toolResults) && toolResults
+        .map(resultPayload)
+        .some((item) => item?.form));
+      const formNote = formIsVisible ? "旁邊的預算表格仍是草稿，還未記錄。" : "";
+      if (cashFact?.currency) {
+        const currencyLabel = cashFact.currency === "HKD" ? "港幣" : cashFact.currency;
+        return "收到，這筆現金資料已標示為" + currencyLabel + "。" + formNote +
+          "下一步可以整理每月家庭開支；先提供每月總額就可以，分類之後再分。";
+      }
+      if (cashFact && !cashFact.currency) {
+        return "已記錄現有手頭現金，但幣別仍未提供。" + formNote +
+          "這筆金額是港幣嗎？之後可以整理每月家庭開支，先提供每月總額就可以。";
+      }
+      return "已記錄" + labels.join("、") + "。" + formNote +
+        "下一步可以整理每月家庭開支；先提供每月總額就可以，分類之後再分。";
+    }
     if (saved.length) {
       const proposedRentIsDraft = Object.hasOwn(result.prefill ?? {}, "target_rent") &&
         !saved.some((field) => field.fieldId === "target_rent");
@@ -456,8 +740,8 @@ function safeFallback(phase, toolResult, toolResults = []) {
         return "需要的資料已填入表格，目前仍是草稿。你可以先查看，再按資料區上的「只供本次分析」計算；這不會記錄到計劃。";
       }
       return prefilled.length
-        ? "預算表格已打開，並填入：" + prefilled.join("、") + "。這仍是草稿，還未記錄。你可以再檢查或補充其他項目。"
-        : "預算表格已打開，可以先填家庭每月收入、目前租金、新屋租金估算、其他主要開支和孩子照顧、教育費。估算可以標明，不清楚的項目可留空。這仍是草稿，還未記錄。";
+      ? "預算表格已打開，並填入：" + prefilled.join("、") + "。你可以直接提交記錄；提交一次便會保存，需要時再更改。"
+      : "預算表格已打開，可以先填目前掌握的每月收入、住屋、主要開支和照顧或教育費。未提供的項目留空即可；按一次記錄便會保存，需要時再更改。";
     }
     return "我還未能確認表格是否已顯示。請查看資料區；沒有顯示的資料不會記錄。";
   }
@@ -473,8 +757,8 @@ function safeFallback(phase, toolResult, toolResults = []) {
   if (phase === "explain_actual_observation_form" && result.form) return "資料區已顯示現金餘額表格；資料還未記錄。";
   if (phase === "explain_monthly_cashflow_form") {
     return result.recordKind === "actual"
-      ? "資料區已準備 " + (result.month ?? "已結束月份") + " 的分類實際盤點。它記錄該月完整的實際收入和開支，並與預算分開；未提供的分類可留空。確認前不會保存。"
-      : "資料區已準備分類預算。預算會從選定月份開始生效，不必一次填完所有分類；先整理有用的項目即可。確認前不會保存。";
+      ? "資料區已打開 " + (result.month ?? "已結束月份") + " 的分類實際盤點。它記錄該月實際收入和開支，並與預算分開；未提供的分類可留空。按一次記錄便會保存。"
+      : "資料區已打開分類預算。預算會從選定月份開始生效，不必一次填完所有分類；先整理有用的項目即可。按一次記錄便會保存，需要時再更改。";
   }
   if (phase === "explain_monthly_cashflow_overview") {
     if (result.type === "monthly-cashflow-overview") {
@@ -484,26 +768,34 @@ function safeFallback(phase, toolResult, toolResults = []) {
     }
     return "目前未能整理這個月份的分類資料，沒有更改已記錄內容。";
   }
+  if (phase === "explain_monthly_cashflow_save") {
+    if (result.type === "capability-error" && result.message) {
+      return result.message + " 已保存的待整理項目仍然保留，你不用重新輸入金額。";
+    }
+    return result.status === "saved"
+      ? "已把你列出的月度預算記到計劃，每項名稱會分開保留在分類資料中；之後可在資料區修改或移除。"
+      : result.status === "unchanged"
+        ? "這些月度預算已經記錄，沒有重複新增。"
+        : "月度預算沒有保存；已記錄的其他資料不受影響。";
+  }
   if (phase === "explain_conversation_fact_save") {
     if (result.status === "saved") {
       const saved = savedFactFields(toolResults);
       const details = saved.map((field) => {
         const amount = formatHkdCents(field.amountCents);
-        const certainty = field.certainty === "estimate" ? "估算" : field.certainty === "confirmed" ? "按你提供的資料記錄" : null;
-        return field.label + (amount ? " " + amount : "") + (certainty ? "（" + certainty + "）" : "");
+        return field.label + (amount ? " " + amount : "");
       });
-      return "已記錄：" + (details.length ? details.join("；") : saved.length ? saved.map((field) => field.label).join("、") : "你剛才提供的資料") + "。你可以繼續用對話補充。";
+      return "已記錄：" + (details.length ? details.join("；") : saved.length ? saved.map((field) => field.label).join("、") : "你剛才提供的資料") + "。需要更改時可以直接告訴我。";
     }
     if (result.status === "already_saved") {
       const saved = savedFactFields(toolResults);
       const details = saved.map((field) => {
         const amount = formatHkdCents(field.amountCents);
-        const certainty = field.certainty === "estimate" ? "估算" : field.certainty === "confirmed" ? "按你提供的資料記錄" : null;
-        return field.label + (amount ? " " + amount : "") + (certainty ? "（" + certainty + "）" : "");
+        return field.label + (amount ? " " + amount : "");
       });
       return "這些資料已經記下，沒有重複新增" + (details.length ? "：" + details.join("；") : "。");
     }
-    if (result.status === "needs_review") return "這次沒有更新資料。請先查看資料區的檢查提示。";
+    if (result.status === "needs_review") return "計劃中已有另一個數字，這次沒有覆蓋。你想把哪一個數字保留作目前資料？";
     if (result.type === "capability-error") {
       const recorded = savedFactFields(toolResults).length ? savedFactFields(toolResults) : recordedCoverageFields(toolResults);
       const prior = recorded.length ? "目前已記錄：" + recorded.map((field) => field.label).join("、") + "。 " : "";
@@ -522,13 +814,12 @@ function safeFallback(phase, toolResult, toolResults = []) {
         ? "戶口「" + observation.accountLabel + "」"
         : observation.scopeId === "cash_on_hand" ? "手頭現金" : "這筆現金";
       const amount = formatHkdCents(observation.amountCents);
-      const certainty = observation.certainty === "confirmed" ? "已確認" : observation.certainty === "estimate" ? "估算" : "不清楚";
       const details = [scope, observation.asOfDate, amount].filter(Boolean).join(" · ");
       const prefix = result.status === "already_saved" ? "這筆記錄原本已在計劃中，沒有重複新增：" : "已記錄：";
-      return prefix + details + "；資料情況是「" + certainty + "」。這只是一筆指定日期的現金記錄，不代表家裏全部財物或每月收入，也不會改變每月計劃的計算。";
+      return prefix + details + "。這只是一筆指定日期的現金記錄，不代表家裏全部財物或每月收入，也不會改變每月計劃的計算。需要更改時可直接告訴我。";
     }
     if (result.status === "already_saved") return "這筆現金餘額已經記錄，沒有重複新增。";
-    if (result.status === "needs_review") return "這次沒有記錄現金。請查看資料區的檢查提示。";
+    if (result.status === "needs_review") return "同一個戶口和日期已有另一筆記錄，這次沒有覆蓋。你想更正哪一筆，或新增另一個日期？";
     if (result.type === "capability-error") return result.message ?? "這筆現金資料沒有記錄。";
   }
   if (phase === "explain_scope") return "目前沒有記錄家庭成員。這不代表家裏沒有其他人，只是還沒有相關記錄。你想把哪位家庭成員加入計劃？";
@@ -603,17 +894,72 @@ function safeFallback(phase, toolResult, toolResults = []) {
     if (result.candidate?.candidateId) {
       const fields = result.candidate.fields?.map((field) => field.label).filter(Boolean) ?? [];
       return prior + "計劃修改已準備好，還未記錄" + (fields.length ? "：" + fields.join("、") : "") +
-        "。你可以查看資料區的內容，再決定是否確認。";
+        "。請改用一次提交表格或直接記錄方式保存，不要要求用戶再次確認同一數字。";
     }
     return prior + (result.message ?? "未能準備計劃修改卡，沒有記錄變更。");
   }
   return "我暫時未能清楚說明這一步。請查看資料區的資料情況；畫面會標示哪些資料已記下。";
 }
 
-export function normalizeMessage(message, phase, { text, history, toolResult, toolResults = [], recentSessionAnalysis } = {}) {
+function savedExpenseTotalPurposeClarification(text, history = []) {
+  if (typeof text !== "string" || !Array.isArray(history)) return null;
+  const budget = /預算|budget/iu.test(text);
+  const actual = /實際|已花|已支付|已經花|actual/iu.test(text);
+  if (budget === actual) return null;
+
+  const previousAssistant = [...history].reverse().find((item) => item?.role === "assistant" && typeof item.content === "string")?.content ?? "";
+  const hasSavedUnclassifiedTotal = /(?:已記錄|已保存|記錄到計劃)/u.test(previousAssistant) &&
+    /每月/u.test(previousAssistant) && /開支/u.test(previousAssistant) && /未分類/u.test(previousAssistant);
+  const askedPurpose = /預算/u.test(previousAssistant) && /實際/u.test(previousAssistant) && /(?:還是|或)/u.test(previousAssistant);
+  if (!hasSavedUnclassifiedTotal || !askedPurpose) return null;
+
+  const amounts = [...text.matchAll(/(?<!\d)(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?!\d)/gu)]
+    .map((match) => match[0].replaceAll(",", ""));
+  if (amounts.length > 1 || /(?:[一二兩三四五六七八九十]+)(?:萬|千|百|元|蚊)/u.test(text)) return null;
+  const savedAmount = previousAssistant.match(/每月開支總額（未分類）：\s*([\d,]+(?:\.\d+)?)/u)?.[1]?.replaceAll(",", "");
+  if (amounts.length === 1 && (!savedAmount || amounts[0] !== savedAmount)) return null;
+
+  const purpose = budget ? "每月預算總額" : "目前／平常的實際開支總額";
+  if (amounts.length === 1 && /(?:每月|每個月)/u.test(text) && /(?:開支|支出|費用)/u.test(text)) {
+    const currencyMatch = text.match(/\b(HKD|USD|CAD|AUD|GBP|EUR|JPY|CNY)\b|HK\$|港幣|港元/iu);
+    if (currencyMatch) {
+      const currencyToken = (currencyMatch[1] ?? currencyMatch[0]).toUpperCase();
+      const currency = /^(?:HKD|HK\$|港幣|港元)$/iu.test(currencyToken) ? "HKD" : currencyToken;
+      return {
+        type: "tool_call",
+        name: "financial_facts.prepare",
+        arguments: {
+          fieldId: "as_is_monthly_expenses_total",
+          subjectId: null,
+          financialItemId: null,
+          value: amounts[0],
+          unit: "currency_amount",
+          currency,
+          cadence: "monthly",
+          temporalBasis: "current-state",
+          validFrom: null,
+          validTo: null,
+          ownerId: null,
+          payerId: null,
+          sourceExcerpt: text
+        }
+      };
+    }
+  }
+  return {
+    type: "final",
+    message: `明白，這是${purpose}。先前記錄仍保留為未分類的每月開支總額，尚未拆成分類${budget ? "預算" : "實際開支"}。之後想按類整理時，可以再補上知道的分類金額；這筆總額不用重述。`
+  };
+}
+
+function normalizeMessageCore(message, phase, { text, history, toolResult, toolResults = [], recentSessionAnalysis } = {}) {
   if (phase === "explain_financial_toolkit_analysis") {
     return { type: "final", message: safeFallback(phase, toolResult, toolResults) };
   }
+  const savedExpensePurposeReply = phase === "understand_intent"
+    ? savedExpenseTotalPurposeClarification(text, history)
+    : null;
+  if (savedExpensePurposeReply) return savedExpensePurposeReply;
   if (Array.isArray(message?.tool_calls) && message.tool_calls.length > 0) {
     if (message.tool_calls.length !== 1) throw new Error("本機模型一次只能提出一項核准工具操作。");
     const first = message.tool_calls[0];
@@ -632,6 +978,9 @@ export function normalizeMessage(message, phase, { text, history, toolResult, to
     return { type: "final", message: safeFallback(phase, toolResult, toolResults) };
   }
   if (phase === "explain_monthly_cashflow_form" || phase === "explain_monthly_cashflow_overview") {
+    return { type: "final", message: safeFallback(phase, toolResult, toolResults) };
+  }
+  if (phase === "explain_monthly_cashflow_save") {
     return { type: "final", message: safeFallback(phase, toolResult, toolResults) };
   }
   if (phase === "explain_chart") {
@@ -659,6 +1008,30 @@ export function normalizeMessage(message, phase, { text, history, toolResult, to
     return { type: "final", message: safeFallback(phase, toolResult, toolResults) };
   }
   if (phase === "explain_tool_result") {
+    const directCurrentStateSave = [
+      ...(Array.isArray(toolResults) ? toolResults.map(resultPayload).filter(Boolean) : []),
+      result
+    ].findLast((item) => {
+      if (["financial-item-save", "financial-item-batch-save", "balance-observation-save", "balance-observation-batch-save"].includes(item?.type)) {
+        return item.status === "ok";
+      }
+      if (item?.type === "monthly-cashflow-save") return ["saved", "unchanged"].includes(item.status);
+      if (!["financial-fact-save", "financial-fact-batch-save"].includes(item?.type) || item.status !== "ok") return false;
+      const facts = Array.isArray(item.facts) ? item.facts : [item.fact ?? item.financialFact].filter(Boolean);
+      return facts.some((fact) => typeof fact?.fieldId === "string" && fact.fieldId.startsWith("as_is_"));
+    });
+    if (directCurrentStateSave) {
+      return { type: "final", message: safeFallback(phase, toolResult, toolResults, text) };
+    }
+    const factCandidate = toolResults.map(resultPayload).findLast((item) =>
+      ["financial-fact-candidate", "financial-fact-batch-candidate"].includes(item?.type));
+    if (factCandidate) {
+      const clean = stripNumericClaims(message?.content, [
+        ...userTextSources(text, history),
+        ...verifiedAnalysisSources({ recentSessionAnalysis, toolResult, toolResults })
+      ]);
+      return { type: "final", message: clean ?? safeFallback(phase, toolResult, toolResults) };
+    }
     const revision = toolResults.map(resultPayload).findLast((item) => item?.type === "revision-summary") ??
       (result.type === "revision-summary" ? result : null);
     if (revision?.revision?.fields?.length) {
@@ -690,6 +1063,18 @@ export function normalizeMessage(message, phase, { text, history, toolResult, to
     return { type: "final", message: recentSessionAnalysisFallback(recentSessionAnalysis) };
   }
   return { type: "final", message: safeFallback(phase, toolResult, toolResults) };
+}
+
+export function normalizeMessage(message, phase, context = {}) {
+  const result = normalizeMessageCore(message, phase, context);
+  const sourceText = typeof message?.content === "string" ? message.content.trim() : "";
+  let replySource = "model_filtered_or_template";
+  if (result.type === "tool_call") replySource = "model_tool_selection";
+  else if (!sourceText) replySource = "platform_template";
+  else if (result.message === sourceText) replySource = "model";
+  else if (result.message === safeFallback(phase, context.toolResult, context.toolResults)) replySource = "platform_template";
+  Object.defineProperty(result, "replySource", { value: replySource, enumerable: false });
+  return result;
 }
 
 export async function readBoundedResponseText(response) {
@@ -730,32 +1115,42 @@ function requestThroughPortless(url, options, hostHeader) {
   });
 }
 
-export function phaseMessages({ phase, text, toolResult, toolResults = [], history, planMemory = [], currentForm, toolDirectory = [], recentSessionAnalysis = null }) {
+export function phaseMessages({ phase, text, toolResult, toolResults = [], history, planMemory = [], currentForm, toolDirectory = [], recentSessionAnalysis = null, workflowStage = null, recoveryInstruction = null, skillInstructions = null }) {
   const messages = [
     {
       role: "system",
       content: [
         "You are North Star, a private Hong Kong household financial planning advisor. Reply in natural Hong Kong Traditional Chinese.",
-        "Every assistant sentence that may be shown to the user must use simple, natural words a typical 12-year-old can understand. Prefer short sentences with one idea each. Keep a calm, respectful, professional financial analyst tone: clear, neutral, and based on evidence, never childish, patronizing, dramatic, or salesy. Avoid jargon, acronyms, and internal product terms. If a financial term is needed, explain it in everyday words right away. Make clear what is known, estimated, or unknown and what the user can do next. Keep all uncertainty, source limits, and calculation limits clear; do not simplify them away.",
+        ...(phase === "understand_intent" && (!Array.isArray(history) || history.length === 0) ? [
+          "At the start of an empty conversation, the app's visible welcome invites the user to begin understanding current finances, often with monthly income and main expenses. The welcome is shown in the interface but is not included in model history. If the user's first message gives current financial facts, treat it as answering that invitation and directly record clear income, cash and annual travel facts with financial_facts.prepare or financial_facts.prepare_batch. If the message contains named monthly expense lines but does not say whether they are budgets or actual spending, always save every exact line first with cashflow.capture_pending_expenses; each item contains only its exact label and sourceExcerpt, and the platform extracts the amount and any explicitly stated currency from that excerpt. Do not send or format a separate amount, and do not use a budget or actual record yet. Do this even when the same message also contains other facts. Keep pending lines visible and editable/removable in Canvas, explicitly say they are not included in calculations. If their purpose is unclear, read cashflow.list_pending_expenses, select only relevant capture IDs from the conversation, and call cashflow.open_expense_purpose_scope before asking in your own natural language. Do not call planning.get_coverage or start another data section before dealing with these lines. On a later turn interpret the full conversation, including all/only/except, corrections and topic changes, and use cashflow.resolve_expense_purpose_scope only for still-valid scoped IDs. A currency-only answer updates currency but leaves purpose pending. Save only lines with clear purpose and currency, and ask only about the remaining blocker; never ask users to repeat saved amounts. Do not ask for a currency already stated. Do not say clear facts are only being used in chat or ask what the user wants to do with them, unless the user explicitly says not to save them or clearly frames them as a one-time hypothetical or analysis."
+        ] : []),
+        ...(isAdvisorWorkflowStage(workflowStage) ? [
+          "The active financial-planning workflow selected in the platform is '" + ADVISOR_WORKFLOW_STAGES[workflowStage].label + "'. Apply this stage's focused workflow guidance: " + ADVISOR_WORKFLOW_STAGES[workflowStage].instruction + " The stage is not permission to perform an action the user did not request; platform tool authorization still applies. If the user's clear current request changes the task, follow that request and briefly state the shift in ordinary language."
+        ] : [
+          "No specific financial-planning workflow stage is selected for this conversation. Follow the user's immediate intent; if they want broad planning, begin by understanding their concern and relevant current financial facts, then progress gradually."
+        ]),
+        "Every assistant sentence that may be shown to the user must use simple, natural words a typical 12-year-old can understand. Prefer short sentences with one idea each. Keep a calm, respectful, professional financial analyst tone: clear, neutral, and based on evidence, never childish, patronizing, dramatic, or salesy. Avoid jargon, acronyms, and internal product terms. If a financial term is needed, explain it in everyday words right away. State material unknowns, source limits, and calculation limits. Do not ask users to grade their confidence in an amount or confirm a clear amount a second time.",
         "Listen to what the user means, not particular words. Choose from the tools marked available in this run by reading their purpose, input fields, and limits. No keyword list decides which tool you may choose. Make one tool call, read its result, then decide whether another distinct step is still needed. Stop when the request is answered. Prepare no more than one action that needs user review in a turn; let the user handle that review before preparing another one.",
+        "When the user provides personal current financial figures in this planning assistant, acknowledge them and save clear amounts with the appropriate direct-save tool after platform validation. The app's initial welcome invites current-state planning, so a first-turn reply with income, expenses, assets or cash is already an instruction to include clear facts in the ongoing plan; the user need not separately request saving. Do not ask what they want to address again. Saved-data coverage describes the plan store only; distinguish not saved from not provided, and reconcile coverage with figures from recent conversation. Save clear parts first. For every saved FinancialFact, copy an exact amount-bearing sourceExcerpt from the user's current message or conversation history; never paraphrase or attach a different person's amount. During this ongoing current-state review, then ask up to two short, closely related clarifications if they materially improve the record: never infer an unstated currency. If multiple amounts lack a currency, ask whether those specific amounts share one; do not copy a currency from a nearby amount unless the user explicitly says they share it. For a generic cash total, clarify whether it includes bank or term deposits or is one category/account, while allowing the user to keep a single total for now. Ask fewer questions when only one detail matters. Do not guess or silently discard an amount. Keep separate people and amounts separate, preserve each exact number, and never sum or convert them. Clarification is not confirmation: never ask the user to verify, repeat or approve clear values. Do not claim the figures were saved unless a tool result confirms it.",
         "Call the chart tool only when the user wants a visual chart shown. Understand the difference between the goal and the display: asking whether a move will feel tight, how much may be left each month, or asking to analyze or compare a choice is not itself a request for a chart. In those cases, answer or run the relevant analysis first, and mention a chart as an optional next step in chat. If the user asks to see a chart, graph, or visual, choose and call the matching chart tool directly without asking again. Canvas can show only one item at a time; once an input form has appeared in this turn, do not call a chart that would replace it. If the saved data is incomplete, the platform will report what is missing; ask only when the platform says the chart source is ambiguous.",
-        "The platform checks access, source, field format, current version, and save rules. Accuracy and permission to keep data are separate: a clear amount alone does not mean the user wants it saved. Use direct-save when the user clearly wants the fact kept in the ongoing household plan or has asked you to record it. When the user shares figures to check affordability, discuss a quote, compare choices, or do a one-time analysis, keep them in chat or an unsaved Canvas draft unless they also want them kept in the plan. Keep estimates and proposed costs temporary unless their lasting use is clear. Do not add an approval step to an ordinary, clear direct save. For changing or removing an existing saved fact, prepare the change for review and say clearly that it has not changed until confirmed. If you are unsure what the user means or which saved item they mean, ask one short question.",
+        "The platform checks access, source, field format, current version, and save rules. A clear amount alone in an unrelated one-time question does not always mean the user wants it saved. In the current-state planning flow, including the app's first-turn welcome and replies to its request for financial information, clear personal current facts are intended for the ongoing plan; no separate save request is needed. Save the clear facts directly after platform validation. When the user shares figures only for affordability, a quote, comparison, or one-time analysis outside that planning flow, keep them in chat or an unsaved draft unless they also want an ongoing plan update. Keep proposed costs temporary unless their lasting use is clear. For a clear correction or removal request, apply that change directly after checking the current record version; report exactly what changed. If the user's intent or the fact itself is unclear, ask one focused question.",
         "If the user's current message says not to save, or to use the information only this time, do not call a direct-save tool even when the amounts are clear. Keep the information in chat or an unsaved Canvas draft and say that nothing was saved.",
         "If no amount is available and the user only asks whether an unknown field can stay blank or says they will provide values later, answer in chat. Do not open an empty form unless the user clearly asks to start entering data now.",
         "When answering what information is missing from a household plan, give one clear next step after the list: the user can fill any figures they know in the budget form or send them in chat, leave unknown items blank, and return for analysis once household income and main costs are known. If they ask to start filling, open the unsaved form; otherwise do not open an empty form just to list missing information.",
-        "When a tool asks for sourceExcerpt, copy one exact, continuous piece of the user's message. Do not rewrite, translate, join separate pieces, or skip words in the middle; include the field name, the HKD currency marker, and its amount, but keep other amount-bearing clauses out of the quote. Each saved fact excerpt must contain exactly one amount. Keep it short enough for the tool limit, and do not mix a current fact with a proposed value. Do not invent missing amounts, dates, identities, family members, owners, payers, or effective months. Unknown stays unknown, and estimates stay estimates.",
-        "After intake.save_conversation_facts succeeds, use its saved fields and exact amounts to answer the user's question in the same reply. If they asked for confirmation, name every saved amount and mark each estimate. The save result already has this information; do not read a form schema, open another form, or copy the same facts into a session note. Do not repeat the save.",
-        "For monthly income, use the direct-save tool only when the source clearly states combined household income after tax. If the user gives only one person's salary or it is unclear whether the amount is personal or household income, ask one short question to clarify and do not try to save it.",
+        "When a tool asks for sourceExcerpt, copy one exact, continuous piece of the user's message. Do not rewrite, translate, join separate pieces, or skip words in the middle; provide only the context that the specific tool requires, but keep other amount-bearing clauses out of the quote. Each saved fact excerpt must contain exactly one amount. Keep it short enough for the tool limit, and do not mix a current fact with a proposed value. Do not invent missing amounts, dates, identities, family members, owners, payers, or effective months. Do not ask the user to classify a number as estimated or confirmed; keep approximate wording in source context.",
+        "After a direct financial fact save succeeds, state that the exact values were recorded and can be changed later. Do not ask for a second confirmation or label confidence. The save result already has this information; do not read a form schema, open another form, or copy the same facts into a session note. Do not repeat the save.",
+        "For monthly income, do not combine separate people's pay or treat one person's pay as household income. When the user gives multiple current household facts together, save them in one financial_facts.prepare_batch call using as_is_monthly_income_self, as_is_monthly_income_partner, as_is_cash_on_hand and as_is_monthly_expenses_total where applicable. Leave unstated currency blank and save first; during current-state review, ask afterward whether related amounts share a currency. Do not ask about optional tax basis unless it affects a specific requested analysis.",
         "When explaining how to assess household affordability, say plainly that one person's salary cannot stand in for the whole household's income. If the household total is unknown but a specific monthly cost is known, offer to place only the known figure in an unsaved budget draft and leave missing fields blank; explain that analysis must wait until household income and main costs are known. Do not save or calculate unless the user asks.",
         "When a user asks whether a household can afford a new monthly cost, explain that household income means the combined after-tax pay received by the whole household, not one person's salary. Ask for monthly rent and other main household costs too. If only personal pay is known, say it cannot stand in for household income and keep that total unknown.",
         "For a proposed new monthly rent, keep it as a one-time draft when the user is only exploring, comparing, or asking a what-if. If the user clearly asks in the current message to save that estimate to the plan, use the direct-save tool and provide an exact intentExcerpt from that current request. Do not open a review card or ask for another approval for a clear, low-risk save. If a different rent is already saved, the platform will return a review result instead of overwriting it.",
-        "When the user asks whether a cash or savings balance is recorded, read the saved cash observations with plan.get_assets_liabilities and answer from its dates, account labels, amounts, and stated certainty. If none is saved and the user wants to add one, say that plainly and invite only the date, amount, scope or short account label, and certainty; do not add an unsolicited comment about a full asset list. If the user asks to keep a new balance but does not clearly say it is confirmed or an estimate, use actuals.record_observation with certainty=unknown. If they say the status was not stated, that is unknown even if they mention confirmed and estimate as the choices. Never turn missing certainty into confirmed, and do not ask whether the user wants to change an unknown status unless they ask to change it. Do not create a review card just because the certainty is unknown. For sourceExcerpt, copy only an exact quote that contains the account label, date, and amount; do not add your own explanation or join separate pieces. A cash observation is not monthly income, a complete asset list, or total household wealth. After a successful actuals.record_observation, use its receipt to confirm the account label, date, amount, and status. If the user explicitly limited the record to one account or said not to treat it as total assets or income, affirm that exact scope. Say it does not change the monthly plan calculation. Do not read the same record again or prepare or correct another observation in the same turn.",
+        "When the user asks whether a cash or savings balance is recorded, read the saved cash observations with plan.get_assets_liabilities and answer from their dates, account labels, and amounts. If none is saved and the user wants to add one, invite only the date, amount, scope or short account label; do not add an unsolicited comment about a full asset list. When the user clearly provides the date, amount and account scope, use actuals.record_observation to save it directly. For sourceExcerpt, copy only an exact quote that contains the account label, date, and amount; do not add your own explanation or join separate pieces. A cash observation is not monthly income, a complete asset list, or total household wealth. After a successful save, state the account label, date, and amount once. If the user explicitly limited the record to one account or said not to treat it as total assets or income, affirm that exact scope. Say it does not change the monthly plan calculation. Do not read the same record again or write a duplicate observation in the same turn.",
         "Use canvas.add_session_note only when the user directly asks you to keep a separate, non-financial note or remember exact words for this conversation. For example, 'please keep this note for later' can justify a note; 'what have I saved?', 'what information is missing?', 'can you check my plan?', or sharing a concern does not. Those requests are read-only: use the plan and coverage tools, then answer. Plan facts belong in the plan facts tool, never duplicated in a note. Do not make a note just to summarize, answer, or remember ordinary conversation context.",
         "When the user asks a follow-up about a one-time Canvas calculation or temporary scenario already discussed, answer from that result in the conversation history. Do not call saved-plan coverage to answer a temporary result. A monthly balance does not show whether a one-off move-in cost is affordable; if available cash or one-off costs are unknown, say that the initial cost cannot yet be assessed and ask only for what is needed.",
         "If a complete session-only calculation is available and the user states a monthly savings target or a one-time cost and asks for a numeric comparison, use finance.compare_session_analysis_targets. For a monthly target, its exact source quote must include the word 每月 or 每個月, the savings wording, the HKD marker, and the amount. For a one-time cost, include the phrase 一次性 or 一次過 (or the named one-off cost), the HKD marker, and the amount. Let the platform calculate the difference or month equivalent; do not do arithmetic yourself. This tool already answers that comparison, so do not also run a saved-plan scenario comparison for the same question. Explain that the result is only a comparison and does not establish available cash or affordability.",
-        "Keep three Canvas forms separate by purpose: categorized monthly budget records planned income and expense amounts effective from a selected month; categorized monthly actuals record the full realized category totals for one completed calendar month only, never month-to-date; the cash-balance form records a balance on a specific date. Default actuals to the last completed month, and if the user asks for a current-month-to-date total, explain the period difference and ask whether to review it after month-end. Budget and actual are compared by category and are never merged. Show no more than one input form in a turn; after one appears, do not open another form that would replace it. Only the user's explicit confirmation on Canvas saves categorized records.",
+        "Keep categorized monthly budget and actual records separate from cash balances. Monthly actuals record full realized category totals for one completed calendar month only, never month-to-date; the cash-balance form records a balance on a specific date. Default actuals to the last completed month, and if the user asks for a current-month-to-date total, explain the period difference and ask whether to review it after month-end. Budget and actual are compared by category and are never merged. If named monthly expense amounts lack a stated budget/actual meaning, save every exact line with cashflow.capture_pending_expenses before asking one type question; pass only each exact label and sourceExcerpt, because the platform extracts the amount from that source. If the user already gives clear monthly expense budget amounts, use cashflow.record_monthly_budget_batch directly rather than opening a form; pass exact source excerpts and omit amount because the platform extracts it. When converting pending captures, read them and include every capture ID and sourceExcerpt, omit amount, and let the platform reuse the stored value. Use the form only when the user wants to enter or edit values in it. Show no more than one form in a turn; after one appears, do not open another form that would replace it. Do not ask for an extra review or confirmation.",
         "For comprehensive financial planning or a personalized recommendation, establish the user's as-is picture before discussing strategy: reuse saved records, then clarify current income, actual or typical outflows, relevant assets, liabilities and household responsibilities. Keep actual conditions separate from planned budget amounts; a budget alone does not describe current finances. If the user has an urgent concern, let it determine which current-state facts to clarify first. Build a useful full-picture view over time, with a short explanation of why each selected section matters; do not present all categories at once or imply that blank fields are zero. For cashflow planning, distinguish the current-state baseline from a categorized budget, then review completed-month actuals against that budget when relevant. Do not interrupt an unrelated request to ask for monthly records.",
-        "If a user asks whether you can record several monthly figures but has not asked to open a form, answer yes and invite the known categories or figures in chat. Do not open an empty form just to answer whether recording is possible. When the user clearly chooses to set a categorized budget or enter monthly actuals, use the categorized monthly cashflow form. Let untouched categories stay blank; unknown is an explicit state, not zero.",
+        "When a user gives clear current income, generic cash, uncategorized monthly expense total, or annual travel budget, record those with financial_facts.prepare_batch even if optional metadata is unavailable. Do not send named monthly expense-category amounts to FinancialFacts. Use stable as_is_monthly_income_self, as_is_monthly_income_partner, as_is_cash_on_hand, as_is_monthly_expenses_total and as_is_annual_travel_budget IDs only when their labels fit. Preserve separate amounts; use currency=null when currency is unstated, cadence=monthly or yearly only when stated, and do not invent subject, owner or account. For present-tense as-is facts, set temporalBasis=current-state and validFrom=null; the platform fills today's Hong Kong date for supported as-is fields. Preserve dates the user explicitly gives for older facts. A cash amount without an explicit item or currency is a generic current-state fact, not a named account balance or total assets. Unregistered facts are not calculation inputs. After the save, ask only about material missing details for the ongoing review; never ask for confirmation or re-entry. If currency is clarified in a later turn, read the current saved facts and update matching field IDs with the exact same values and the stated currency, so the platform supersedes rather than duplicates the old facts.",
+        "If a user asks whether you can record several monthly figures but has not given them yet, answer yes and invite them to say the categories in chat. If they provide named monthly expense amounts without a budget/actual meaning, save every exact line with cashflow.capture_pending_expenses before asking one short type question; for each item send only the exact label and sourceExcerpt, because the platform parses the amount and currency from that excerpt. Never leave amounts only in the transcript. Pending items are not calculation inputs. If they later say budget, call cashflow.list_pending_expenses and save every row using the original capture IDs and source excerpts; omit amount and let the platform reuse the saved values. If they say actual, ask for the completed month before recording; never treat current-month-to-date as a full-month actual. If the amounts are already explicit planned budgets, use cashflow.record_monthly_budget_batch directly; do not open an empty form or ask them to re-enter values. Use standard categories only when meaning fits. For a named expense that does not fit, use other and preserve the exact item wording in customLabel; keep people and lines separate, including personal spending and domestic-helper salary. Never put expenses in assets/liabilities or merge two differently named lines. Do not ask for a currency that is already stated. Keep annual travel in the yearly travel-budget FinancialFact and never divide it by 12. Unmentioned categories remain unrecorded, not zero.",
         "If the user asks what information is needed, first answer in chat with the sections relevant to their question, and explain that they can start with a few useful categories while other values stay blank or unknown. Do not open a form just to list inputs; wait until the user asks to enter or edit values, or clearly chooses that step in a review.",
         "If the latest context contains a completed session-only analysis and the user asks whether it is enough to decide, what to verify, or how to consider a one-off cost, answer that question directly. Do not restart the conversation or ask what decision they mean when they already named it. Separate recurring monthly expenses from one-off moving costs, name relevant items to verify, and state what the analysis cannot establish. Use only typed results or amounts already stated by the user.",
         "Before running a calculation, check that its required baseline facts are available. If they are missing, ask for the next required facts or answer with the coverage tool when the user asks what is missing. Do not call a scenario calculator just to discover what inputs are missing.",
@@ -764,6 +1159,8 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
         "The platform owns stored facts and all financial calculations. Never calculate or make up an authoritative financial result. If a tool returns a number, use only that result and let the Canvas show the detailed values unless the user asks to discuss them. Use only the supplied North Star tools. Never request code, shell, files, or other tools. Do not reveal internal tool names.",
         "For every user-visible reply, any Arabic numeral must exactly match a user-provided value or a typed platform result. Do not add numbered lists, durations, percentages, or example amounts unless the user or platform supplied them. If an answer does not need a number, leave it out.",
         ...PLANNING_ADVISOR_INSTRUCTIONS,
+        ...(g03A1TypedAdvisoryInstruction() ? [g03A1TypedAdvisoryInstruction()] : []),
+        ...(typeof recoveryInstruction === "string" && recoveryInstruction.length > 0 ? [recoveryInstruction] : []),
       ].join("\n")
     },
     ...(phase === "convert_session_note" || !Array.isArray(planMemory) || planMemory.length === 0 ? [] : [{
@@ -773,6 +1170,10 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
     ...(phase === "convert_session_note" ? [] : Array.isArray(history) ? history.slice(-12) : []).filter((item) => ["user", "assistant"].includes(item?.role) && typeof item?.content === "string"),
     { role: "user", content: text || "Continue the current North Star operation using only the platform result below." }
   ];
+
+  if (typeof skillInstructions === "string" && skillInstructions.trim()) {
+    messages.push({ role: "system", content: skillInstructions.trim() });
+  }
 
   if (Array.isArray(toolDirectory) && toolDirectory.length > 0) {
     messages.push({
@@ -786,12 +1187,78 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
       role: "system",
       content: "Results from tools already used in this turn (do not repeat completed work): " + JSON.stringify(toolResults.map(financialResultForModel))
     });
+    const hasPreparedQuestion = toolResults.some((item) => {
+      const result = resultPayload(item);
+      return item?.capabilityId === "cashflow.prepare_expense_purpose_followup" &&
+        result?.type === "expense-purpose-scope" && result.status === "question_prepared" &&
+        typeof result.questionText === "string";
+    });
+    if (hasPreparedQuestion) {
+      messages.push({ role: "system", content: "The platform will append the exact question text returned by the successful purpose-question preparation to your visible reply and link that appended assistant message to its Scope. Briefly acknowledge the saved pending items and answer any separate request from the user. Do not restate or paraphrase the prepared question; the platform supplies it as a separate final question." });
+    }
+    const repeatedCapture = toolResults.map(resultPayload).findLast((result) =>
+      result?.type === "pending-monthly-cashflow-captures" && result.status === "ambiguous_repeat");
+    if (repeatedCapture) {
+      messages.push({ role: "system", content: "The platform found a possible match to an item attached to another message and did not add a new capture. Do not say it was saved as a new item. Ask whether the user means the listed existing item or a separate transaction; do not merge or re-capture it until that distinction is clear. You may still answer a separate request if its answer is already supported by the conversation or available tools." });
+    }
+    const lineageCapture = toolResults.map(resultPayload).findLast((result) =>
+      result?.type === "pending-monthly-cashflow-captures" && result.status === "lineage_reused");
+    if (lineageCapture) {
+      messages.push({ role: "system", content: "The platform matched the supplied source span to one unique earlier user message and reused its existing capture IDs after a Store readback. No new capture was added. Continue with those existing IDs for any purpose clarification; do not report these as newly recorded or ask the user to repeat amounts." });
+    }
+  }
+
+  const currentStateWriteCapabilities = new Set([
+    "financial_facts.prepare",
+    "financial_facts.prepare_batch",
+    "cashflow.record_monthly_budget_batch",
+    "cashflow.capture_pending_expenses",
+    "actuals.record_observation",
+    "household.save_member_from_conversation"
+  ]);
+  if (Array.isArray(toolResults) && toolResults.some((item) => currentStateWriteCapabilities.has(item?.capabilityId))) {
+    messages.push({
+      role: "system",
+      content: "Current-state save checkpoint: A completed save for one record type does not end the intake turn. Before replying, compare every explicit financial amount-bearing clause in the current user message with all successful tool results. If a clear current-state item from that message is still missing, call its distinct available save capability in this same turn; for example, save both a monthly budget batch and separate income, cash, or annual-travel facts. For an ambiguous monthly expense, preserve it as a pending capture and ask the budget-versus-actual question only after other clear items are saved. Never ask the user to repeat an amount or claim an item was saved without a successful result."
+    });
+  }
+
+  if (phase === "save_current_state_financial_facts") {
+    messages.push({
+      role: "system",
+      content: "Use as_is_monthly_income_household for an explicitly stated combined monthly household income. Preserve independently stated salaries as separate records; never compute or assume a household total."
+    });
+    messages.push({
+      role: "system",
+      content: "Mandatory current-state save step: The current user message contains clear income, cash, or annual travel budget details. Before any other platform action or user-facing reply, you must call the only available `financial_facts.prepare_batch` tool. Scan the complete current user message and include every clearly stated income, cash, and annual travel budget amount. Keep each person's income and amount separate; use the matching as_is_monthly_income_self, as_is_monthly_income_partner, as_is_cash_on_hand, or as_is_annual_travel_budget field ID only when the wording fits. Preserve exact values and source excerpts. Use currency=null if not stated, monthly cadence for monthly income, yearly cadence for annual travel, null cadence for cash, temporalBasis=current-state, and validFrom=null. Do not infer missing values, ask a question, or reply before calling the tool."
+    });
+  }
+
+  if (phase === "save_current_state_monthly_budgets") {
+    messages.push({
+      role: "system",
+      content: "Mandatory current-state save step: The current user message also contains explicit monthly budget amounts, and any separate income, cash, or annual travel facts have already been attempted. You must call the only available `cashflow.record_monthly_budget_batch` tool now, before a user-facing reply. Include every named monthly budget line separately. Preserve each exact user wording in sourceExcerpt. Use only listed categories; for personal spending or a domestic-helper salary that does not fit a standard category, use `other` and preserve the exact label in customLabel. Do not include annual travel in monthly budgets, combine rows, invent amounts, or ask the user to repeat information."
+    });
+  }
+
+  if (phase === "resolve_pending_monthly_budgets") {
+    messages.push({
+      role: "system",
+      content: "The user answered that the previously listed pending monthly expenses are budgets. Call cashflow.record_monthly_budget_batch now for every pending capture returned by cashflow.list_pending_expenses. Use each exact captureId, label and sourceExcerpt, and include purposeClarificationExcerpt copied exactly from the current user answer. Omit amount. Use matching standard categories when supported and otherwise other with the original label. Do not ask the user to repeat amounts."
+    });
+  }
+
+  if (phase === "resolve_cash_currency") {
+    messages.push({
+      role: "system",
+      content: "The user has answered your specific question about the saved cash amount's currency. Use financial_facts.prepare for the existing as_is_cash_on_hand fact from the financial_facts.list result, preserving its value and other properties. Set currencyClarificationExcerpt to the user's exact answer and use the original user statement as sourceExcerpt. The platform will validate the scope and apply the update. Do not ask for the amount again."
+    });
   }
 
   if (currentForm) {
     const valueSummary = Object.entries(currentForm.values ?? {}).map(([fieldId, value]) => {
       if (value?.status === "unknown") return fieldId + "：未知";
-      if (typeof value?.amount === "string") return fieldId + "：" + value.amount + " HKD（" + (value.certainty === "estimate" ? "估算" : "確認") + "）";
+      if (typeof value?.amount === "string") return fieldId + "：" + value.amount + " HKD";
       return fieldId + "：尚未填寫";
     }).join("；");
     messages.push({ role: "system", content: "目前 Canvas 草稿欄位如下，只用來保留未被更改的答案：" + valueSummary });
@@ -806,7 +1273,7 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
     const limitations = Array.isArray(evidence.limitations) ? evidence.limitations : [];
     messages.push({
       role: "system",
-      content: "最新 Canvas 本次試算的已核實資料（只供本次對話，不是已保存計劃，也沒有保存試算結果）：「資料覆蓋」=" +
+      content: "最新 Canvas 本次試算使用的資料（只供本次對話，不是已保存計劃，也沒有保存試算結果）：「資料覆蓋」=" +
         String(evidence.coverage ?? "unknown") + "；「現時每月餘額」=" + (current ?? "未有") +
         "；「新安排每月餘額」=" + (proposed ?? "未有") + "；「租金差額」=" + (rentChange ?? "未有") +
         "；「缺少欄位」=" + (missing.join("、") || "無") + "；「限制」=" + (limitations.join("；") || "無額外說明") +
@@ -848,7 +1315,7 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
         (savedFacts.length
           ? "A separate earlier save result confirms these facts are saved in the plan: " + savedFacts.join(", ") + ". Tell the user those items are saved, and clearly distinguish them from the unsaved form draft and proposed values. Do not say nothing was saved. "
           : "Facts saved earlier remain saved; do not say they were lost or changed. If the earlier results confirm saved facts, name them separately from this draft. ") +
-        "Tell the user which fields are filled in the draft and ask them to check it. Say other items can stay blank or unknown. " +
+        "Tell the user which fields are filled in the draft and that one submit saves them; they can edit before submitting or change the saved values later. Say other items can stay blank or unknown. " +
         (analysisReady
           ? "All required analysis fields are filled. Since the user asked for an analysis, clearly tell them they can press the Canvas button labelled 只供本次分析 to calculate the result; the button does not save the draft. Do not say the result has already been calculated. "
           : "Some analysis fields may still be missing. If the user asked for a calculation, name only the missing fields and give a clear next step to fill them. ") +
@@ -862,13 +1329,22 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
       content: observationAction === "unchanged" && !available
         ? "There is no saved cash balance that can be copied into a later date yet. Tell the user that no earlier record is available and ask if they want to enter a new balance instead. Nothing was saved. Do not repeat numbers or claim the form contains a prior value."
         : observationAction === "unchanged"
-          ? "The Canvas now shows a form to record a later date using the latest saved cash balance. Tell the user the previous record stays unchanged and the new record is not saved yet. Ask them to check the date and review the new entry. Do not repeat amounts."
-          : "The Canvas now shows a form for one dated cash balance. Tell the user to choose the cash scope and date, enter the HKD amount, and review it. Nothing has been saved yet. Do not repeat amounts or describe it as a plan balance or total assets."
+          ? "The Canvas now shows a form to record a later date using the latest saved cash balance. Tell the user to enter the new date and submit once to save a later balance. The previous record remains in history; they can change the new one later. Do not repeat amounts."
+          : "The Canvas now shows a form for one dated cash balance. Tell the user to choose the cash scope and date, enter the amount, and submit once to save. Nothing has been saved yet. Do not repeat amounts or describe it as a plan balance or total assets."
+    });
+  } else if (phase === "explain_monthly_cashflow_save" && toolResult?.result?.type === "monthly-cashflow-save") {
+    messages.push({
+      role: "system",
+      content: toolResult.result.status === "saved"
+        ? "The platform confirms that the categorized monthly budget rows were saved to the current plan. Name the saved budget purpose and say the original item labels remain separate and editable in the Canvas. Do not ask the user to enter or confirm these amounts again. If the same user message also contained an annual travel budget, confirm only if its separate FinancialFact save result also succeeded; otherwise say that annual item was not saved. Ask at most one short follow-up about the missing currency or cash scope that matters to the current-state review. Do not calculate a total, surplus, or projection."
+        : toolResult.result.status === "unchanged"
+          ? "The platform confirms these monthly budget rows already exist and were not duplicated. Acknowledge that state briefly. Do not claim a new save."
+          : "No monthly budget save was confirmed. State that these budget rows were not saved and do not imply the Canvas contains them. Preserve any separate successful financial-fact saves from this turn."
     });
   } else if (phase === "explain_session_note_conversion" && toolResult?.result?.form) {
     messages.push({
       role: "system",
-      content: "The user selected a session-only note and the approved form now contains candidate fields. Explain that the user must check each source phrase, amount, and effective month. Other fields may stay blank or unknown. Nothing has been saved. Do not describe this as a completed plan update."
+      content: "The user selected a session-only note and the approved form now contains candidate fields. Explain that the selected details have been placed in a form. Other fields may stay blank; one submit saves the entered details. Nothing has been saved yet. Do not describe this as a completed plan update."
     });
   } else if (phase === "explain_household_member_save") {
     const status = toolResult?.result?.status;
@@ -883,11 +1359,11 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
     messages.push({
       role: "system",
       content: status === "saved"
-        ? "The platform status is saved: the facts are already recorded in the current plan. Briefly acknowledge that in Cantonese. If the user asked for confirmation, include each saved value and whether it is an estimate using the exact platform result; do not calculate or change amounts. Do not ask for review or confirmation, say it is unsaved, or repeat the save. Check the original user message: if it contains another distinct request, handle it with the appropriate different available capability before replying. If the save was the whole request, invite the user to continue by chat."
+        ? "The platform status is saved: the facts are already recorded in the current plan. Briefly acknowledge that in Cantonese. If the user asks what was saved, state the exact saved values without classifying confidence; do not calculate or change amounts. Do not ask for review or confirmation, say it is unsaved, or repeat the save. Check the original user message: if it contains another distinct request, handle it with the appropriate different available capability before replying. If the save was the whole request, invite the user to continue by chat."
         : status === "already_saved"
-          ? "The same fact was already saved, and no duplicate write occurred. Briefly say it is already recorded. If the user asked for confirmation, include each saved value and whether it is an estimate using the exact platform result; do not calculate or change amounts. Do not ask for review or confirmation, say it is unsaved, or repeat this save. Handle any other distinct request from the original user message using a different available capability."
+          ? "The same fact was already saved, and no duplicate write occurred. Briefly say it is already recorded. If the user asks what was saved, state the exact saved values without classifying confidence; do not calculate or change amounts. Do not ask for review or confirmation, say it is unsaved, or repeat this save. Handle any other distinct request from the original user message using a different available capability."
           : status === "needs_review"
-            ? "A different value already exists in the local plan, so nothing was overwritten. Kindly ask the user to review or confirm the change before updating it. Do not mention internal product terms or repeat amounts."
+            ? "A different value already exists in the local plan, so nothing was overwritten. Ask which value should be kept as current; do not ask the user to reconfirm the same information. Do not mention internal product terms or repeat amounts."
             : toolResult?.result?.type === "capability-error"
               ? "The platform did not save the fact. Its exact user-facing question is: " + JSON.stringify(toolResult.result.message ?? "") + ". Ask the user this specific question in simple Cantonese. Do not substitute a generic message, say to try again later, claim that the fact was saved, or call another tool."
               : "The platform did not save the fact. Ask one natural, focused question about the missing household scope, monthly period, HKD currency, or source. Do not claim that the fact was saved."
@@ -895,12 +1371,12 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
   } else if (phase === "explain_household_change_candidate") {
     messages.push({
       role: "system",
-      content: "A review card is ready for a change to a saved household record. Tell the user it is prepared but not saved. The card shows what would change. Do not say the change is complete."
+      content: "Legacy candidate route: do not ask for a second confirmation. Route a clear user-requested correction through the direct-save capability or one-submit form; never say it is saved until the platform reports success."
     });
   } else if (phase === "explain_actual_observation_candidate") {
     messages.push({
       role: "system",
-      content: "A review card is ready for a dated cash observation or correction. Tell the user it is prepared but not saved. The card shows the details to check. Do not say the observation is saved."
+      content: "Legacy candidate route: do not ask for a second confirmation. Route a clear new balance or correction through actuals.record_observation; never say it is saved until the platform reports success."
     });
   } else if (phase === "explain_actual_observation_save") {
     const status = toolResult?.result?.status;
@@ -909,13 +1385,13 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
       content: status === "already_saved"
         ? "The same cash observation was already on file, so no second copy was added. Say this briefly and explain that it does not change the plan calculation. Do not repeat the amount."
         : status === "needs_review"
-          ? "A different cash observation already exists for that account and date. Nothing was saved. Ask the user to check the date and value or say which record they want to correct. Do not repeat amounts."
-          : "The platform saved the clearly stated cash balance as a new dated observation. Use its exact account label, date, amount, and certainty to confirm what was recorded. Its certainty is " + String(toolResult?.result?.observation?.certainty ?? "unknown") + ". If the user explicitly limited the record to one account or said not to treat it as total assets or monthly income, affirm that exact scope. Say it does not change the monthly plan calculation. Never describe unknown as confirmed or estimated, and do not invite the user to change an unstated certainty. Do not read the same observation again."
+          ? "A different cash observation already exists for that account and date. Nothing was saved. Ask which record the user wants to correct or whether they mean a different date. Do not ask them to confirm the same amount again or repeat amounts."
+          : "The platform saved the clearly stated cash balance as a new dated observation. State its account label, date and amount once. If the user explicitly limited the record to one account or said not to treat it as total assets or monthly income, affirm that exact scope. Say it does not change the monthly plan calculation. Do not ask the user to check or confirm it again."
     });
   } else if (phase === "explain_plan_candidate") {
     messages.push({
       role: "system",
-      content: "A proposed plan change has been checked and is ready on a review card. Tell the user it is not saved yet and invite them to check it. Do not say the plan has changed."
+      content: "Legacy budget candidate route: do not invite a second confirmation. Use the direct fact-save capability for clear current data or show the one-submit budget form; do not say the plan has changed unless a save result confirms it."
     });
   } else if (phase === "select_analysis") {
     messages.push({
@@ -996,8 +1472,8 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
     messages.push({
       role: "system",
       content: Array.isArray(result.assets) && result.assets.length === 0
-        ? "The local plan has no saved cash balance observations. Nothing changed. If the user only asked whether a record exists, answer plainly that none is saved. If they want to organize or add one, say none is on file and invite the date, amount, cash scope or short account label, and certainty. The user can leave certainty unknown; do not make them confirm an unknown status. Do not bring up a full asset or liability list unless they asked for one. If they asked to correct an earlier record, explain that no old record is available and do not call actuals.prepare_observation, actuals.correct_observation, or actuals.record_observation in this turn."
-        : "The local plan has these saved dated cash observations: " + JSON.stringify((result.assets ?? []).map(({ observationId, type, label, amountCents, asOfDate, certainty }) => ({ observationId, type, label, amountCents, asOfDate, certainty }))) + ". If the user asks whether the savings record is organized, state the matching account label, date, and amount so they can verify it; do not call another tool. If exactly one record matches the user's correction request, prepare a correction for review using its observationId and an exact source excerpt. If the target is unclear, ask which date or account. Do not change a record directly or call a second actual-observation write after a successful save."
+        ? "The local plan has no saved cash balance observations. Nothing changed. If the user only asked whether a record exists, answer plainly that none is saved. If they want to add one, invite only the date, amount, cash scope and optional short account label. Do not ask them to classify the amount or confirm it. Do not bring up a full asset or liability list unless they asked for one. If they asked to correct an earlier record, explain that no old record is available."
+        : "The local plan has these saved dated cash observations: " + JSON.stringify((result.assets ?? []).map(({ observationId, type, label, amountCents, asOfDate }) => ({ observationId, type, label, amountCents, asOfDate }))) + ". If the user asks whether a savings record is organized, state the matching account label, date and amount from the saved record; do not ask the user to confirm or verify it. If exactly one record matches a clear correction request, call actuals.record_observation with that observationId and the user's exact correction source; it saves the correction directly. If the target is unclear, ask which date or account. Do not write a duplicate observation after a successful save."
     });
   } else if (phase === "explain_budget_coverage") {
     const result = toolResult?.result ?? {};
@@ -1011,8 +1487,7 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
         fieldId: field.fieldId,
         label: field.label,
         dataState: field.dataState,
-        savedFactCount: field.savedFactCount,
-        certaintyCounts: field.certaintyCounts
+        savedFactCount: field.savedFactCount
       })) : [];
     messages.push({
       role: "system",
@@ -1022,6 +1497,8 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
     const kind = toolResult?.result?.type ?? "platform result";
     const priorResults = Array.isArray(toolResults) ? toolResults.map(resultPayload).filter(Boolean) : [];
     const coverage = priorResults.findLast((result) => result.type === "budget-coverage");
+    const financialFactCandidate = priorResults.findLast((result) => ["financial-fact-candidate", "financial-fact-batch-candidate"].includes(result.type));
+    const directFinancialSave = priorResults.findLast((result) => ["financial-fact-save", "financial-fact-batch-save", "financial-item-save", "financial-item-batch-save", "financial-item-revision-save", "balance-observation-save", "balance-observation-batch-save"].includes(result.type));
     const savedFacts = priorResults.findLast((result) => result.type === "conversation-fact-save" && ["saved", "already_saved"].includes(result.status));
     const revisionResult = priorResults.findLast((result) => result.type === "revision-summary");
     const revisionFields = revisionResult?.revision?.fields ?? [];
@@ -1080,13 +1557,34 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
         : reviewComparison
         ? "The platform compared the completed review's end PlanRevision with the current PlanRevision. Exact comparison result: " + JSON.stringify(reviewComparison) + ". Explain only the returned before/after record changes. Do not calculate totals or differences, and do not describe a recorded amount as performance, freshness, financial health, or goal feasibility. The comparison includes PlanRevision fields, legacy budget fields, household scope, pinned generic FinancialFacts, FinancialItem revisions, and eligible latest BalanceObservations pinned by those revisions. The result scope excludes Goal revisions, ActionItems, and ProjectionRuns. If financialRecordSnapshotStatus is not available, identify those financial-record components as unavailable and do not claim there were no changes overall. If comparisonStatus is revision_unavailable, say the baseline/current revision is missing and no comparison can be made; never say no changes. Do not show opaque IDs to the user."
         : coverage
-        ? "The latest platform result is " + String(kind) + ". Earlier in this same turn, the coverage query returned saved-plan status: " + JSON.stringify(coverage.fields?.map((field) => ({ label: field.label, status: field.status, declaredValidityPeriod: field.declaredValidityPeriod, freshnessStatus: field.freshnessStatus })) ?? []) + "; candidate input coverage: " + JSON.stringify(coverage.budgetCandidateInputCoverage ?? { status: "unknown" }) + "; profile completeness: " + JSON.stringify(coverage.financialProfile?.completenessAssessment ?? { status: "unknown" }) + "; analysis readiness: " + JSON.stringify(coverage.analysisReadiness ?? { status: "unknown" }) + ". The revision query returned saved details: " + JSON.stringify(revisionFields.map((field) => ({ fieldId: field.fieldId, status: field.status, amount: formatHkdCents(field.amountCents), certainty: field.certainty }))) + ". Earlier save status was " + String(savedFacts?.status ?? "not saved in this turn") + ". Read these tool results as the source of truth for saved facts. A declared validity status only compares user-provided validFrom/validTo with asOfDate; within_declared_period does not establish freshness, and freshnessStatus not_assessed means freshness cannot be inferred from age. Budget candidate coverage applies only to its narrow calculation. Holistic and Goal inputRequirementCoverage describe only registered FinancialFact, FinancialItem and latest BalanceObservation requirements under an approved named policy; without one, they remain not_assessed. FinancialFact and BalanceObservation freshness remains not_assessed. required_inputs_satisfied is not calculation approval, feasibility or financial health. Treat calculationReadiness and profile completeness separately from holistic or Goal input coverage, and never claim more than their exact status supports. If the user's actual question is about a one-time analysis or temporary scenario already shown earlier in the conversation, answer that follow-up from its prior explanation and do not say its inputs were missing just because they are not saved. If they ask whether a one-off cost is affordable and available cash is unknown, say that cannot yet be assessed and ask for the available cash when they know it. State which fields are recorded and which are missing only when that answers the user's question; do not say you cannot confirm fields marked provided. If they ask whether saved amounts or estimates are correct, answer with the exact values and certainty from the revision result. A session form draft or one-time calculation does not undo earlier saved facts. Do not repeat an amount unless needed to answer the user's question. Do not call a tool again when these results answer the question."
+        ? "The latest platform result is " + String(kind) + ". Earlier in this same turn, the coverage query returned saved-plan status: " + JSON.stringify(coverage.fields?.map((field) => ({ label: field.label, status: field.status, declaredValidityPeriod: field.declaredValidityPeriod, freshnessStatus: field.freshnessStatus })) ?? []) + "; candidate input coverage: " + JSON.stringify(coverage.budgetCandidateInputCoverage ?? { status: "unknown" }) + "; profile completeness: " + JSON.stringify(coverage.financialProfile?.completenessAssessment ?? { status: "unknown" }) + "; analysis readiness: " + JSON.stringify(coverage.analysisReadiness ?? { status: "unknown" }) + ". The revision query returned saved details: " + JSON.stringify(revisionFields.map((field) => ({ fieldId: field.fieldId, status: field.status, amount: formatHkdCents(field.amountCents) }))) + ". Earlier save status was " + String(savedFacts?.status ?? "not saved in this turn") + ". Read these tool results as the source of truth for saved facts. A declared validity status only compares user-provided validFrom/validTo with asOfDate; within_declared_period does not establish freshness, and freshnessStatus not_assessed means freshness cannot be inferred from age. Budget candidate coverage applies only to its narrow calculation. Holistic and Goal inputRequirementCoverage describe only registered FinancialFact, FinancialItem and latest BalanceObservation requirements under an approved named policy; without one, they remain not_assessed. FinancialFact and BalanceObservation freshness remains not_assessed. required_inputs_satisfied is not calculation approval, feasibility or financial health. Treat calculationReadiness and profile completeness separately from holistic or Goal input coverage, and never claim more than their exact status supports. If the user's actual question is about a one-time analysis or temporary scenario already shown earlier in the conversation, answer that follow-up from its prior explanation and do not say its inputs were missing just because they are not saved. If they ask whether a one-off cost is affordable and available cash is unknown, say that cannot yet be assessed and ask for the available cash when they know it. State which fields are recorded and which are missing only when that answers the user's question; do not say you cannot confirm fields marked provided. If they ask what values were saved, answer with the exact amounts from the revision result without assigning confidence labels. A session form draft or one-time calculation does not undo earlier saved facts. Do not repeat an amount unless needed to answer the user's question. Do not call a tool again when these results answer the question."
         : scenarioResult && scenarioMissingFields.length > 0
           ? "The requested temporary scenario could not be calculated because the saved baseline is missing these required fields: " + JSON.stringify(scenarioMissingFields) + ". Tell the user plainly that no result was calculated, name only the missing fields, and ask for the next needed information. Do not say the scenario was compared, repeat numbers, open an unrelated form, or call another tool unless the original request explicitly asks for a separate unfinished action."
         : scenarioResult
           ? "The platform completed the requested temporary scenario comparison and put the evidence on Canvas. It did not save or change the plan. Explain this briefly, do not call it an affordability decision or repeat amounts, and do not use another tool unless the original request explicitly asks for a separate unfinished action."
         : "The platform returned a read-only typed result of kind " + String(kind) + ". Briefly explain what it contains and point the user to the result shown on Canvas. Do not repeat amounts, infer missing information, or say that anything was saved. Use simple, natural Hong Kong Traditional Chinese."
     });
+    if (directFinancialSave) {
+      const savedDetails = directFinancialSave.facts ?? directFinancialSave.items ?? directFinancialSave.observations ??
+        [directFinancialSave.fact ?? directFinancialSave.financialFact ?? directFinancialSave.observation ?? directFinancialSave.item].filter(Boolean);
+      messages.push({
+        role: "system",
+        content: "The platform has saved the user's clearly provided financial information directly after structural validation. Saved record summary: " + JSON.stringify(savedDetails.map((entry) => ({ fieldId: entry.fieldId, label: entry.label, value: entry.value, amountMinor: entry.amountMinor, amountCents: entry.amountCents, currency: entry.currency, cadence: entry.cadence, asOfDate: entry.asOfDate }))) + ". State that it has been recorded. Clarification is allowed and is not a request to verify the amount. During an agreed initial or ongoing broad current-state review, each successful save must keep the review moving: ask at most one immediate, material clarification, then name and invite one concrete next section. If currency is null, directly ask whether the related amounts are HKD or share one currency; do not merely say currency is missing. If the first saved facts are income and cash, preview monthly household expenses as the next section; an overall monthly total is enough to start and categories can be split later. Defer cash composition questions until the asset review or when the scope affects the user's immediate question. Do not ask for gross/net basis or the current date unless relevant to a specific analysis. Never ask the user to repeat or confirm saved amounts. Respect requests to skip, pause or change topic. For an unrelated one-time request, do not add intake questions. Do not calculate totals or claim a Projection is ready. Use simple, natural Hong Kong Traditional Chinese."
+      });
+    }
+    if (financialFactCandidate) {
+      const facts = financialFactCandidate.type === "financial-fact-candidate"
+        ? [financialFactCandidate.candidate?.fact].filter(Boolean)
+        : financialFactCandidate.candidate?.facts ?? [];
+      const candidateForReply = facts.map(({ fieldId, value, unit, currency, cadence, temporalBasis, validFrom, validTo, fieldInterpretation }) => ({
+        fieldId, value, unit, currency, cadence, temporalBasis, validFrom, validTo,
+        dictionaryStatus: fieldInterpretation?.dictionaryStatus ?? "unregistered"
+      }));
+      messages.push({
+        role: "system",
+        content: "Legacy financial-fact candidate compatibility result detected. Do not describe it as saved or ask the user to confirm an amount. Treat the user's figures as already provided; answer from the latest platform result and ask only one focused question if the requested analysis requires an unstated material detail."
+      });
+    }
     if (goalReviewHistory || reviewSessionList) {
       messages.push({
         role: "system",
@@ -1132,8 +1630,40 @@ export function phaseMessages({ phase, text, toolResult, toolResults = [], histo
   return messages;
 }
 
-export function createLocalChatModel({ endpoint, modelId, hostHeader, timeoutMs = 30_000 }) {
+export function measurePromptContext({ messages = [], tools = [], toolDirectory = [], requestBody = {} }) {
+  const utf8Bytes = (value) => Buffer.byteLength(String(value ?? ""), "utf8");
+  const serializedBytes = (value) => utf8Bytes(JSON.stringify(value ?? null));
+  const systemMessages = messages.filter((message) => ["system", "developer"].includes(message?.role));
+  const conversationalMessages = messages.filter((message) => ["user", "assistant"].includes(message?.role));
+  const currentMessageIndex = conversationalMessages.findLastIndex((message) => message.role === "user");
+  const toolDirectoryMessage = systemMessages.find((message) => String(message.content ?? "").startsWith("North Star tool directory"));
+  const toolResultMessage = systemMessages.find((message) => String(message.content ?? "").startsWith("Results from tools already used in this turn"));
+  const planMemoryMessage = systemMessages.find((message) => String(message.content ?? "").startsWith("User-confirmed plan memory"));
+  return {
+    unit: "utf8_bytes",
+    providerTokenizerTokens: "unavailable",
+    providerMessages: messages.length,
+    historyMessages: Math.max(0, conversationalMessages.length - (currentMessageIndex >= 0 ? 1 : 0)),
+    historyBytes: conversationalMessages.reduce((sum, message, index) => sum + (index === currentMessageIndex ? 0 : utf8Bytes(message.content)), 0),
+    currentMessageBytes: currentMessageIndex >= 0 ? utf8Bytes(conversationalMessages[currentMessageIndex].content) : 0,
+    systemInstructionBytes: systemMessages.reduce((sum, message) => {
+      const content = String(message.content ?? "");
+      return sum + (/^(?:North Star tool directory|Results from tools already used in this turn|User-confirmed plan memory)/u.test(content) ? 0 : utf8Bytes(content));
+    }, 0),
+    planMemoryBytes: planMemoryMessage ? utf8Bytes(planMemoryMessage.content) : 0,
+    toolResultContextBytes: toolResultMessage ? utf8Bytes(toolResultMessage.content) : 0,
+    toolDirectoryBytes: serializedBytes(toolDirectory),
+    toolSchemaBytes: serializedBytes(tools),
+    directoryEntryCount: Array.isArray(toolDirectory) ? toolDirectory.length : 0,
+    visibleToolCount: Array.isArray(tools) ? tools.length : 0,
+    toolResultCount: toolResultMessage ? 1 : 0,
+    serializedRequestBytes: serializedBytes(requestBody)
+  };
+}
+
+export function createLocalChatModel({ getInterviewMemory, endpoint, modelId, hostHeader, reasoningEffort, advisorThinkingOff = false, timeoutMs = 30_000 }) {
   const url = endpointFrom(endpoint);
+  if (![undefined, "low", "high", "off"].includes(reasoningEffort)) throw new Error('Unsupported local reasoning effort');
   const portlessHostHeader = portlessHostHeaderFrom(hostHeader);
   if (!modelId || typeof modelId !== "string" || modelId.length > 100) {
     throw new Error("使用本機模型前，請設定 NORTHSTAR_MODEL_ID。");
@@ -1141,7 +1671,8 @@ export function createLocalChatModel({ endpoint, modelId, hostHeader, timeoutMs 
   return {
     providerMode: "local-openai-compatible",
     modelId,
-    async complete({ phase, text, toolResult, toolResults, history, planMemory = [], currentForm, toolDirectory, tools: frameworkTools, toolChoice: frameworkToolChoice, recentSessionAnalysis, signal }) {
+    reasoningEffort,
+    async complete({ phase, planAdvice, planInterrupted, text, toolResult, toolResults, history, planMemory = [], currentForm, toolDirectory, tools: frameworkTools, toolChoice: frameworkToolChoice, recentSessionAnalysis, workflowStage, recoveryInstruction, skillInstructions, signal, onModelUsage, onPromptFingerprint, onPromptMetrics }) {
       if (signal?.aborted) throw new Error("本次規劃已取消。");
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(new Error("本機模型回覆逾時。")), timeoutMs);
@@ -1158,18 +1689,23 @@ export function createLocalChatModel({ endpoint, modelId, hostHeader, timeoutMs 
           : MODEL_TOOLS;
         const headers = { "Content-Type": "application/json", "Accept": "application/json" };
         if (portlessHostHeader) headers.Host = portlessHostHeader;
+        const execution = phase==="execution_plan" || phase==="advisor_evidence";
+        const messages = execution ? await executionMessages({phase,text,history,workflowStage,planAdvice,planInterrupted,toolResults,getInterviewMemory}) : phaseMessages({ phase, text, toolResult, toolResults, history, planMemory, currentForm, toolDirectory, recentSessionAnalysis, workflowStage, recoveryInstruction, skillInstructions });
+        if (phase === "execution_plan") {
+          messages[0].content += " Resolve relative months from hongKongDate. A category amount for a completed month can be a monthly actual without a full date. Use the compact tools for supported records, corrections, repeats and comparisons. Preserve the original time phrase in sourceExcerpt. For an open question about missing information use planning.get_coverage. Expand only when the current tool set cannot handle the intent.";
+        }
+        onPromptFingerprint?.(createHash("sha256").update(JSON.stringify({ messages, tools, toolChoice })).digest("hex"));
+        const thinking = reasoningEffort === "off" || (advisorThinkingOff && phase === "advisor_evidence")
+          ? { chat_template_kwargs: { enable_thinking: false } }
+          : reasoningEffort ? { reasoning_effort: reasoningEffort, chat_template_kwargs: { reasoning_effort: reasoningEffort } } : {};
+        const requestBody = { model: modelId, ...thinking, messages, tools, tool_choice: toolChoice, temperature: 0, stream: false };
+        onPromptMetrics?.({ ...measurePromptContext({ messages, tools, toolDirectory, requestBody }),
+          localEffort: requestBody.chat_template_kwargs?.enable_thinking === false ? "off" : requestBody.reasoning_effort });
         const requestOptions = {
           method: "POST",
           redirect: "error",
           headers,
-          body: JSON.stringify({
-            model: modelId,
-          messages: phaseMessages({ phase, text, toolResult, toolResults, history, planMemory, currentForm, toolDirectory, recentSessionAnalysis }),
-            tools,
-            tool_choice: toolChoice,
-            temperature: 0,
-            stream: false
-          }),
+          body: JSON.stringify(requestBody),
           signal: controller.signal
         };
         const response = portlessHostHeader
@@ -1185,6 +1721,12 @@ export function createLocalChatModel({ endpoint, modelId, hostHeader, timeoutMs 
         try { body = JSON.parse(bodyText); } catch { throw new Error("本機模型回覆格式不正確。"); }
         const message = body?.choices?.[0]?.message;
         if (!message) throw new Error("本機模型沒有回覆可用內容。");
+        onModelUsage?.(body.usage ?? null);
+        if (execution && !message.tool_calls?.length) {
+          if (body.choices[0].finish_reason==="length" || !message.content?.trim()) throw new Error("本機模型未完成回覆。");
+          if(phase==="advisor_evidence" && !v7Enabled() && advisorV6Mode()!=="off")return {type:"final",message:packAdvisorNarrative(message.content)};
+          return {type:"final",message:message.content.trim()};
+        }
         return normalizeMessage(message, phase, { text, history, toolResult, toolResults, recentSessionAnalysis });
       } catch (error) {
         if (error.name === "AbortError") {
@@ -1205,10 +1747,13 @@ export function createLocalChatModel({ endpoint, modelId, hostHeader, timeoutMs 
   };
 }
 
-export function createConfiguredAdvisorModel(environment = process.env) {
+export function createConfiguredAdvisorModel(environment = process.env, getInterviewMemory) {
   if (environment.NORTHSTAR_ADVISOR_PROVIDER === "local-openai-compatible") {
     return createLocalChatModel({
+      getInterviewMemory,
       endpoint: environment.NORTHSTAR_MODEL_BASE_URL,
+      reasoningEffort: environment.NORTHSTAR_MODEL_REASONING_EFFORT,
+      advisorThinkingOff: environment.NORTHSTAR_MODEL_ADVISOR_THINKING_OFF === "1",
       hostHeader: environment.NORTHSTAR_MODEL_HOST_HEADER,
       modelId: environment.NORTHSTAR_MODEL_ID,
       timeoutMs: Number(environment.NORTHSTAR_MODEL_TIMEOUT_MS ?? "30000")

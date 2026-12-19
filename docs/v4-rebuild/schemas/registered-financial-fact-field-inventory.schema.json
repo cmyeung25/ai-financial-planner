@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://northstar.local/schemas/registered-financial-fact-field-inventory-1.0.0.json",
+  "$id": "https://northstar.local/schemas/registered-financial-fact-field-inventory-1.1.0.json",
   "title": "Registered FinancialFact Field Inventory",
   "description": "A dictionary-bounded inventory of saved generic FinancialFact records. This is not an intake checklist, profile completeness assessment, freshness assessment, or calculation authorization.",
   "type": "object",
   "additionalProperties": false,
   "required": ["schemaVersion", "authority", "sourceCollection", "completenessAssessment", "fields"],
   "properties": {
-    "schemaVersion": { "const": "1.0.0" },
+    "schemaVersion": { "const": "1.1.0" },
     "authority": { "const": "registered_field_record_inventory_only" },
     "sourceCollection": { "const": "planning.financialFacts" },
     "completenessAssessment": { "const": "not_assessed" },
@@ -25,7 +25,7 @@
       "required": [
         "fieldId", "label", "meaning", "dictionaryId", "dictionaryVersion", "dictionaryCompleteness",
         "dataScope", "temporalBasis", "temporalRole", "unit", "currency", "cadence", "dataState",
-        "savedFactCount", "certaintyCounts", "declaredValidityCounts", "recordCollection", "calculationStatus"
+        "savedFactCount", "declaredValidityCounts", "recordCollection", "calculationStatus"
       ],
       "properties": {
         "fieldId": { "type": "string", "minLength": 1, "maxLength": 160, "pattern": "^[a-z0-9][a-z0-9._-]*$" },
@@ -42,17 +42,6 @@
         "cadence": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z][a-z0-9_]*$" },
         "dataState": { "enum": ["recorded", "explicitly_unknown", "mixed", "not_recorded", "scenario_only"] },
         "savedFactCount": { "$ref": "#/$defs/count" },
-        "certaintyCounts": {
-          "type": "object",
-          "additionalProperties": false,
-          "required": ["confirmed", "estimate", "assumption", "unknown"],
-          "properties": {
-            "confirmed": { "$ref": "#/$defs/count" },
-            "estimate": { "$ref": "#/$defs/count" },
-            "assumption": { "$ref": "#/$defs/count" },
-            "unknown": { "$ref": "#/$defs/count" }
-          }
-        },
         "declaredValidityCounts": {
           "type": "object",
           "additionalProperties": false,

@@ -1,0 +1,373 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createCapabilityCatalog } from "../src/platform/capabilities.mjs";
+import { createLocalStore } from "../src/persistence/local-store.mjs";
+import { buildMonthlyCashflowOverview, previousCalendarMonth } from "../src/domain/monthly-cashflow-planning.mjs";
+
+const temporaryRoot = path.join(os.tmpdir(), "northstar-v4-expense-purpose-scope-");
+const conversationId = "conversation-synthetic-purpose-scope";
+
+function makeCatalog(store) {
+  return createCapabilityCatalog({
+    store,
+    getCandidate: () => null,
+    setCandidate: () => {},
+    getScenarioCandidate: () => null,
+    getActualCandidate: () => null,
+    setActualCandidate: () => {},
+    getActiveConversationId: () => conversationId,
+    listConversationIds: async () => [conversationId]
+  });
+}
+
+function context({ runId, text, messageId, messages = [], toolCallId = runId }) {
+  return {
+    planId: "plan-local-default", conversationId, runId, toolCallId, messageId,
+    currentUserText: text, history: [], intakeCoverageSourceMessages: messages
+  };
+}
+
+async function makeCase({ items = [
+  { label: "租樓", sourceExcerpt: "租樓 HKD 27,400" },
+  { label: "家用", sourceExcerpt: "家用 HKD 8,260" },
+  { label: "BB 日常", sourceExcerpt: "BB 日常 HKD 4,760" }
+] , scopeCaptureIndexes = null } = {}) {
+  await mkdir(temporaryRoot, { recursive: true });
+  const directory = await mkdtemp(path.join(temporaryRoot, "case-"));
+  const store = await createLocalStore(directory);
+  const catalog = makeCatalog(store);
+  const source = "每月家庭開支：" + items.map((item) => item.sourceExcerpt).join("，") + "。";
+  const firstUser = { messageId: "message-user-expenses", role: "user", content: source };
+  const captured = await catalog.execute("cashflow.capture_pending_expenses", { items }, context({
+    runId: "capture-expenses", text: source, messageId: firstUser.messageId, messages: [firstUser]
+  }));
+  assert.equal(captured.result.status, "saved");
+  const captureIds = captured.result.captures.map((capture) => capture.captureId);
+  const firstScopeCaptureIds = scopeCaptureIndexes
+    ? scopeCaptureIndexes.map((index) => captureIds[index])
+    : captureIds;
+  const opened = await catalog.execute("cashflow.open_expense_purpose_scope", { captureIds: firstScopeCaptureIds }, context({
+    runId: "open-scope", text: source, messageId: firstUser.messageId, messages: [firstUser]
+  }));
+  const scopeId = opened.result.scopeId;
+  const firstQuestion = { messageId: "message-assistant-purpose-question", role: "assistant", content: "這些支出是預算還是已發生的實際開支？" };
+  await store.attachPendingMonthlyCashflowClarificationQuestion({ openingMessageId: firstUser.messageId, conversationId,
+    questionMessageId: firstQuestion.messageId });
+  return { directory, store, catalog, source, items, captureIds, scopeCaptureIds: firstScopeCaptureIds, scopeId, firstUser, firstQuestion,
+    messages: [firstUser, firstQuestion] };
+}
+
+async function resolve(caseData, { text, messageId = "message-user-answer", items, scopeId = caseData.scopeId, messages = null }) {
+  const userMessage = { messageId, role: "user", content: text };
+  const sourceMessages = [...(messages ?? caseData.messages), userMessage];
+  return caseData.catalog.execute("cashflow.resolve_expense_purpose_scope", { scopeId, items }, context({
+    runId: "resolve-" + messageId, toolCallId: "resolve-call-" + messageId, text, messageId, messages: sourceMessages
+  }));
+}
+
+test("one clarification resolves every pending line as budget with receipts and no duplicate rows", async () => {
+  const testCase = await makeCase();
+  try {
+    const result = await resolve(testCase, { text: "全部是預算", items: [
+      { captureId: testCase.captureIds[0], purpose: "budget", categoryId: "housing", currencyExcerpt: null },
+      { captureId: testCase.captureIds[1], purpose: "budget", categoryId: "household", currencyExcerpt: null },
+      { captureId: testCase.captureIds[2], purpose: "budget", categoryId: "childcare", currencyExcerpt: null }
+    ] });
+    assert.equal(result.result.status, "ok");
+    assert.equal(result.result.savedCount, 3);
+    assert.ok(result.result.scopeReceiptId);
+    assert.equal(result.result.recordReceipts.length, 3);
+    const snapshot = await testCase.store.getSnapshot();
+    const saved = snapshot.planning.monthlyCashflowRecords.filter((record) => record.status === "saved");
+    assert.equal(saved.length, 3);
+    assert.ok(saved.every((record) => record.recordKind === "budget"));
+    assert.deepEqual(saved.map((record) => record.amountMinor).sort(), ["2740000", "476000", "826000"]);
+    assert.ok(saved.every((record) => snapshot.planning.receipts.some((receipt) => receipt.entityId === record.recordId)));
+    assert.equal(snapshot.planning.pendingMonthlyCashflowCaptures.filter((capture) => capture.status === "pending").length, 0);
+    assert.equal(snapshot.planning.pendingMonthlyCashflowClarificationScopes.find((scope) => scope.scopeId === testCase.scopeId).status, "resolved");
+
+    const repeated = await resolve(testCase, { text: "全部是預算", items: [
+      { captureId: testCase.captureIds[0], purpose: "budget", categoryId: "housing", currencyExcerpt: null },
+      { captureId: testCase.captureIds[1], purpose: "budget", categoryId: "household", currencyExcerpt: null },
+      { captureId: testCase.captureIds[2], purpose: "budget", categoryId: "childcare", currencyExcerpt: null }
+    ] });
+    assert.equal(repeated.result.replayed, true);
+    assert.equal((await testCase.store.getSnapshot()).planning.monthlyCashflowRecords.filter((record) => record.status === "saved").length, 3);
+  } finally {
+    await rm(testCase.directory, { recursive: true, force: true });
+  }
+});
+
+test("the default purpose scope matches the preserved legacy all-budget continuation on the same fixture", async () => {
+  const source = "每月家庭開支：租樓 HKD 27,400。";
+  const answerText = "以上全部都是預算";
+  const v2 = await makeCase({ items: [{ label: "租樓", sourceExcerpt: "租樓 HKD 27,400" }] });
+  const legacyDirectory = await mkdtemp(path.join(temporaryRoot, "legacy-comparison-"));
+  const priorFlag = process.env.NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2;
+  try {
+    const v2Result = await resolve(v2, { text: answerText, items: [
+      { captureId: v2.captureIds[0], purpose: "budget", categoryId: "housing", currencyExcerpt: null }
+    ] });
+    assert.equal(v2Result.result.status, "ok");
+
+    process.env.NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2 = "0";
+    const { createCapabilityCatalog: createLegacyCatalog } = await import("../src/platform/capabilities.mjs?legacy-purpose-scope-comparison");
+    const legacyStore = await createLocalStore(legacyDirectory);
+    const legacyCatalog = createLegacyCatalog({
+      store: legacyStore, getCandidate: () => null, setCandidate: () => {}, getScenarioCandidate: () => null,
+      getActualCandidate: () => null, setActualCandidate: () => {}, getActiveConversationId: () => "conversation-legacy-comparison",
+      listConversationIds: async () => ["conversation-legacy-comparison"]
+    });
+    const captured = await legacyCatalog.execute("cashflow.capture_pending_expenses", { items: [
+      { label: "租樓", sourceExcerpt: "租樓 HKD 27,400" }
+    ] }, { planId: "plan-local-default", conversationId: "conversation-legacy-comparison", runId: "legacy-capture",
+      currentUserText: source, history: [] });
+    const history = [
+      { role: "user", content: source },
+      { role: "assistant", content: "這項每月開支是預算還是已發生的實際開支？" }
+    ];
+    const legacyResult = await legacyCatalog.execute("cashflow.record_monthly_budget_batch", {
+      purposeClarificationExcerpt: answerText,
+      entries: [{ flowType: "expense", categoryId: "housing", customLabel: "租樓", captureId: captured.result.captures[0].captureId,
+        sourceExcerpt: "租樓 HKD 27,400" }]
+    }, { planId: "plan-local-default", conversationId: "conversation-legacy-comparison", runId: "legacy-resolve",
+      currentUserText: answerText, history });
+    assert.equal(legacyResult.result.status, "saved");
+
+    const v2Snapshot = await v2.store.getSnapshot();
+    const legacySnapshot = await legacyStore.getSnapshot();
+    const comparable = (snapshot) => snapshot.planning.monthlyCashflowRecords.filter((record) => record.status === "saved")
+      .map(({ recordKind, flowType, categoryId, customLabel, month, amountMinor, currency }) =>
+        ({ recordKind, flowType, categoryId, customLabel, month, amountMinor, currency }));
+    assert.deepEqual(comparable(v2Snapshot), comparable(legacySnapshot));
+    assert.equal(v2Snapshot.planning.monthlyCashflowRecords.filter((record) => record.status === "saved").length, 1);
+    assert.equal(legacySnapshot.planning.monthlyCashflowRecords.filter((record) => record.status === "saved").length, 1);
+    assert.equal(legacySnapshot.planning.pendingMonthlyCashflowCaptures[0].status, "resolved");
+    assert.equal((await legacyCatalog.listTools()).some((tool) => tool.id === "cashflow.resolve_expense_purpose_scope"), false);
+  } finally {
+    if (priorFlag === undefined) delete process.env.NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2;
+    else process.env.NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2 = priorFlag;
+    await rm(v2.directory, { recursive: true, force: true });
+    await rm(legacyDirectory, { recursive: true, force: true });
+  }
+});
+
+test("a single answer can split expenses between completed actuals and budgets", async () => {
+  const testCase = await makeCase();
+  try {
+    const result = await resolve(testCase, { text: "只有租金是上月實際開支，其餘都係預算", items: [
+      { captureId: testCase.captureIds[0], purpose: "actual", categoryId: "housing", currencyExcerpt: null },
+      { captureId: testCase.captureIds[1], purpose: "budget", categoryId: "household", currencyExcerpt: null },
+      { captureId: testCase.captureIds[2], purpose: "budget", categoryId: "childcare", currencyExcerpt: null }
+    ] });
+    assert.equal(result.result.savedCount, 3);
+    const snapshot = await testCase.store.getSnapshot();
+    const saved = snapshot.planning.monthlyCashflowRecords.filter((record) => record.status === "saved");
+    assert.deepEqual(saved.map((record) => record.recordKind).sort(), ["actual", "budget", "budget"]);
+    const currentMonth = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit" }).format(new Date());
+    assert.equal(saved.find((record) => record.recordKind === "actual").month, previousCalendarMonth(currentMonth));
+    assert.equal(saved.filter((record) => record.recordKind === "budget").length, 2);
+    assert.equal(buildMonthlyCashflowOverview(snapshot.planning.monthlyCashflowRecords, previousCalendarMonth(currentMonth)).actualCategoryCount, 1);
+  } finally {
+    await rm(testCase.directory, { recursive: true, force: true });
+  }
+});
+
+test("a currency-only answer updates currency but leaves purpose pending", async () => {
+  const testCase = await makeCase({ items: [
+    { label: "租樓", sourceExcerpt: "租樓 27,400" },
+    { label: "家用", sourceExcerpt: "家用 8,260" }
+  ] });
+  try {
+    const result = await resolve(testCase, { text: "係港幣", items: [
+      { captureId: testCase.captureIds[0], purpose: null, categoryId: null, currencyExcerpt: "港幣" }
+    ] });
+    assert.equal(result.result.status, "partial");
+    assert.equal(result.result.savedCount, 0);
+    assert.ok(result.result.outcomes.some((item) => item.status === "currency_updated"));
+    let snapshot = await testCase.store.getSnapshot();
+    assert.equal(snapshot.planning.monthlyCashflowRecords.length, 0);
+    assert.equal(snapshot.planning.pendingMonthlyCashflowCaptures.find((capture) => capture.captureId === testCase.captureIds[0]).currency, "HKD");
+    assert.equal(snapshot.planning.pendingMonthlyCashflowCaptures.find((capture) => capture.captureId === testCase.captureIds[0]).version, 2);
+    assert.equal(snapshot.planning.pendingMonthlyCashflowClarificationScopes.find((scope) => scope.scopeId === testCase.scopeId).status, "awaiting_question");
+
+    const followup = { messageId: "message-assistant-purpose-followup", role: "assistant", content: "明白，這些是預算還是已發生的實際開支？" };
+    await testCase.store.attachPendingMonthlyCashflowClarificationQuestion({ openingMessageId: "message-user-answer", conversationId,
+      questionMessageId: followup.messageId });
+    testCase.messages.push({ messageId: "message-user-answer", role: "user", content: "係港幣" }, followup);
+    const saved = await resolve(testCase, { text: "全部是預算，全部港幣", messageId: "message-user-purpose-answer", items: [
+      { captureId: testCase.captureIds[0], purpose: "budget", categoryId: "housing", currencyExcerpt: "全部港幣" },
+      { captureId: testCase.captureIds[1], purpose: "budget", categoryId: "household", currencyExcerpt: "全部港幣" }
+    ] });
+    assert.equal(saved.result.savedCount, 2);
+    snapshot = await testCase.store.getSnapshot();
+    assert.equal(snapshot.planning.monthlyCashflowRecords.length, 2);
+    assert.ok(snapshot.planning.monthlyCashflowRecords.every((record) => record.currency === "HKD"));
+  } finally {
+    await rm(testCase.directory, { recursive: true, force: true });
+  }
+});
+
+test("currency changes without a purpose answer never classify or save an expense", async () => {
+  const testCase = await makeCase();
+  try {
+    const result = await resolve(testCase, { text: "這些其實用 USD", items: [
+      { captureId: testCase.captureIds[0], purpose: null, categoryId: null, currencyExcerpt: "USD" }
+    ] });
+    assert.equal(result.result.status, "partial");
+    assert.equal(result.result.savedCount, 0);
+    assert.equal(result.result.needsFollowup, true);
+    const snapshot = await testCase.store.getSnapshot();
+    assert.equal(snapshot.planning.monthlyCashflowRecords.length, 0);
+    assert.equal(snapshot.planning.pendingMonthlyCashflowCaptures.find((capture) => capture.captureId === testCase.captureIds[0]).currency, "USD");
+    const scope = snapshot.planning.pendingMonthlyCashflowClarificationScopes.find((item) => item.scopeId === testCase.scopeId);
+    assert.equal(scope.captureRefs.find((ref) => ref.captureId === testCase.captureIds[0]).purpose, null);
+  } finally {
+    await rm(testCase.directory, { recursive: true, force: true });
+  }
+});
+
+test("multiple scopes remain independent across an unrelated topic and permit partial rejection", async () => {
+  const testCase = await makeCase({ scopeCaptureIndexes: [0] });
+  try {
+    const secondOpened = await testCase.catalog.execute("cashflow.open_expense_purpose_scope", { captureIds: [testCase.captureIds[1]] }, context({
+      runId: "open-second-scope", text: testCase.source, messageId: testCase.firstUser.messageId, messages: [testCase.firstUser]
+    }));
+    const secondScopeId = secondOpened.result.scopeId;
+    assert.notEqual(secondScopeId, testCase.scopeId);
+    await testCase.store.attachPendingMonthlyCashflowClarificationQuestion({ openingMessageId: testCase.firstUser.messageId, conversationId,
+      questionMessageId: testCase.firstQuestion.messageId });
+
+    const topicMessages = [...testCase.messages,
+      { messageId: "message-topic-change", role: "user", content: "另外想問下教育基金點睇？" },
+      { messageId: "message-topic-answer", role: "assistant", content: "可以先分清年期和風險承受能力。" }];
+    const result = await resolve(testCase, { text: "全部係預算", messageId: "message-after-topic", messages: topicMessages, items: [
+      { captureId: testCase.captureIds[0], purpose: "budget", categoryId: "housing", currencyExcerpt: null },
+      { captureId: "capture-outside-this-scope", purpose: "budget", categoryId: "other", currencyExcerpt: null }
+    ] });
+    assert.equal(result.result.status, "partial");
+    assert.equal(result.result.savedCount, 1);
+    assert.ok(result.result.rejected.some((item) => item.captureId === "capture-outside-this-scope"));
+    const snapshot = await testCase.store.getSnapshot();
+    assert.equal(snapshot.planning.monthlyCashflowRecords.filter((record) => record.status === "saved").length, 1);
+    assert.equal(snapshot.planning.pendingMonthlyCashflowCaptures.find((capture) => capture.captureId === testCase.captureIds[1]).status, "pending");
+    assert.equal(snapshot.planning.pendingMonthlyCashflowClarificationScopes.find((scope) => scope.scopeId === secondScopeId).status, "open");
+  } finally {
+    await rm(testCase.directory, { recursive: true, force: true });
+  }
+});
+
+test("an 'except rent' answer records only the covered budgets and leaves rent unresolved", async () => {
+  const testCase = await makeCase();
+  try {
+    const result = await resolve(testCase, { text: "除了租金，其他都是預算", items: [
+      { captureId: testCase.captureIds[1], purpose: "budget", categoryId: "household", currencyExcerpt: null },
+      { captureId: testCase.captureIds[2], purpose: "budget", categoryId: "childcare", currencyExcerpt: null }
+    ] });
+    assert.equal(result.result.status, "partial");
+    assert.equal(result.result.savedCount, 2);
+    assert.deepEqual(result.result.unresolvedCaptureIds, [testCase.captureIds[0]]);
+    const snapshot = await testCase.store.getSnapshot();
+    const active = snapshot.planning.monthlyCashflowRecords.filter((record) => record.status === "saved");
+    assert.equal(active.length, 2);
+    assert.ok(active.every((record) => record.recordKind === "budget"));
+    assert.equal(snapshot.planning.pendingMonthlyCashflowCaptures.find((capture) => capture.captureId === testCase.captureIds[0]).status, "pending");
+  } finally {
+    await rm(testCase.directory, { recursive: true, force: true });
+  }
+});
+
+test("a corrected purpose supersedes its old record without double counting", async () => {
+  const testCase = await makeCase({ items: [{ label: "租樓", sourceExcerpt: "租樓 HKD 27,400" }] });
+  try {
+    await resolve(testCase, { text: "這是預算", items: [
+      { captureId: testCase.captureIds[0], purpose: "budget", categoryId: "housing", currencyExcerpt: null }
+    ] });
+    const correctionUser = { messageId: "message-correction", role: "user", content: "更正，租樓嗰項係上月實際開支，不是預算。" };
+    const correctionMessages = [...testCase.messages, { messageId: "message-user-answer", role: "user", content: "這是預算" },
+      { messageId: "message-assistant-saved", role: "assistant", content: "已保存為預算。" }, correctionUser];
+    const opened = await testCase.catalog.execute("cashflow.open_expense_purpose_scope", { captureIds: [testCase.captureIds[0]] }, context({
+      runId: "open-correction", text: correctionUser.content, messageId: correctionUser.messageId, messages: correctionMessages
+    }));
+    const corrected = await testCase.catalog.execute("cashflow.resolve_expense_purpose_scope", { scopeId: opened.result.scopeId, items: [
+      { captureId: testCase.captureIds[0], purpose: "actual", categoryId: "housing", currencyExcerpt: null }
+    ] }, context({ runId: "resolve-correction", text: correctionUser.content, messageId: correctionUser.messageId,
+      messages: correctionMessages, toolCallId: "resolve-correction-call" }));
+    assert.equal(corrected.result.savedCount, 1);
+    const snapshot = await testCase.store.getSnapshot();
+    const records = snapshot.planning.monthlyCashflowRecords;
+    assert.equal(records.length, 2);
+    assert.equal(records.filter((record) => record.status === "saved").length, 1);
+    const oldBudget = records.find((record) => record.recordKind === "budget");
+    const newActual = records.find((record) => record.recordKind === "actual");
+    assert.equal(oldBudget.status, "superseded");
+    assert.equal(newActual.status, "saved");
+    assert.equal(newActual.supersedesRecordId, oldBudget.recordId);
+    assert.equal(newActual.amountMinor, oldBudget.amountMinor);
+    assert.equal(newActual.currency, oldBudget.currency);
+    assert.equal(snapshot.planning.pendingMonthlyCashflowCaptures.find((capture) => capture.captureId === testCase.captureIds[0]).resolvedRecordIds.length, 2);
+  } finally {
+    await rm(testCase.directory, { recursive: true, force: true });
+  }
+});
+
+test("correcting a saved currency keeps the original record in history and updates one current projection row", async () => {
+  const testCase = await makeCase({ items: [{ label: "租樓", sourceExcerpt: "租樓 HKD 27,400" }] });
+  try {
+    const first = await resolve(testCase, { text: "全部是預算", messageId: "message-initial-budget", items: [
+      { captureId: testCase.captureIds[0], purpose: "budget", categoryId: "housing", currencyExcerpt: null }
+    ] });
+    assert.equal(first.result.status, "ok");
+    const correctionMessage = { messageId: "message-currency-correction-request", role: "user", content: "呢項幣別要更正" };
+    const opened = await testCase.catalog.execute("cashflow.open_expense_purpose_scope", { captureIds: [testCase.captureIds[0]] }, context({
+      runId: "open-currency-correction", text: correctionMessage.content, messageId: correctionMessage.messageId,
+      messages: [...testCase.messages, { messageId: "message-initial-budget", role: "user", content: "全部是預算" }, correctionMessage]
+    }));
+    const correctionQuestion = { messageId: "message-currency-correction-question", role: "assistant", content: "這項開支仍然是預算嗎？幣別要改成甚麼？" };
+    await testCase.store.attachPendingMonthlyCashflowClarificationQuestion({ openingMessageId: correctionMessage.messageId,
+      conversationId, questionMessageId: correctionQuestion.messageId });
+    const answer = await resolve(testCase, { text: "仍是預算，幣別其實是USD", messageId: "message-currency-correction-answer",
+      scopeId: opened.result.scopeId,
+      items: [{ captureId: testCase.captureIds[0], purpose: "budget", categoryId: "housing", currencyExcerpt: "USD" }],
+      messages: [...testCase.messages, { messageId: "message-initial-budget", role: "user", content: "全部是預算" }, correctionMessage,
+        correctionQuestion, { messageId: "message-currency-correction-answer", role: "user", content: "仍是預算，幣別其實是USD" }]
+    });
+    assert.equal(answer.result.status, "ok");
+    const snapshot = await testCase.store.getSnapshot();
+    const records = snapshot.planning.monthlyCashflowRecords;
+    assert.equal(records.length, 2);
+    assert.equal(records.filter((record) => record.status === "saved").length, 1);
+    assert.equal(records.find((record) => record.status === "saved").currency, "USD");
+    assert.equal(records.find((record) => record.status === "superseded").currency, "HKD");
+    const overview = buildMonthlyCashflowOverview(snapshot.planning.monthlyCashflowRecords,
+      new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit" }).format(new Date()).slice(0, 7));
+    assert.equal(overview.budgetCategoryCount, 1);
+    assert.equal(overview.rows.filter((row) => row.budget).length, 1);
+  } finally {
+    await rm(testCase.directory, { recursive: true, force: true });
+  }
+});
+
+test("Canvas edit and delete stale an open scope and reject stale versions", async () => {
+  const testCase = await makeCase({ items: [{ label: "租樓", sourceExcerpt: "租樓 HKD 27,400" }] });
+  try {
+    const snapshot = await testCase.store.getSnapshot();
+    const capture = snapshot.planning.pendingMonthlyCashflowCaptures[0];
+    assert.equal((await testCase.store.updatePendingMonthlyCashflowCapture({ captureId: capture.captureId, expectedVersion: 99,
+      label: capture.label, amountMinor: capture.amountMinor, currency: capture.currency })).status, "conflict");
+    assert.equal((await testCase.store.updatePendingMonthlyCashflowCapture({ captureId: capture.captureId, expectedVersion: capture.version,
+      label: "租樓修正", amountMinor: capture.amountMinor, currency: capture.currency })).status, "ok");
+    const afterEdit = await testCase.store.getSnapshot();
+    assert.equal(afterEdit.planning.pendingMonthlyCashflowClarificationScopes.find((scope) => scope.scopeId === testCase.scopeId).status, "stale");
+    assert.equal((await testCase.store.removePendingMonthlyCashflowCapture({ captureId: capture.captureId, expectedVersion: capture.version })).status, "conflict");
+    assert.equal((await testCase.store.removePendingMonthlyCashflowCapture({ captureId: capture.captureId, expectedVersion: capture.version + 1 })).status, "ok");
+    const afterDelete = await testCase.store.getSnapshot();
+    assert.equal(afterDelete.planning.pendingMonthlyCashflowCaptures.find((row) => row.captureId === capture.captureId).status, "removed");
+    assert.equal(afterDelete.planning.monthlyCashflowRecords.length, 0);
+  } finally {
+    await rm(testCase.directory, { recursive: true, force: true });
+  }
+});

@@ -73,13 +73,14 @@ Fastify request/response schemas 必須是靜態、版本化的 app-owned schema
 - Model-backed harness 將平台能力目錄連同用途、輸入格式、限制、權限、確認方式和呈現方式交給模型理解。模型按用戶意思選擇本輪可用工具；不以關鍵字規則先判斷模型能否選工具。平台仍在執行時檢查本輪權限、trusted data source、欄位 schema、目前狀態和保存確認。
 - 每項能力在目錄標明可用的 assistant phase；這是平台控制本輪可授權範圍的契約資料，不是根據用戶句子關鍵字攔截工具呼叫。模型收到完整目錄和 `availableInThisRun` 標記，只有已授權且附有輸入 schema 的功能會成為本輪可呼叫工具。
 - 工具回傳可供 model 推理的 compact result；Canvas 只接受 typed UI events，不能把 MCP result 當 HTML 渲染。
+- 三個用戶可見的財務工作階段由共用 adapter contract 提供 stage-specific instructions。選擇按 `planId + conversationId` 保存在瀏覽器本機偏好，隨每回合傳入 AgentRuntime，並在對話和 Canvas 同步顯示；平台工具結果可把畫面帶到現況整理、分析或月度檢視。工作階段是 intent/context，不寫入財務 Fact、逐字稿或 Plan Memory，也不授予額外工具權限；沒有選擇時依當前 intent 處理。
 
 目前使用 process 內的 `listTools()` 目錄和平台 `execute()` 呼叫，不使用真正 MCP transport。日後若要接 MCP，應由 adapter 投影既有能力契約，不重寫工具邏輯；在 transport 實作和驗證前，不宣稱已完成正式 MCP server。
 
 ## 5. Data flow 與信任邊界
 
-1. UI 送 user intent 和 session ID 到本機 API；API 綁定本機 plan identity，不能信任 request body 所帶的 owner/scope。
-2. AgentRuntime 準備最小 context；只在 disclosure/consent 條件滿足後呼叫 provider。
+1. UI 送 user intent、session ID 和核准的可見 workflow stage 到本機 API；API 綁定本機 plan identity，不能信任 request body 所帶的 owner/scope。
+2. AgentRuntime 準備最小 context，並由共用 adapter 加入該 stage 的工作指引；只在 disclosure/consent 條件滿足後呼叫 provider。
 3. Framework 決定回覆或 tool invocation；平台按 allowlist/schema 驗證並執行。
 4. 讀取／計算結果回到 framework；模型可用其解釋但不能更改數值、來源、coverage 或狀態。
 5. Form/receipt/result 以 typed run events 傳 UI。提交表單會建立 typed candidate；正式保存須符合各 command 的確認規則。

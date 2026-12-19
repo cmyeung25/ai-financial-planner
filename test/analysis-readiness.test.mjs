@@ -17,19 +17,18 @@ import { FINANCIAL_FIELD_DICTIONARIES, FINANCIAL_FIELD_DICTIONARY } from "../src
 const AS_OF_DATE = "2026-11-19";
 
 function factRequirement({ requirementId = "income", fieldId = "monthly_income", requiredness = "required", minimumCount = 1,
-  scopeMode = "plan_only", acceptedCertainty = ["confirmed", "estimate"],
-  acceptedValidityStatuses = ["within_declared_period", "no_declared_period"] } = {}) {
+  scopeMode = "plan_only", acceptedValidityStatuses = ["within_declared_period", "no_declared_period"] } = {}) {
   return {
     requirementId, label: "每月收入", requiredness, minimumCount, dataKind: "financial_fact",
-    selector: { fieldId, scopeMode }, acceptedCertainty, acceptedValidityStatuses
+    selector: { fieldId, scopeMode }, acceptedValidityStatuses
   };
 }
 
 function itemRequirement({ requirementId = "mortgage", requiredness = "required", minimumCount = 1,
-  dataKind = "financial_item", kind = "liability", category = "mortgage", acceptedCertainty = [], acceptedValidityStatuses = [] } = {}) {
+  dataKind = "financial_item", kind = "liability", category = "mortgage", acceptedValidityStatuses = [] } = {}) {
   return {
     requirementId, label: "按揭項目", requiredness, minimumCount, dataKind,
-    selector: { kind, category }, acceptedCertainty, acceptedValidityStatuses
+    selector: { kind, category }, acceptedValidityStatuses
   };
 }
 
@@ -48,9 +47,9 @@ function policy({
   };
 }
 
-function factEvidence({ evidenceId = "fact-1", fieldId = "monthly_income", scopeKind = "plan", certainty = "confirmed",
+function factEvidence({ evidenceId = "fact-1", fieldId = "monthly_income", scopeKind = "plan",
   valuePresent = true, validityStatus = "within_declared_period" } = {}) {
-  return { evidenceId, dataKind: "financial_fact", fieldId, scopeKind, certainty, valuePresent, validityStatus };
+  return { evidenceId, dataKind: "financial_fact", fieldId, scopeKind, valuePresent, validityStatus };
 }
 
 function assess({ policies, scope = { kind: "holistic_review" }, jurisdiction = "HK", evidence = [], fieldDictionaries = FINANCIAL_FIELD_DICTIONARIES } = {}) {
@@ -67,7 +66,7 @@ test("an empty production registry keeps holistic and Goal readiness not assesse
 
 test("the data-requirement registry is versioned, immutable at runtime, and rejects duplicate policy revisions", () => {
   assert.equal(FINANCIAL_DATA_REQUIREMENT_POLICY_REGISTRY_ID, "northstar-financial-data-requirement-policies");
-  assert.equal(FINANCIAL_DATA_REQUIREMENT_POLICY_REGISTRY_VERSION, "1.0.0");
+  assert.equal(FINANCIAL_DATA_REQUIREMENT_POLICY_REGISTRY_VERSION, "1.1.0");
   assert.deepEqual(FINANCIAL_DATA_REQUIREMENT_POLICY_REGISTRY, {
     registryId: FINANCIAL_DATA_REQUIREMENT_POLICY_REGISTRY_ID,
     registryVersion: FINANCIAL_DATA_REQUIREMENT_POLICY_REGISTRY_VERSION,
@@ -76,7 +75,7 @@ test("the data-requirement registry is versioned, immutable at runtime, and reje
   assert.equal(Object.isFrozen(FINANCIAL_DATA_REQUIREMENT_POLICY_REGISTRY), true);
   assert.equal(Object.isFrozen(FINANCIAL_DATA_REQUIREMENT_POLICIES), true);
   const pending = policy({ policyId: "registry-synthetic-policy", status: "pending_review" });
-  const registry = { registryId: FINANCIAL_DATA_REQUIREMENT_POLICY_REGISTRY_ID, registryVersion: "1.0.0", policies: [pending] };
+  const registry = { registryId: FINANCIAL_DATA_REQUIREMENT_POLICY_REGISTRY_ID, registryVersion: "1.1.0", policies: [pending] };
   assert.equal(validateFinancialDataRequirementPolicyRegistry(registry), true);
   assert.equal(validateFinancialDataRequirementPolicyRegistry({ ...registry, policies: [pending, pending] }), false);
   assert.equal(validateFinancialDataRequirementPolicyRegistry({ ...registry, extra: true }), false);
@@ -115,21 +114,19 @@ test("policy selection honors exact scope, jurisdiction precedence, effective da
   assert.equal(assess({ policies: [hongKong], jurisdiction: "not-a-country" }).reasonCode, "invalid_jurisdiction_context");
 });
 
-test("Fact requirements match field and scope, then classify unknown, certainty, and declared period separately", () => {
+test("Fact requirements match field and scope, then classify unknown and declared period separately", () => {
   const selectedPolicy = policy({ requirements: [factRequirement({ acceptedValidityStatuses: ["within_declared_period"] })] });
   assert.equal(assess({ policies: [selectedPolicy], evidence: [] }).requirements[0].status, "missing");
   assert.equal(assess({ policies: [selectedPolicy], evidence: [factEvidence({ scopeKind: "scoped" })] }).requirements[0].status, "missing");
   assert.equal(assess({ policies: [selectedPolicy], evidence: [factEvidence({ fieldId: "current_rent" })] }).requirements[0].status, "missing");
 
-  const unknown = assess({ policies: [selectedPolicy], evidence: [factEvidence({ certainty: "unknown", valuePresent: false })] });
+  const unknown = assess({ policies: [selectedPolicy], evidence: [factEvidence({ valuePresent: false })] });
   assert.equal(unknown.status, "required_inputs_missing");
   assert.equal(unknown.requirements[0].status, "explicitly_unknown");
-  const estimated = assess({ policies: [selectedPolicy], evidence: [factEvidence({ certainty: "assumption" })] });
-  assert.equal(estimated.requirements[0].status, "certainty_not_accepted");
   const noPeriod = assess({ policies: [selectedPolicy], evidence: [factEvidence({ validityStatus: "no_declared_period" })] });
   assert.equal(noPeriod.requirements[0].status, "validity_period_missing");
 
-  const provided = assess({ policies: [selectedPolicy], evidence: [factEvidence({ certainty: "estimate" })] });
+  const provided = assess({ policies: [selectedPolicy], evidence: [factEvidence()] });
   assert.equal(provided.status, "required_inputs_satisfied");
   assert.equal(provided.requirements[0].freshnessStatus, "not_assessed");
   assert.equal(provided.resultAuthority, "data_requirement_coverage_only");
@@ -150,16 +147,16 @@ test("Fact requirements require the pinned dictionary version and cannot use sce
   assert.equal(assess({ policies: [wrongDictionaryVersion] }).reasonCode, "policy_field_dictionary_unavailable");
 });
 
-test("item and balance requirements honor minimum counts, requiredness, certainty, and freshness limits", () => {
+test("item and balance requirements honor minimum counts, requiredness, and freshness limits", () => {
   const requirements = [
     itemRequirement({ minimumCount: 2 }),
-    itemRequirement({ requirementId: "balance", dataKind: "balance_observation", minimumCount: 1, acceptedCertainty: ["confirmed"] }),
+    itemRequirement({ requirementId: "balance", dataKind: "balance_observation", minimumCount: 1 }),
     itemRequirement({ requirementId: "optional-cash", requiredness: "optional", kind: "asset", category: "cash" })
   ];
   const selectedPolicy = policy({ fieldDictionary: null, requirements });
   const mortgageItem = { evidenceId: "mortgage-1", dataKind: "financial_item", kind: "liability", category: "mortgage" };
   const mortgage2 = { ...mortgageItem, evidenceId: "mortgage-2" };
-  const balance = { evidenceId: "balance-1", dataKind: "balance_observation", kind: "liability", category: "mortgage", certainty: "confirmed", freshnessStatus: "not_assessed" };
+  const balance = { evidenceId: "balance-1", dataKind: "balance_observation", kind: "liability", category: "mortgage", freshnessStatus: "not_assessed" };
 
   const oneOfTwo = assess({ policies: [selectedPolicy], evidence: [mortgageItem, balance] });
   assert.equal(oneOfTwo.status, "required_inputs_missing");
@@ -168,10 +165,9 @@ test("item and balance requirements honor minimum counts, requiredness, certaint
   const complete = assess({ policies: [selectedPolicy], evidence: [mortgageItem, mortgage2, balance] });
   assert.equal(complete.status, "required_inputs_satisfied");
 
-  const rejectedCertainty = assess({ policies: [selectedPolicy], evidence: [mortgageItem, mortgage2,
-    { ...balance, certainty: "estimate" }] });
-  assert.equal(rejectedCertainty.requirements[1].status, "certainty_not_accepted");
-  assert.equal(rejectedCertainty.status, "required_inputs_missing");
+  const missingBalance = assess({ policies: [selectedPolicy], evidence: [mortgageItem, mortgage2] });
+  assert.equal(missingBalance.requirements[1].status, "missing");
+  assert.equal(missingBalance.status, "required_inputs_missing");
 });
 
 test("Goal-category assessment does not borrow a policy from a different category", () => {

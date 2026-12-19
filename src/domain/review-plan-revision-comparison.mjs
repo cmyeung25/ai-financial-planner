@@ -105,6 +105,7 @@ function monthlyCashflowRecordView(record) {
     recordKind: record.recordKind,
     flowType: record.flowType,
     categoryId: record.categoryId,
+    customLabel: record.customLabel ?? null,
     month: record.month,
     amountMinor: record.amountMinor,
     currency: record.currency,
@@ -114,7 +115,7 @@ function monthlyCashflowRecordView(record) {
 }
 
 function monthlyCashflowKey(record) {
-  return JSON.stringify([record.recordKind, record.flowType, record.categoryId, record.month]);
+  return JSON.stringify([record.recordKind, record.flowType, record.categoryId, record.customLabel ?? null, record.month]);
 }
 
 function compareMonthlyCashflowRecords(baselineRevision, currentRevision, monthlyCashflowRecords) {
@@ -133,9 +134,9 @@ function compareMonthlyCashflowRecords(baselineRevision, currentRevision, monthl
     if (!before) result.added.push(after);
     else if (!after) result.removed.push(before);
     else if (canonicalJson({ ...before, recordId: null }) !== canonicalJson({ ...after, recordId: null })) {
-      result.changed.push({ recordKind: after.recordKind, flowType: after.flowType, categoryId: after.categoryId, month: after.month, before, after });
+      result.changed.push({ recordKind: after.recordKind, flowType: after.flowType, categoryId: after.categoryId, customLabel: after.customLabel, month: after.month, before, after });
     } else if (before.recordId !== after.recordId) {
-      result.reaffirmed.push({ recordKind: after.recordKind, flowType: after.flowType, categoryId: after.categoryId, month: after.month, before, after });
+      result.reaffirmed.push({ recordKind: after.recordKind, flowType: after.flowType, categoryId: after.categoryId, customLabel: after.customLabel, month: after.month, before, after });
     }
   }
   return result;

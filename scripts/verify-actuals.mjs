@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startPortlessE2EDemo } from "../test-support/portless-e2e.mjs";
+import { STORE_SCHEMA } from "../src/persistence/local-store.mjs";
 
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const demo = await startPortlessE2EDemo({
@@ -71,72 +72,53 @@ async function run() {
     assert.equal(intent.actualObservationForm.formId, "actual-cash-observation-v1");
     assert.equal(intent.actualObservationAction, "record");
     assert.ok(intent.events.some((event) => event.type === "actual-observation-form"));
-    assert.match(intent.final.text, /指定日期的現金餘額記錄/u);
+    assert.match(intent.final.text, /只記錄指定日期的現金，不代表全部財物/u);
     const initial = await request(baseUrl + "/api/state", { headers: authHeaders });
     assert.equal(initial.body.plan.revisionNumber, 0, "the selected form does not write a plan revision");
     assert.deepEqual(initial.body.actualObservations, []);
 
-    const missingLabel = await post("/api/actuals/preview", token, origin, {
-      amount: "5000", asOfDate: "2026-10-17", certainty: "estimate", scopeId: "single_cash_account"
+    const missingLabel = await post("/api/actuals/record", token, origin, {
+      amount: "5000", asOfDate: "2026-10-17", scopeId: "single_cash_account", requestId: "synthetic-missing-label"
     });
     assert.equal(missingLabel.response.status, 400, "new cash-account observations need a short local label");
-    const firstPreview = await post("/api/actuals/preview", token, origin, {
+    const firstSaved = await post("/api/actuals/record", token, origin, {
       accountLabel: "Synthetic daily account",
-      amount: "5000", asOfDate: "2026-10-17", certainty: "estimate", scopeId: "single_cash_account"
-    });
-    assert.equal(firstPreview.response.status, 200, JSON.stringify(firstPreview.body));
-    const firstSaved = await post("/api/actuals/confirm", token, origin, {
-      candidateId: firstPreview.body.candidateId,
-      confirmationToken: firstPreview.body.confirmationToken,
-      confirmed: true
+      amount: "5000", asOfDate: "2026-10-17", scopeId: "single_cash_account", requestId: "synthetic-first-cash"
     });
     assert.equal(firstSaved.response.status, 200, JSON.stringify(firstSaved.body));
     const firstObservationId = firstSaved.body.observation.observationId;
     assert.equal(firstSaved.body.observation.accountLabel, "Synthetic daily account");
-    assert.equal(firstSaved.body.observation.certainty, "estimate");
+    assert.equal(Object.hasOwn(firstSaved.body.observation, "certainty"), false,
+      "the saved cash record does not ask for or expose an estimate/confirmed classification");
 
     const unchangedIntent = await runIntent(token, origin, "請記錄一筆現金戶口餘額未變");
     assert.equal(unchangedIntent.actualObservationAction, "unchanged");
     assert.ok(unchangedIntent.events.some((event) => event.type === "actual-observation-form" && event.observationAction === "unchanged"));
-    assert.match(unchangedIntent.final.text, /列出可沿用的一筆記錄/u);
+    assert.match(unchangedIntent.final.text, /先列出可沿用的記錄/u);
 
-    const invalidUnchangedAmount = await post("/api/actuals/preview", token, origin, {
-      accountLabel: "Synthetic daily account", amount: "5001", asOfDate: "2026-10-18", certainty: "estimate",
-      scopeId: "single_cash_account", supersedesObservationId: firstObservationId, unchanged: true
+    const invalidUnchangedAmount = await post("/api/actuals/record", token, origin, {
+      accountLabel: "Synthetic daily account", amount: "5001", asOfDate: "2026-10-18",
+      scopeId: "single_cash_account", supersedesObservationId: firstObservationId, unchanged: true, requestId: "synthetic-invalid-unchanged-amount"
     });
     assert.equal(invalidUnchangedAmount.response.status, 400, "unchanged cannot introduce a different amount");
-    const invalidUnchangedDate = await post("/api/actuals/preview", token, origin, {
-      accountLabel: "Synthetic daily account", amount: "5000", asOfDate: "2026-10-17", certainty: "estimate",
-      scopeId: "single_cash_account", supersedesObservationId: firstObservationId, unchanged: true
+    const invalidUnchangedDate = await post("/api/actuals/record", token, origin, {
+      accountLabel: "Synthetic daily account", amount: "5000", asOfDate: "2026-10-17",
+      scopeId: "single_cash_account", supersedesObservationId: firstObservationId, unchanged: true, requestId: "synthetic-invalid-unchanged-date"
     });
     assert.equal(invalidUnchangedDate.response.status, 400, "unchanged requires a strictly later observation date");
-    const unchangedPreview = await post("/api/actuals/preview", token, origin, {
-      accountLabel: "Synthetic daily account", amount: "5000", asOfDate: "2026-10-18", certainty: "estimate",
-      scopeId: "single_cash_account", supersedesObservationId: firstObservationId, unchanged: true
-    });
-    assert.equal(unchangedPreview.response.status, 200, JSON.stringify(unchangedPreview.body));
-    assert.equal(unchangedPreview.body.observation.observationKind, "unchanged");
-    assert.equal(unchangedPreview.body.supersedesObservation.amountCents, "500000");
-    const unchangedSaved = await post("/api/actuals/confirm", token, origin, {
-      candidateId: unchangedPreview.body.candidateId,
-      confirmationToken: unchangedPreview.body.confirmationToken,
-      confirmed: true
+    const unchangedSaved = await post("/api/actuals/record", token, origin, {
+      accountLabel: "Synthetic daily account", amount: "5000", asOfDate: "2026-10-18",
+      scopeId: "single_cash_account", supersedesObservationId: firstObservationId, unchanged: true, requestId: "synthetic-unchanged-cash"
     });
     assert.equal(unchangedSaved.response.status, 200, JSON.stringify(unchangedSaved.body));
     const unchangedObservationId = unchangedSaved.body.observation.observationId;
     assert.equal(unchangedSaved.body.observation.observationKind, "unchanged");
     assert.equal(unchangedSaved.body.observation.amountCents, "500000");
-    assert.equal(unchangedSaved.body.observation.certainty, "estimate");
+    assert.equal(Object.hasOwn(unchangedSaved.body.observation, "certainty"), false);
 
-    const secondPreview = await post("/api/actuals/preview", token, origin, {
+    const secondSaved = await post("/api/actuals/record", token, origin, {
       accountLabel: "Synthetic savings account",
-      amount: "8500", asOfDate: "2026-10-17", certainty: "confirmed", scopeId: "single_cash_account"
-    });
-    assert.equal(secondPreview.response.status, 200, JSON.stringify(secondPreview.body));
-    const secondSaved = await post("/api/actuals/confirm", token, origin, {
-      candidateId: secondPreview.body.candidateId,
-      confirmationToken: secondPreview.body.confirmationToken,
-      confirmed: true
+      amount: "8500", asOfDate: "2026-10-17", scopeId: "single_cash_account", requestId: "synthetic-second-cash"
     });
     assert.equal(secondSaved.response.status, 200, JSON.stringify(secondSaved.body));
     assert.equal(secondSaved.body.observation.accountLabel, "Synthetic savings account");
@@ -146,32 +128,26 @@ async function run() {
     ]);
     assert.equal(twoAccounts.body.plan.revisionNumber, 0, "Actual writes do not touch Current");
 
-    const wrongScope = await post("/api/actuals/preview", token, origin, {
-      accountLabel: null, amount: "4500", asOfDate: "2026-10-17", certainty: "confirmed",
-      scopeId: "cash_on_hand", supersedesObservationId: firstObservationId
+    const wrongScope = await post("/api/actuals/record", token, origin, {
+      accountLabel: null, amount: "4500", asOfDate: "2026-10-17",
+      scopeId: "cash_on_hand", supersedesObservationId: firstObservationId, requestId: "synthetic-wrong-scope"
     });
     assert.equal(wrongScope.response.status, 400, "correction cannot change scope");
-    const wrongAccount = await post("/api/actuals/preview", token, origin, {
-      accountLabel: "Synthetic savings account", amount: "4500", asOfDate: "2026-10-17", certainty: "confirmed",
-      scopeId: "single_cash_account", supersedesObservationId: firstObservationId
+    const wrongAccount = await post("/api/actuals/record", token, origin, {
+      accountLabel: "Synthetic savings account", amount: "4500", asOfDate: "2026-10-17",
+      scopeId: "single_cash_account", supersedesObservationId: firstObservationId, requestId: "synthetic-wrong-account"
     });
     assert.equal(wrongAccount.response.status, 400, "correction cannot branch into another labeled account");
-    const correction = await post("/api/actuals/preview", token, origin, {
-      accountLabel: "Synthetic daily account", amount: "5200", asOfDate: "2026-10-19", certainty: "confirmed",
-      scopeId: "single_cash_account", supersedesObservationId: unchangedObservationId
+    const correction = await post("/api/actuals/record", token, origin, {
+      accountLabel: "Synthetic daily account", amount: "5200", asOfDate: "2026-10-19",
+      scopeId: "single_cash_account", supersedesObservationId: unchangedObservationId, requestId: "synthetic-cash-correction"
     });
     assert.equal(correction.response.status, 200, JSON.stringify(correction.body));
-    const racingCorrection = await post("/api/actuals/preview", token, origin, {
-      accountLabel: "Synthetic daily account", amount: "5100", asOfDate: "2026-10-19", certainty: "confirmed",
-      scopeId: "single_cash_account", supersedesObservationId: unchangedObservationId
+    const racingCorrection = await post("/api/actuals/record", token, origin, {
+      accountLabel: "Synthetic daily account", amount: "5100", asOfDate: "2026-10-19",
+      scopeId: "single_cash_account", supersedesObservationId: unchangedObservationId, requestId: "synthetic-stale-cash-correction"
     });
-    assert.equal(racingCorrection.response.status, 200);
-    const savedCorrection = await post("/api/actuals/confirm", token, origin, {
-      candidateId: correction.body.candidateId,
-      confirmationToken: correction.body.confirmationToken,
-      confirmed: true
-    });
-    assert.equal(savedCorrection.response.status, 200, JSON.stringify(savedCorrection.body));
+    assert.equal(racingCorrection.response.status, 409, "a concurrent correction cannot branch history");
     const threeObservations = await request(baseUrl + "/api/state", { headers: authHeaders });
     assert.equal(threeObservations.body.actualObservations.length, 4);
     assert.equal(threeObservations.body.actualObservations[0].amountCents, "500000");
@@ -182,21 +158,15 @@ async function run() {
     assert.equal(threeObservations.body.actualObservations[3].observationKind, "correction");
     assert.equal(threeObservations.body.actualObservations[3].accountLabel, "Synthetic daily account");
     assert.equal(threeObservations.body.plan.revisionNumber, 0);
-    const staleConfirm = await post("/api/actuals/confirm", token, origin, {
-      candidateId: racingCorrection.body.candidateId,
-      confirmationToken: racingCorrection.body.confirmationToken,
-      confirmed: true
+    const staleCorrection = await post("/api/actuals/record", token, origin, {
+      accountLabel: "Synthetic daily account", amount: "5100", asOfDate: "2026-10-19",
+      scopeId: "single_cash_account", supersedesObservationId: firstObservationId, requestId: "synthetic-stale-origin-correction"
     });
-    assert.equal(staleConfirm.response.status, 409, "a concurrent correction cannot branch history");
-    const stalePreview = await post("/api/actuals/preview", token, origin, {
-      accountLabel: "Synthetic daily account", amount: "5100", asOfDate: "2026-10-19", certainty: "confirmed",
-      scopeId: "single_cash_account", supersedesObservationId: firstObservationId
-    });
-    assert.equal(stalePreview.response.status, 409);
+    assert.equal(staleCorrection.response.status, 409);
 
     const backup = await request(baseUrl + "/api/backup", { headers: authHeaders });
     assert.equal(backup.response.status, 200);
-    assert.equal(backup.body.payload.schemaVersion, "northstar-local-store-11");
+    assert.equal(backup.body.payload.schemaVersion, STORE_SCHEMA);
     const restorePreview = await post("/api/backup/preview", token, origin, { backup: backup.body });
     assert.equal(restorePreview.response.status, 200, JSON.stringify(restorePreview.body));
     assert.equal(restorePreview.body.actualObservationCount, 4);
@@ -213,8 +183,8 @@ async function run() {
     assert.equal(afterRestore.body.actualObservations[1].observationKind, "unchanged");
     assert.equal(afterRestore.body.plan.revisionNumber, 0);
     process.stdout.write("PASS: explicit natural-language intent selects the typed Actual Canvas form without saving\n");
-    process.stdout.write("PASS: separate labeled cash observations persist locally; partial entries remain independent\n");
-    process.stdout.write("PASS: unchanged observations preserve source amount/certainty and stale branches are rejected\n");
+    process.stdout.write("PASS: single-submit cash observations persist locally without certainty classifications\n");
+    process.stdout.write("PASS: unchanged observations preserve source amounts and stale branches are rejected\n");
     process.stdout.write("PASS: scope/account-safe append-only corrections reject stale branches\n");
     process.stdout.write("PASS: backup/restore preserves Actual account labels without touching Current\n");
 }

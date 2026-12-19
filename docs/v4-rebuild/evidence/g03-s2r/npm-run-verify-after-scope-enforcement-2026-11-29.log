@@ -1,0 +1,2264 @@
+
+> northstar-v4-local-demo@0.2.0 verify
+> npm run typecheck && npm test && npm run test:e2e && npm run test:actuals && npm run test:consent && npm run test:chatgpt-plan && npm run test:built
+
+
+> northstar-v4-local-demo@0.2.0 typecheck
+> node scripts/typecheck.mjs
+
+PASS: JavaScript syntax and module sources checked (117 files; no static TypeScript checker is configured).
+
+> northstar-v4-local-demo@0.2.0 test
+> node --test "test/**/*.test.mjs"
+
+TAP version 13
+# Subtest: direct cash observation saves without a user confidence field
+ok 1 - direct cash observation saves without a user confidence field
+  ---
+  duration_ms: 84.9555
+  type: 'test'
+  ...
+# Subtest: words about confidence do not become a stored or displayed classification
+ok 2 - words about confidence do not become a stored or displayed classification
+  ---
+  duration_ms: 19.8006
+  type: 'test'
+  ...
+# Subtest: actual corrections append provenance, reject stale branches, and leave Current unchanged
+ok 3 - actual corrections append provenance, reject stale branches, and leave Current unchanged
+  ---
+  duration_ms: 53.788
+  type: 'test'
+  ...
+# Subtest: typed Actual capability records unchanged balances without exposing confidence
+ok 4 - typed Actual capability records unchanged balances without exposing confidence
+  ---
+  duration_ms: 38.5683
+  type: 'test'
+  ...
+# Subtest: advisor privacy disclosure distinguishes offline, loopback, and ChatGPT plan data flows
+ok 5 - advisor privacy disclosure distinguishes offline, loopback, and ChatGPT plan data flows
+  ---
+  duration_ms: 2.8944
+  type: 'test'
+  ...
+# Subtest: an empty production registry keeps holistic and Goal readiness not assessed
+ok 6 - an empty production registry keeps holistic and Goal readiness not assessed
+  ---
+  duration_ms: 5.461
+  type: 'test'
+  ...
+# Subtest: the data-requirement registry is versioned, immutable at runtime, and rejects duplicate policy revisions
+ok 7 - the data-requirement registry is versioned, immutable at runtime, and rejects duplicate policy revisions
+  ---
+  duration_ms: 2.3032
+  type: 'test'
+  ...
+# Subtest: policy contract distinguishes review states and rejects malformed or unapproved approval evidence
+ok 8 - policy contract distinguishes review states and rejects malformed or unapproved approval evidence
+  ---
+  duration_ms: 2.1849
+  type: 'test'
+  ...
+# Subtest: policy selection honors exact scope, jurisdiction precedence, effective dates, and overlap rejection
+ok 9 - policy selection honors exact scope, jurisdiction precedence, effective dates, and overlap rejection
+  ---
+  duration_ms: 23.3792
+  type: 'test'
+  ...
+# Subtest: Fact requirements match field and scope, then classify unknown and declared period separately
+ok 10 - Fact requirements match field and scope, then classify unknown and declared period separately
+  ---
+  duration_ms: 2.3757
+  type: 'test'
+  ...
+# Subtest: Fact requirements require the pinned dictionary version and cannot use scenario-only fields as current facts
+ok 11 - Fact requirements require the pinned dictionary version and cannot use scenario-only fields as current facts
+  ---
+  duration_ms: 0.9135
+  type: 'test'
+  ...
+# Subtest: item and balance requirements honor minimum counts, requiredness, and freshness limits
+ok 12 - item and balance requirements honor minimum counts, requiredness, and freshness limits
+  ---
+  duration_ms: 1.2381
+  type: 'test'
+  ...
+# Subtest: Goal-category assessment does not borrow a policy from a different category
+ok 13 - Goal-category assessment does not borrow a policy from a different category
+  ---
+  duration_ms: 0.6027
+  type: 'test'
+  ...
+# Subtest: candidate fingerprint is deterministic and scopes only source, tests, and approved contracts
+ok 14 - candidate fingerprint is deterministic and scopes only source, tests, and approved contracts
+  ---
+  duration_ms: 468.4557
+  type: 'test'
+  ...
+# Subtest: all current model tools are listed with schemas, contracts, and runtime discovery
+ok 15 - all current model tools are listed with schemas, contracts, and runtime discovery
+  ---
+  duration_ms: 296.1668
+  type: 'test'
+  ...
+# Subtest: candidate tools read current data, prepare drafts, and require confirmation before writes
+ok 16 - candidate tools read current data, prepare drafts, and require confirmation before writes
+  ---
+  duration_ms: 199.3794
+  type: 'test'
+  ...
+# Subtest: Actual form capability is fixed, explicit, and leaves date and amount unprovided
+ok 17 - Actual form capability is fixed, explicit, and leaves date and amount unprovided
+  ---
+  duration_ms: 26.5993
+  type: 'test'
+  ...
+# Subtest: budget coverage reads the approved fields, preserves unknowns, and never writes
+ok 18 - budget coverage reads the approved fields, preserves unknowns, and never writes
+  ---
+  duration_ms: 100.6235
+  type: 'test'
+  ...
+# Subtest: monthly cashflow returns incomplete evidence without saving an analysis
+ok 19 - monthly cashflow returns incomplete evidence without saving an analysis
+  ---
+  duration_ms: 3.3332
+  type: 'test'
+  ...
+# Subtest: current cashflow explanation reads only an analysis already saved for the active revision
+ok 20 - current cashflow explanation reads only an analysis already saved for the active revision
+  ---
+  duration_ms: 6.6664
+  type: 'test'
+  ...
+# Subtest: Canvas cashflow charts are explicit, deterministic, read-only, and omit incomplete evidence
+ok 21 - Canvas cashflow charts are explicit, deterministic, read-only, and omit incomplete evidence
+  ---
+  duration_ms: 6.4193
+  type: 'test'
+  ...
+# Subtest: session-only form analysis validates approved fields and never creates saved or resumable data
+ok 22 - session-only form analysis validates approved fields and never creates saved or resumable data
+  ---
+  duration_ms: 8.0933
+  type: 'test'
+  ...
+# Subtest: intake prefill must map to an exact source phrase for the same approved field
+ok 23 - intake prefill must map to an exact source phrase for the same approved field
+  ---
+  duration_ms: 6.6601
+  type: 'test'
+  ...
+# Subtest: session notes require explicit source text and stay in the capability's ephemeral memory
+ok 24 - session notes require explicit source text and stay in the capability's ephemeral memory
+  ---
+  duration_ms: 16.3633
+  type: 'test'
+  ...
+# Subtest: session budget drafts can be paused and resumed without converting blank fields into unknown or plan data
+ok 25 - session budget drafts can be paused and resumed without converting blank fields into unknown or plan data
+  ---
+  duration_ms: 8.7667
+  type: 'test'
+  ...
+# Subtest: ChatGPT OAuth uses PKCE and saves only synthetic credentials in protected local storage
+ok 26 - ChatGPT OAuth uses PKCE and saves only synthetic credentials in protected local storage
+  ---
+  duration_ms: 70.1963
+  type: 'test'
+  ...
+# Subtest: ChatGPT credentials can stay separate from an isolated financial data directory
+ok 27 - ChatGPT credentials can stay separate from an isolated financial data directory
+  ---
+  duration_ms: 35.0072
+  type: 'test'
+  ...
+# Subtest: ChatGPT Responses adapter runs through the Agents SDK and selects typed Canvas form and chart tools
+ok 28 - ChatGPT Responses adapter runs through the Agents SDK and selects typed Canvas form and chart tools
+  ---
+  duration_ms: 410.2658
+  type: 'test'
+  ...
+# Subtest: ChatGPT OAuth does not report connected when protected credential persistence fails
+ok 29 - ChatGPT OAuth does not report connected when protected credential persistence fails
+  ---
+  duration_ms: 38.55
+  type: 'test'
+  ...
+# Subtest: ChatGPT plan model sends Luna Max through Responses and returns one typed harness tool proposal
+ok 30 - ChatGPT plan model sends Luna Max through Responses and returns one typed harness tool proposal
+  ---
+  duration_ms: 46.915
+  type: 'test'
+  ...
+# Subtest: ChatGPT retries a text draft with the LLM when an unsupported number would hide its useful reply
+ok 31 - ChatGPT retries a text draft with the LLM when an unsupported number would hide its useful reply
+  ---
+  duration_ms: 47.974
+  type: 'test'
+  ...
+# Subtest: ChatGPT plan model passes all tool results into the final reply and corrects saved versus draft status
+ok 32 - ChatGPT plan model passes all tool results into the final reply and corrects saved versus draft status
+  ---
+  duration_ms: 28.9152
+  type: 'test'
+  ...
+# Subtest: ChatGPT Responses failures expose safe status and reference details without provider bodies
+ok 33 - ChatGPT Responses failures expose safe status and reference details without provider bodies
+  ---
+  duration_ms: 301.9874
+  type: 'test'
+  ...
+# Subtest: Responses failure diagnostics survive the Agents SDK harness boundary
+ok 34 - Responses failure diagnostics survive the Agents SDK harness boundary
+  ---
+  duration_ms: 140.6874
+  type: 'test'
+  ...
+# Subtest: a model request timeout keeps a safe timeout diagnostic instead of becoming a generic runtime error
+ok 35 - a model request timeout keeps a safe timeout diagnostic instead of becoming a generic runtime error
+  ---
+  duration_ms: 36.2224
+  type: 'test'
+  ...
+# Subtest: ChatGPT model availability failure blocks the prompt and never falls back to another model
+ok 36 - ChatGPT model availability failure blocks the prompt and never falls back to another model
+  ---
+  duration_ms: 29.5423
+  type: 'test'
+  ...
+# Subtest: ChatGPT model catalog failures return safe, specific guidance without exposing provider details
+ok 37 - ChatGPT model catalog failures return safe, specific guidance without exposing provider details
+  ---
+  duration_ms: 146.5905
+  type: 'test'
+  ...
+# Subtest: local model requires session consent and withdrawal aborts an active inference
+ok 38 - local model requires session consent and withdrawal aborts an active inference
+  ---
+  duration_ms: 9.1262
+  type: 'test'
+  ...
+# Subtest: synthetic advisor requires no model-transmission consent
+ok 39 - synthetic advisor requires no model-transmission consent
+  ---
+  duration_ms: 1.6396
+  type: 'test'
+  ...
+# Subtest: a late model response is ignored after withdrawal even if the adapter ignores abort
+ok 40 - a late model response is ignored after withdrawal even if the adapter ignores abort
+  ---
+  duration_ms: 3.3737
+  type: 'test'
+  ...
+# Subtest: one clear sentence saves separate current-state facts with one Plan revision and no transcript copy
+ok 41 - one clear sentence saves separate current-state facts with one Plan revision and no transcript copy
+  ---
+  duration_ms: 368.9193
+  type: 'test'
+  ...
+# Subtest: a batch preserves each household member's amount and an unclassified cash total without inventing currency
+ok 42 - a batch preserves each household member's amount and an unclassified cash total without inventing currency
+  ---
+  duration_ms: 153.8992
+  type: 'test'
+  ...
+# Subtest: financial fact source validation rejects invented excerpts and derives amounts from exact source
+ok 43 - financial fact source validation rejects invented excerpts and derives amounts from exact source
+  ---
+  duration_ms: 25.0486
+  type: 'test'
+  ...
+# Subtest: a clarified monthly expense total purpose persists without changing the amount
+ok 44 - a clarified monthly expense total purpose persists without changing the amount
+  ---
+  duration_ms: 60.5608
+  type: 'test'
+  ...
+# Subtest: personal expense amounts do not replace salaries mentioned earlier in the same message
+ok 45 - personal expense amounts do not replace salaries mentioned earlier in the same message
+  ---
+  duration_ms: 15.2506
+  type: 'test'
+  ...
+# Subtest: financial fact source validation rejects open-ended amounts and parses complete Chinese magnitudes
+ok 46 - financial fact source validation rejects open-ended amounts and parses complete Chinese magnitudes
+  ---
+  duration_ms: 20.7373
+  type: 'test'
+  ...
+# Subtest: annual travel budget preserves its yearly budget meaning and unstated currency
+ok 47 - annual travel budget preserves its yearly budget meaning and unstated currency
+  ---
+  duration_ms: 35.6379
+  type: 'test'
+  ...
+# Subtest: an uncategorized monthly amount phrased as ordinary spending saves as a FinancialFact
+ok 48 - an uncategorized monthly amount phrased as ordinary spending saves as a FinancialFact
+  ---
+  duration_ms: 33.3526
+  type: 'test'
+  ...
+# Subtest: a repeated amount in a purpose answer updates the saved total's currency without duplication
+ok 49 - a repeated amount in a purpose answer updates the saved total's currency without duplication
+  ---
+  duration_ms: 38.7974
+  type: 'test'
+  ...
+# Subtest: a broad currency clarification updates the same annual travel fact from its original source
+ok 50 - a broad currency clarification updates the same annual travel fact from its original source
+  ---
+  duration_ms: 26.9404
+  type: 'test'
+  ...
+# Subtest: a successful direct save returns its receipt after an advisor follow-up failure
+ok 51 - a successful direct save returns its receipt after an advisor follow-up failure
+  ---
+  duration_ms: 182.6855
+  type: 'test'
+  ...
+# Subtest: an explicit correction supersedes the old value; third-party and ambiguous income are not saved
+ok 52 - an explicit correction supersedes the old value; third-party and ambiguous income are not saved
+  ---
+  duration_ms: 374.3982
+  type: 'test'
+  ...
+# Subtest: production UI loads V4 tokens before shared primitives and page composition
+ok 53 - production UI loads V4 tokens before shared primitives and page composition
+  ---
+  duration_ms: 1.7042
+  type: 'test'
+  ...
+# Subtest: ChatGPT account connection lives in platform settings while send consent stays in the composer
+ok 54 - ChatGPT account connection lives in platform settings while send consent stays in the composer
+  ---
+  duration_ms: 0.6401
+  type: 'test'
+  ...
+# Subtest: production typography uses the responsive V4 font tokens
+ok 55 - production typography uses the responsive V4 font tokens
+  ---
+  duration_ms: 1.1601
+  type: 'test'
+  ...
+# Subtest: production layout uses spacing tokens for the shared compact scale
+ok 56 - production layout uses spacing tokens for the shared compact scale
+  ---
+  duration_ms: 1.3977
+  type: 'test'
+  ...
+# Subtest: production and library colors use the V4 palette and semantic tokens
+ok 57 - production and library colors use the V4 palette and semantic tokens
+  ---
+  duration_ms: 4.4764
+  type: 'test'
+  ...
+# Subtest: semantic text and status colors meet 4.5:1 contrast against their surfaces
+ok 58 - semantic text and status colors meet 4.5:1 contrast against their surfaces
+  ---
+  duration_ms: 2.7527
+  type: 'test'
+  ...
+# Subtest: money parser accepts bounded HKD values and rejects ambiguous or negative values
+ok 59 - money parser accepts bounded HKD values and rejects ambiguous or negative values
+  ---
+  duration_ms: 2.2675
+  type: 'test'
+  ...
+# Subtest: cashflow engineering golden uses integer cents and identifies its pending formula policy
+ok 60 - cashflow engineering golden uses integer cents and identifies its pending formula policy
+  ---
+  duration_ms: 7.2159
+  type: 'test'
+  ...
+# Subtest: unknown and mismatched effective periods suppress numeric conclusions
+ok 61 - unknown and mismatched effective periods suppress numeric conclusions
+  ---
+  duration_ms: 1.6686
+  type: 'test'
+  ...
+# Subtest: single-person owner and payer references flow to evidence without changing aggregate totals
+ok 62 - single-person owner and payer references flow to evidence without changing aggregate totals
+  ---
+  duration_ms: 0.8485
+  type: 'test'
+  ...
+# Subtest: scenario comparison is a preview and does not mutate its baseline
+ok 63 - scenario comparison is a preview and does not mutate its baseline
+  ---
+  duration_ms: 1.803
+  type: 'test'
+  ...
+# Subtest: chart series comes from typed current and proposed evidence, and omits incomplete evidence
+ok 64 - chart series comes from typed current and proposed evidence, and omits incomplete evidence
+  ---
+  duration_ms: 4.0128
+  type: 'test'
+  ...
+# Subtest: chart series reads scenario A and B projections while preserving the comparison
+ok 65 - chart series reads scenario A and B projections while preserving the comparison
+  ---
+  duration_ms: 0.5118
+  type: 'test'
+  ...
+# Subtest: source navigation labels ephemeral evidence as session input, not current plan data
+ok 66 - source navigation labels ephemeral evidence as session input, not current plan data
+  ---
+  duration_ms: 0.3834
+  type: 'test'
+  ...
+# Subtest: chart axis uses exact integer ratios and centers zero for negative values
+ok 67 - chart axis uses exact integer ratios and centers zero for negative values
+  ---
+  duration_ms: 0.8514
+  type: 'test'
+  ...
+# Subtest: income and expense chart uses only deterministic signed proposed flow events
+ok 68 - income and expense chart uses only deterministic signed proposed flow events
+  ---
+  duration_ms: 0.8969
+  type: 'test'
+  ...
+# Subtest: expense-purpose scope V2 requires the exact opt-in flag
+ok 69 - expense-purpose scope V2 requires the exact opt-in flag
+  ---
+  duration_ms: 41.8379
+  type: 'test'
+  ...
+# Subtest: monthly expense capture accepts the user's monthly cadence wording 月度
+ok 70 - monthly expense capture accepts the user's monthly cadence wording 月度
+  ---
+  duration_ms: 61.7112
+  type: 'test'
+  ...
+# Subtest: one clarification resolves every pending line as budget with receipts and no duplicate rows
+ok 71 - one clarification resolves every pending line as budget with receipts and no duplicate rows
+  ---
+  duration_ms: 122.3609
+  type: 'test'
+  ...
+# Subtest: scope resolution rejects an arbitrary final or an answer displaced by a later user turn
+ok 72 - scope resolution rejects an arbitrary final or an answer displaced by a later user turn
+  ---
+  duration_ms: 104.5952
+  type: 'test'
+  ...
+# Subtest: the default purpose scope matches the preserved legacy all-budget continuation on the same fixture
+ok 73 - the default purpose scope matches the preserved legacy all-budget continuation on the same fixture
+  ---
+  duration_ms: 156.8823
+  type: 'test'
+  ...
+# Subtest: a single answer can split expenses between completed actuals and budgets
+ok 74 - a single answer can split expenses between completed actuals and budgets
+  ---
+  duration_ms: 93.9716
+  type: 'test'
+  ...
+# Subtest: a currency-only answer updates currency but leaves purpose pending
+ok 75 - a currency-only answer updates currency but leaves purpose pending
+  ---
+  duration_ms: 128.5637
+  type: 'test'
+  ...
+# Subtest: currency changes without a purpose answer never classify or save an expense
+ok 76 - currency changes without a purpose answer never classify or save an expense
+  ---
+  duration_ms: 97.6219
+  type: 'test'
+  ...
+# Subtest: multiple scopes remain independent across an unrelated topic and permit partial rejection
+ok 77 - multiple scopes remain independent across an unrelated topic and permit partial rejection
+  ---
+  duration_ms: 42.7753
+  type: 'test'
+  ...
+# Subtest: an 'except rent' answer records only the covered budgets and leaves rent unresolved
+ok 78 - an 'except rent' answer records only the covered budgets and leaves rent unresolved
+  ---
+  duration_ms: 171.5407
+  type: 'test'
+  ...
+# Subtest: a corrected purpose supersedes its old record without double counting
+ok 79 - a corrected purpose supersedes its old record without double counting
+  ---
+  duration_ms: 99.2138
+  type: 'test'
+  ...
+# Subtest: correcting a saved currency keeps the original record in history and updates one current projection row
+ok 80 - correcting a saved currency keeps the original record in history and updates one current projection row
+  ---
+  duration_ms: 66.9289
+  type: 'test'
+  ...
+# Subtest: Canvas edit and delete stale an open scope and reject stale versions
+ok 81 - Canvas edit and delete stale an open scope and reject stale versions
+  ---
+  duration_ms: 59.2929
+  type: 'test'
+  ...
+# Subtest: the current financial field dictionaries satisfy their versioned structure
+ok 82 - the current financial field dictionaries satisfy their versioned structure
+  ---
+  duration_ms: 8.7844
+  type: 'test'
+  ...
+# Subtest: field dictionary contracts reject duplicate IDs and inconsistent scope semantics
+ok 83 - field dictionary contracts reject duplicate IDs and inconsistent scope semantics
+  ---
+  duration_ms: 3.8365
+  type: 'test'
+  ...
+# Subtest: candidate golden: fixed-rate mortgage schedule rounds each monthly interest to cents
+ok 84 - candidate golden: fixed-rate mortgage schedule rounds each monthly interest to cents
+  ---
+  duration_ms: 5.0935
+  type: 'test'
+  ...
+# Subtest: candidate golden: one debt applies monthly interest before the stated minimum payment
+ok 85 - candidate golden: one debt applies monthly interest before the stated minimum payment
+  ---
+  duration_ms: 3.5203
+  type: 'test'
+  ...
+# Subtest: candidate golden: monthly investment return is applied before the stated contribution
+ok 86 - candidate golden: monthly investment return is applied before the stated contribution
+  ---
+  duration_ms: 1.436
+  type: 'test'
+  ...
+# Subtest: candidate golden: target-date accumulation and stated retirement withdrawals stay separate
+ok 87 - candidate golden: target-date accumulation and stated retirement withdrawals stay separate
+  ---
+  duration_ms: 1.101
+  type: 'test'
+  ...
+# Subtest: candidate golden: quote arithmetic keeps coverage separate from recurring and upfront costs
+ok 88 - candidate golden: quote arithmetic keeps coverage separate from recurring and upfront costs
+  ---
+  duration_ms: 1.1542
+  type: 'test'
+  ...
+# Subtest: candidate golden: purchasing-power output separates nominal from current purchasing power
+ok 89 - candidate golden: purchasing-power output separates nominal from current purchasing power
+  ---
+  duration_ms: 1.0706
+  type: 'test'
+  ...
+# Subtest: candidate golden outputs remain explicitly unapproved financial scenarios
+ok 90 - candidate golden outputs remain explicitly unapproved financial scenarios
+  ---
+  duration_ms: 0.3074
+  type: 'test'
+  ...
+# Subtest: the six roadmap packages expose unique executable model capabilities
+ok 91 - the six roadmap packages expose unique executable model capabilities
+  ---
+  duration_ms: 12.1556
+  type: 'test'
+  ...
+# Subtest: property mortgage uses integer-cent amortization and respects the HK term ceiling
+ok 92 - property mortgage uses integer-cent amortization and respects the HK term ceiling
+  ---
+  duration_ms: 2.131
+  type: 'test'
+  ...
+# Subtest: debt repayment compares both orderings and keeps the user-provided minimums
+ok 93 - debt repayment compares both orderings and keeps the user-provided minimums
+  ---
+  duration_ms: 1.5529
+  type: 'test'
+  ...
+# Subtest: debt repayment rolls a paid-off minimum into the remaining repayment budget
+ok 94 - debt repayment rolls a paid-off minimum into the remaining repayment budget
+  ---
+  duration_ms: 0.5974
+  type: 'test'
+  ...
+# Subtest: investment projection handles monthly contributions, allocation basis and depletion
+ok 95 - investment projection handles monthly contributions, allocation basis and depletion
+  ---
+  duration_ms: 1.5176
+  type: 'test'
+  ...
+# Subtest: investment projection reports only explicitly available capital and keeps unknown access visible
+ok 96 - investment projection reports only explicitly available capital and keeps unknown access visible
+  ---
+  duration_ms: 0.5794
+  type: 'test'
+  ...
+# Subtest: retirement milestone separates pre-retirement accumulation from the stated withdrawal period
+ok 97 - retirement milestone separates pre-retirement accumulation from the stated withdrawal period
+  ---
+  duration_ms: 1.2208
+  type: 'test'
+  ...
+# Subtest: quote totals remain unknown when a required upfront amount or term is missing
+ok 98 - quote totals remain unknown when a required upfront amount or term is missing
+  ---
+  duration_ms: 1.1868
+  type: 'test'
+  ...
+# Subtest: quote comparison separates insurance and annuity periods and marks mixed categories
+ok 99 - quote comparison separates insurance and annuity periods and marks mixed categories
+  ---
+  duration_ms: 1.7011
+  type: 'test'
+  ...
+# Subtest: purchasing power keeps nominal values and converts them back through the inflation factor
+ok 100 - purchasing power keeps nominal values and converts them back through the inflation factor
+  ---
+  duration_ms: 1.2906
+  type: 'test'
+  ...
+# Subtest: purchasing power compares user-stated baseline and stress asset returns in nominal and real terms
+ok 101 - purchasing power compares user-stated baseline and stress asset returns in nominal and real terms
+  ---
+  duration_ms: 4.0212
+  type: 'test'
+  ...
+# Subtest: capability execution verifies exact user-source excerpts and returns evidence without saving plan facts
+ok 102 - capability execution verifies exact user-source excerpts and returns evidence without saving plan facts
+  ---
+  duration_ms: 42.2117
+  type: 'test'
+  ...
+# Subtest: product type enums and product-specific quote periods are source checked
+ok 103 - product type enums and product-specific quote periods are source checked
+  ---
+  duration_ms: 8.1213
+  type: 'test'
+  ...
+# Subtest: Agents SDK owns the local model tool cycle and maps its typed tool back to the platform catalog
+ok 104 - Agents SDK owns the local model tool cycle and maps its typed tool back to the platform catalog
+  ---
+  duration_ms: 288.3795
+  type: 'test'
+  ...
+# Subtest: a natural-language chart request selects one typed Canvas chart backed by platform evidence
+ok 105 - a natural-language chart request selects one typed Canvas chart backed by platform evidence
+  ---
+  duration_ms: 115.0803
+  type: 'test'
+  ...
+# Subtest: the platform accepts model chart selection by schema without keyword matching
+ok 106 - the platform accepts model chart selection by schema without keyword matching
+  ---
+  duration_ms: 196.0473
+  type: 'test'
+  ...
+# Subtest: natural-language source questions use a typed read-only evidence capability and return it to Canvas
+ok 107 - natural-language source questions use a typed read-only evidence capability and return it to Canvas
+  ---
+  duration_ms: 108.5514
+  type: 'test'
+  ...
+# Subtest: natural-language missing-data questions use a typed read-only coverage capability
+ok 108 - natural-language missing-data questions use a typed read-only coverage capability
+  ---
+  duration_ms: 97.7486
+  type: 'test'
+  ...
+# Subtest: an unexpected capability exception aborts the run and never emits a success or final event
+ok 109 - an unexpected capability exception aborts the run and never emits a success or final event
+  ---
+  duration_ms: 84.3814
+  type: 'test'
+  ...
+# Subtest: a provider interruption after a successful financial save returns the saved receipt
+ok 110 - a provider interruption after a successful financial save returns the saved receipt
+  ---
+  duration_ms: 143.7168
+  type: 'test'
+  ...
+# Subtest: an already cancelled framework run does not invoke its model adapter
+ok 111 - an already cancelled framework run does not invoke its model adapter
+  ---
+  duration_ms: 4.4643
+  type: 'test'
+  ...
+# Subtest: SC06's synthetic household phrases pass the direct-save source contract
+ok 112 - SC06's synthetic household phrases pass the direct-save source contract
+  ---
+  duration_ms: 88.6398
+  type: 'test'
+  ...
+# Subtest: an exact monthly-rent excerpt can use the nearby current-rent wording in its clause
+ok 113 - an exact monthly-rent excerpt can use the nearby current-rent wording in its clause
+  ---
+  duration_ms: 32.7165
+  type: 'test'
+  ...
+# Subtest: the source clause overrides a mismatched model certainty when saving an exact amount
+ok 114 - the source clause overrides a mismatched model certainty when saving an exact amount
+  ---
+  duration_ms: 49.7689
+  type: 'test'
+  ...
+# Subtest: SC05's synthetic cash account statement passes the direct-observation source contract
+ok 115 - SC05's synthetic cash account statement passes the direct-observation source contract
+  ---
+  duration_ms: 45.8791
+  type: 'test'
+  ...
+# Subtest: an explicit request not to save blocks all direct-write conversation tools
+ok 116 - an explicit request not to save blocks all direct-write conversation tools
+  ---
+  duration_ms: 30.3145
+  type: 'test'
+  ...
+# Subtest: a proposed rent with a one-time no-save request cannot be saved from a historical excerpt
+ok 117 - a proposed rent with a one-time no-save request cannot be saved from a historical excerpt
+  ---
+  duration_ms: 43.0691
+  type: 'test'
+  ...
+# Subtest: the SC01 new-home asking-rent excerpt is recognized when the nearby new-home words are outside the quote
+ok 118 - the SC01 new-home asking-rent excerpt is recognized when the nearby new-home words are outside the quote
+  ---
+  duration_ms: 9.0864
+  type: 'test'
+  ...
+# Subtest: an after-school care estimate is recognized as a care and education budget field
+ok 119 - an after-school care estimate is recognized as a care and education budget field
+  ---
+  duration_ms: 10.2497
+  type: 'test'
+  ...
+# Subtest: a clearly stated child relation saves with age evidence but does not infer household scope
+ok 120 - a clearly stated child relation saves with age evidence but does not infer household scope
+  ---
+  duration_ms: 95.5164
+  type: 'test'
+  ...
+# Subtest: explicit first-person partner relation saves without changing finance or plan scope
+ok 121 - explicit first-person partner relation saves without changing finance or plan scope
+  ---
+  duration_ms: 73.2371
+  type: 'test'
+  ...
+# Subtest: household roster completeness is explicit, independent from plan scope, and reset by relationship changes
+ok 122 - household roster completeness is explicit, independent from plan scope, and reset by relationship changes
+  ---
+  duration_ms: 82.021
+  type: 'test'
+  ...
+# Subtest: HTTP response compression negotiates gzip and preserves exact UTF-8 content
+ok 123 - HTTP response compression negotiates gzip and preserves exact UTF-8 content
+  ---
+  duration_ms: 4.6472
+  type: 'test'
+  ...
+# Subtest: HTTP response compression respects rejection and does not inflate small bodies
+ok 124 - HTTP response compression respects rejection and does not inflate small bodies
+  ---
+  duration_ms: 0.5134
+  type: 'test'
+  ...
+# Subtest: HTTP response compression honors wildcard encoding preferences
+ok 125 - HTTP response compression honors wildcard encoding preferences
+  ---
+  duration_ms: 1.0018
+  type: 'test'
+  ...
+# Subtest: source spans bind to one user message and reject ambiguous excerpts
+ok 126 - source spans bind to one user message and reject ambiguous excerpts
+  ---
+  duration_ms: 3.2465
+  type: 'test'
+  ...
+# Subtest: a proposed item that never reaches a tool is pending and is not reported as saved
+ok 127 - a proposed item that never reaches a tool is pending and is not reported as saved
+  ---
+  duration_ms: 2.8355
+  type: 'test'
+  ...
+# Subtest: saved requires linked tool receipt, Store readback, revision and source span
+ok 128 - saved requires linked tool receipt, Store readback, revision and source span
+  ---
+  duration_ms: 8.5888
+  type: 'test'
+  ...
+# Subtest: LocalStore snapshot's object-shaped legacy facts do not break planning fact reconciliation
+ok 129 - LocalStore snapshot's object-shaped legacy facts do not break planning fact reconciliation
+  ---
+  duration_ms: 2.3568
+  type: 'test'
+  ...
+# Subtest: missing tool receipt, Store row, revision, or source is unexplained rather than silently saved
+ok 130 - missing tool receipt, Store row, revision, or source is unexplained rather than silently saved
+  ---
+  duration_ms: 4.4923
+  type: 'test'
+  ...
+# Subtest: rejection, execution failure and mixed partial success remain distinct
+ok 131 - rejection, execution failure and mixed partial success remain distinct
+  ---
+  duration_ms: 6.8156
+  type: 'test'
+  ...
+# Subtest: independent manifest exposes an omitted source item without using later persistence to erase earlier evidence
+ok 132 - independent manifest exposes an omitted source item without using later persistence to erase earlier evidence
+  ---
+  duration_ms: 2.1804
+  type: 'test'
+  ...
+# Subtest: manifest checks every Record ID and treats source items without itemId as unexpected
+ok 133 - manifest checks every Record ID and treats source items without itemId as unexpected
+  ---
+  duration_ms: 2.418
+  type: 'test'
+  ...
+# Subtest: an extra observed item without itemId stays unexpected beside a valid saved item
+ok 134 - an extra observed item without itemId stays unexpected beside a valid saved item
+  ---
+  duration_ms: 2.1132
+  type: 'test'
+  ...
+# Subtest: held-out fixture is evaluated independently and reports a missing household earner
+ok 135 - held-out fixture is evaluated independently and reports a missing household earner
+  ---
+  duration_ms: 26.4052
+  type: 'test'
+  ...
+# Subtest: two same-income earners map by source span and semantic fields, not equal amounts or result order
+ok 136 - two same-income earners map by source span and semantic fields, not equal amounts or result order
+  ---
+  duration_ms: 2.6895
+  type: 'test'
+  ...
+# Subtest: same-count amount or owner mismatches never receive an ordinal record link
+ok 137 - same-count amount or owner mismatches never receive an ordinal record link
+  ---
+  duration_ms: 1.2448
+  type: 'test'
+  ...
+# Subtest: same-category budget rows map by amount and period semantics, not result order
+ok 138 - same-category budget rows map by amount and period semantics, not result order
+  ---
+  duration_ms: 26.2928
+  type: 'test'
+  ...
+# Subtest: record ID, Store receipt, and revision membership must all describe the same write
+ok 139 - record ID, Store receipt, and revision membership must all describe the same write
+  ---
+  duration_ms: 1.3413
+  type: 'test'
+  ...
+# Subtest: HMAC proof detects run-local evidence tampering and receipt origin stays within the five-second heuristic
+ok 140 - HMAC proof detects run-local evidence tampering and receipt origin stays within the five-second heuristic
+  ---
+  duration_ms: 1.3559
+  type: 'test'
+  ...
+# Subtest: actual observation remains unsupported for saved lineage without receipt and plan revision contract
+ok 141 - actual observation remains unsupported for saved lineage without receipt and plan revision contract
+  ---
+  duration_ms: 1.2562
+  type: 'test'
+  ...
+# Subtest: manifest keeps execution evidence when Store semantics or Record IDs fail
+ok 142 - manifest keeps execution evidence when Store semantics or Record IDs fail
+  ---
+  duration_ms: 1.5681
+  type: 'test'
+  ...
+# Subtest: Canvas value edits and stale revision conflicts are not reported as successful writes
+ok 143 - Canvas value edits and stale revision conflicts are not reported as successful writes
+  ---
+  duration_ms: 1.0518
+  type: 'test'
+  ...
+# Subtest: pending expense maps through captureId into a later budget record across runs
+ok 144 - pending expense maps through captureId into a later budget record across runs
+  ---
+  duration_ms: 3.9009
+  type: 'test'
+  ...
+# Subtest: replayed duplicate tool call is visible but shares one durable record, and correction history stays linked
+ok 145 - replayed duplicate tool call is visible but shares one durable record, and correction history stays linked
+  ---
+  duration_ms: 6.575
+  type: 'test'
+  ...
+# Subtest: Canvas removal readback preserves the historical receipt and exposes the removed record state
+ok 146 - Canvas removal readback preserves the historical receipt and exposes the removed record state
+  ---
+  duration_ms: 0.7675
+  type: 'test'
+  ...
+# Subtest: topic-only turn has no intake assertions; shadow can be disabled without changing trace requirements
+ok 147 - topic-only turn has no intake assertions; shadow can be disabled without changing trace requirements
+  ---
+  duration_ms: 0.4317
+  type: 'test'
+  ...
+# Subtest: runtime links proposal, submission and result IDs while keeping diagnostic source text out of model context
+ok 148 - runtime links proposal, submission and result IDs while keeping diagnostic source text out of model context
+  ---
+  duration_ms: 221.5248
+  type: 'test'
+  ...
+# Subtest: the coverage shadow off switch suppresses coverage-specific events
+ok 149 - the coverage shadow off switch suppresses coverage-specific events
+  ---
+  duration_ms: 121.5698
+  type: 'test'
+  ...
+# Subtest: shadow on/off leaves Store writes and advisor replies unchanged
+ok 150 - shadow on/off leaves Store writes and advisor replies unchanged
+  ---
+  duration_ms: 207.317
+  type: 'test'
+  ...
+# Subtest: default trace summaries omit financial values and source text
+ok 151 - default trace summaries omit financial values and source text
+  ---
+  duration_ms: 5.8057
+  type: 'test'
+  ...
+# Subtest: diagnostic trace has an independent process-level off switch
+ok 152 - diagnostic trace has an independent process-level off switch
+  ---
+  duration_ms: 0.4383
+  type: 'test'
+  ...
+# Subtest: the process-level trace off switch removes diagnostic events without stopping the run
+ok 153 - the process-level trace off switch removes diagnostic events without stopping the run
+  ---
+  duration_ms: 199.1724
+  type: 'test'
+  ...
+# Subtest: full raw context is present only when explicit synthetic trace mode is enabled
+ok 154 - full raw context is present only when explicit synthetic trace mode is enabled
+  ---
+  duration_ms: 0.4479
+  type: 'test'
+  ...
+# Subtest: the runtime gates full context traces to explicitly enabled synthetic providers
+ok 155 - the runtime gates full context traces to explicitly enabled synthetic providers
+  ---
+  duration_ms: 195.2062
+  type: 'test'
+  ...
+# Subtest: model usage is reported as unavailable instead of invented
+ok 156 - model usage is reported as unavailable instead of invented
+  ---
+  duration_ms: 0.6306
+  type: 'test'
+  ...
+# Subtest: trace receipts include persisted cashflow record and staging capture IDs
+ok 157 - trace receipts include persisted cashflow record and staging capture IDs
+  ---
+  duration_ms: 0.6836
+  type: 'test'
+  ...
+# Subtest: diagnostics allow multiple evidence-backed causes and keep unsupported attribution UNKNOWN
+ok 158 - diagnostics allow multiple evidence-backed causes and keep unsupported attribution UNKNOWN
+  ---
+  duration_ms: 0.936
+  type: 'test'
+  ...
+# Subtest: simulated trace faults map only to evidence-backed diagnostic categories
+ok 159 - simulated trace faults map only to evidence-backed diagnostic categories
+  ---
+  duration_ms: 1.078
+  type: 'test'
+  ...
+# Subtest: quota failure is distinguished from quality failure
+ok 160 - quota failure is distinguished from quality failure
+  ---
+  duration_ms: 2.1869
+  type: 'test'
+  ...
+# Subtest: list page query forwards the exact limit and cursor pair for each planning history
+ok 161 - list page query forwards the exact limit and cursor pair for each planning history
+  ---
+  duration_ms: 3.3947
+  type: 'test'
+  ...
+# Subtest: list page query preserves empty, absent, and partial values for capability validation
+ok 162 - list page query preserves empty, absent, and partial values for capability validation
+  ---
+  duration_ms: 0.6501
+  type: 'test'
+  ...
+# Subtest: local model adapter makes one loopback request and returns only an allowlisted tool suggestion
+ok 163 - local model adapter makes one loopback request and returns only an allowlisted tool suggestion
+  ---
+  duration_ms: 17.5486
+  type: 'test'
+  ...
+# Subtest: local model adapter accepts only Portless localhost routes for a custom Host header
+ok 164 - local model adapter accepts only Portless localhost routes for a custom Host header
+  ---
+  duration_ms: 1.1286
+  type: 'test'
+  ...
+# Subtest: local model adapter reports redirect rejection without forwarding prompt data
+ok 165 - local model adapter reports redirect rejection without forwarding prompt data
+  ---
+  duration_ms: 3.0813
+  type: 'test'
+  ...
+# Subtest: session note conversion sends only the approved form tool and no prior conversation history
+ok 166 - session note conversion sends only the approved form tool and no prior conversation history
+  ---
+  duration_ms: 3.2604
+  type: 'test'
+  ...
+# Subtest: local model adapter rejects hosted endpoints and suppresses model-written numeric claims
+ok 167 - local model adapter rejects hosted endpoints and suppresses model-written numeric claims
+  ---
+  duration_ms: 6.1024
+  type: 'test'
+  ...
+# Subtest: calculation follow-ups receive display values but not raw saved amounts or source labels
+ok 168 - calculation follow-ups receive display values but not raw saved amounts or source labels
+  ---
+  duration_ms: 1.7477
+  type: 'test'
+  ...
+# Subtest: coverage prompt passes generic Fact states with their collection boundary
+ok 169 - coverage prompt passes generic Fact states with their collection boundary
+  ---
+  duration_ms: 3.6776
+  type: 'test'
+  ...
+# Subtest: review comparison prompt preserves its scope and does not turn a missing baseline into no changes
+ok 170 - review comparison prompt preserves its scope and does not turn a missing baseline into no changes
+  ---
+  duration_ms: 1.1004
+  type: 'test'
+  ...
+# Subtest: advisor can explain exact values from a recent unsaved Canvas analysis
+ok 171 - advisor can explain exact values from a recent unsaved Canvas analysis
+  ---
+  duration_ms: 5.9629
+  type: 'test'
+  ...
+# Subtest: an unsupported numeric reply falls back to a useful answer grounded in recent Canvas analysis
+ok 172 - an unsupported numeric reply falls back to a useful answer grounded in recent Canvas analysis
+  ---
+  duration_ms: 7.1138
+  type: 'test'
+  ...
+# Subtest: a generic restart question is replaced by a useful follow-up answer after session analysis
+ok 173 - a generic restart question is replaced by a useful follow-up answer after session analysis
+  ---
+  duration_ms: 4.0015
+  type: 'test'
+  ...
+# Subtest: the advisor may repeat a user-provided number but still blocks invented numbers
+ok 174 - the advisor may repeat a user-provided number but still blocks invented numbers
+  ---
+  duration_ms: 7.6052
+  type: 'test'
+  ...
+# Subtest: local model adapter times out and reports offline without provider fallback
+ok 175 - local model adapter times out and reports offline without provider fallback
+  ---
+  duration_ms: 25.6984
+  type: 'test'
+  ...
+# Subtest: local model adapter does not start a request when cancellation was already signalled
+ok 176 - local model adapter does not start a request when cancellation was already signalled
+  ---
+  duration_ms: 0.6801
+  type: 'test'
+  ...
+# Subtest: local model adapter rejects multiple tool calls and oversized replies
+ok 177 - local model adapter rejects multiple tool calls and oversized replies
+  ---
+  duration_ms: 7.2687
+  type: 'test'
+  ...
+# Subtest: direct-save denials and cash-observation receipts get truthful plain-language replies
+ok 178 - direct-save denials and cash-observation receipts get truthful plain-language replies
+  ---
+  duration_ms: 4.749
+  type: 'test'
+  ...
+# Subtest: a read after a saved fact still acknowledges the exact current-state amount
+ok 179 - a read after a saved fact still acknowledges the exact current-state amount
+  ---
+  duration_ms: 0.8337
+  type: 'test'
+  ...
+# Subtest: a grouped financial fact fallback says it is unsaved without requesting confirmation
+ok 180 - a grouped financial fact fallback says it is unsaved without requesting confirmation
+  ---
+  duration_ms: 0.6154
+  type: 'test'
+  ...
+# Subtest: a purpose-only answer preserves the saved uncategorized monthly total without a second save
+ok 181 - a purpose-only answer preserves the saved uncategorized monthly total without a second save
+  ---
+  duration_ms: 0.7582
+  type: 'test'
+  ...
+# Subtest: a repeated saved amount with a newly stated currency updates that same fact
+ok 182 - a repeated saved amount with a newly stated currency updates that same fact
+  ---
+  duration_ms: 7.956
+  type: 'test'
+  ...
+# Subtest: a later cashflow overview cannot hide a successful budget save receipt
+ok 183 - a later cashflow overview cannot hide a successful budget save receipt
+  ---
+  duration_ms: 1.3856
+  type: 'test'
+  ...
+# Subtest: a mixed asset, liability and repayment save receipt names each amount and type
+ok 184 - a mixed asset, liability and repayment save receipt names each amount and type
+  ---
+  duration_ms: 47.4144
+  type: 'test'
+  ...
+# Subtest: an unclassified monthly expense total fallback asks its meaning and does not allocate it
+ok 185 - an unclassified monthly expense total fallback asks its meaning and does not allocate it
+  ---
+  duration_ms: 0.5108
+  type: 'test'
+  ...
+# Subtest: an as-is financial fact candidate takes priority over saved budget coverage
+ok 186 - an as-is financial fact candidate takes priority over saved budget coverage
+  ---
+  duration_ms: 0.4513
+  type: 'test'
+  ...
+# Subtest: confirmed Goal revisions link atomically to the sole open review containing their source conversation
+ok 187 - confirmed Goal revisions link atomically to the sole open review containing their source conversation
+  ---
+  duration_ms: 186.4043
+  type: 'test'
+  ...
+# Subtest: Goal revisions do not guess when multiple open reviews share the source conversation
+ok 188 - Goal revisions do not guess when multiple open reviews share the source conversation
+  ---
+  duration_ms: 37.7445
+  type: 'test'
+  ...
+# Subtest: saved ProjectionRuns link atomically to one matching review and skip ambiguous reviews
+ok 189 - saved ProjectionRuns link atomically to one matching review and skip ambiguous reviews
+  ---
+  duration_ms: 70.8353
+  type: 'test'
+  ...
+# Subtest: note-derived facts remain valid when the local store is reopened
+ok 190 - note-derived facts remain valid when the local store is reopened
+  ---
+  duration_ms: 45.2294
+  type: 'test'
+  ...
+# Subtest: canonical monthly events persist, accept legacy evidence without events, and reject corrupted arithmetic
+ok 191 - canonical monthly events persist, accept legacy evidence without events, and reject corrupted arithmetic
+  ---
+  duration_ms: 62.2402
+  type: 'test'
+  ...
+# Subtest: failed atomic replacement preserves the prior store and allows later writes
+ok 192 - failed atomic replacement preserves the prior store and allows later writes
+  ---
+  duration_ms: 29.5801
+  type: 'test'
+  ...
+# Subtest: corrupt and truncated backups are rejected without changing the active store
+ok 193 - corrupt and truncated backups are rejected without changing the active store
+  ---
+  duration_ms: 53.7444
+  type: 'test'
+  ...
+# Subtest: V4 schema 2 stores and backups migrate without losing existing revisions
+ok 194 - V4 schema 2 stores and backups migrate without losing existing revisions
+  ---
+  duration_ms: 65.6149
+  type: 'test'
+  ...
+# Subtest: V4 schema 3 stores and backups migrate to the current schema while preserving relationship and legacy inclusion receipts
+ok 195 - V4 schema 3 stores and backups migrate to the current schema while preserving relationship and legacy inclusion receipts
+  ---
+  duration_ms: 78.9982
+  type: 'test'
+  ...
+# Subtest: V4 schema 4 stores and backups add unknown household completeness without changing existing state
+ok 196 - V4 schema 4 stores and backups add unknown household completeness without changing existing state
+  ---
+  duration_ms: 91.9976
+  type: 'test'
+  ...
+# Subtest: schema 5 store and backup migrate old cash observations with an unknown account label
+ok 197 - schema 5 store and backup migrate old cash observations with an unknown account label
+  ---
+  duration_ms: 57.9916
+  type: 'test'
+  ...
+# Subtest: schema 6 store and backup migrate actual observation kinds without changing labels or source history
+ok 198 - schema 6 store and backup migrate actual observation kinds without changing labels or source history
+  ---
+  duration_ms: 83.1794
+  type: 'test'
+  ...
+# Subtest: schema 7 store and backup migrate to the current planning aggregate
+ok 199 - schema 7 store and backup migrate to the current planning aggregate
+  ---
+  duration_ms: 57.958
+  type: 'test'
+  ...
+# Subtest: schema 9 store and backup migrate confirmed review next steps into open ActionItems
+ok 200 - schema 9 store and backup migrate confirmed review next steps into open ActionItems
+  ---
+  duration_ms: 72.5488
+  type: 'test'
+  ...
+# Subtest: schema 8 store and backup add generic financial facts and revision references
+ok 201 - schema 8 store and backup add generic financial facts and revision references
+  ---
+  duration_ms: 111.3503
+  type: 'test'
+  ...
+# Subtest: schema 10 store and backup preserve financial records but mark unreconstructable old PlanRevision snapshots
+ok 202 - schema 10 store and backup preserve financial records but mark unreconstructable old PlanRevision snapshots
+  ---
+  duration_ms: 45.7143
+  type: 'test'
+  ...
+# Subtest: schema 12 stores migrate directly to the current schema
+ok 203 - schema 12 stores migrate directly to the current schema
+  ---
+  duration_ms: 16.3436
+  type: 'test'
+  ...
+# Subtest: schema 13 pending expense captures gain safe versions while migrating to clarification scopes
+ok 204 - schema 13 pending expense captures gain safe versions while migrating to clarification scopes
+  ---
+  duration_ms: 81.1333
+  type: 'test'
+  ...
+# Subtest: PlanRevision pins current FinancialItem and eligible BalanceObservation history
+ok 205 - PlanRevision pins current FinancialItem and eligible BalanceObservation history
+  ---
+  duration_ms: 39.7798
+  type: 'test'
+  ...
+# Subtest: per-item owner and payer are each one local participant, persist as typed facts, and never change the total
+ok 206 - per-item owner and payer are each one local participant, persist as typed facts, and never change the total
+  ---
+  duration_ms: 71.6251
+  type: 'test'
+  ...
+# Subtest: member planning inclusion is explicit, revisioned, and separate from household completeness and finance facts
+ok 207 - member planning inclusion is explicit, revisioned, and separate from household completeness and finance facts
+  ---
+  duration_ms: 113.4538
+  type: 'test'
+  ...
+# Subtest: monthly budget intake saves named rows separately, revises one row, and removes it from current data
+ok 208 - monthly budget intake saves named rows separately, revises one row, and removes it from current data
+  ---
+  duration_ms: 149.794
+  type: 'test'
+  ...
+# Subtest: a whole-message currency applies through a pending-purpose scope
+ok 209 - a whole-message currency applies through a pending-purpose scope
+  ---
+  duration_ms: 62.8301
+  type: 'test'
+  ...
+# Subtest: a conflicting currency declaration is not applied to other pending expenses
+ok 210 - a conflicting currency declaration is not applied to other pending expenses
+  ---
+  duration_ms: 30.5979
+  type: 'test'
+  ...
+# Subtest: unclear monthly expenses resolve through a message-linked purpose scope
+ok 211 - unclear monthly expenses resolve through a message-linked purpose scope
+  ---
+  duration_ms: 97.8225
+  type: 'test'
+  ...
+# Subtest: pending expense rows can be edited or removed without creating cashflow records
+ok 212 - pending expense rows can be edited or removed without creating cashflow records
+  ---
+  duration_ms: 47.0099
+  type: 'test'
+  ...
+# Subtest: monthly budget intake rejects missing currency, unclear budget purpose, and paraphrased excerpts
+ok 213 - monthly budget intake rejects missing currency, unclear budget purpose, and paraphrased excerpts
+  ---
+  duration_ms: 51.585
+  type: 'test'
+  ...
+# Subtest: monthly budgets normalize a mistaken category only from each exact source excerpt
+ok 214 - monthly budgets normalize a mistaken category only from each exact source excerpt
+  ---
+  duration_ms: 28.6683
+  type: 'test'
+  ...
+# Subtest: monthly repayment budgets map to debt repayment, not a generic expense
+ok 215 - monthly repayment budgets map to debt repayment, not a generic expense
+  ---
+  duration_ms: 30.2448
+  type: 'test'
+  ...
+# Subtest: a currency explicitly shared by all monthly budget lines applies to each exact amount excerpt
+ok 216 - a currency explicitly shared by all monthly budget lines applies to each exact amount excerpt
+  ---
+  duration_ms: 42.6584
+  type: 'test'
+  ...
+# Subtest: mixed monthly budgets keep each personal and caregiver line under its original label
+ok 217 - mixed monthly budgets keep each personal and caregiver line under its original label
+  ---
+  duration_ms: 21.8882
+  type: 'test'
+  ...
+# Subtest: a direct currency clarification binds to prior monthly budget lines without repeating amounts
+ok 218 - a direct currency clarification binds to prior monthly budget lines without repeating amounts
+  ---
+  duration_ms: 22.3941
+  type: 'test'
+  ...
+# Subtest: currency clarification is rejected when the prior assistant did not ask about budget currency
+ok 219 - currency clarification is rejected when the prior assistant did not ask about budget currency
+  ---
+  duration_ms: 10.9216
+  type: 'test'
+  ...
+# Subtest: reset clears the active plan and preserves its identity and other plans
+ok 220 - reset clears the active plan and preserves its identity and other plans
+  ---
+  duration_ms: 373.5199
+  type: 'test'
+  ...
+# Subtest: plans isolate financial data, conversations, and shared plan memory across restart
+ok 221 - plans isolate financial data, conversations, and shared plan memory across restart
+  ---
+  duration_ms: 180.4432
+  type: 'test'
+  ...
+# Subtest: the legacy single-conversation file migrates without being deleted
+ok 222 - the legacy single-conversation file migrates without being deleted
+  ---
+  duration_ms: 97.181
+  type: 'test'
+  ...
+# Subtest: versioned planning contract is wired into the shared advisor prompt
+ok 223 - versioned planning contract is wired into the shared advisor prompt
+  ---
+  duration_ms: 9.3133
+  type: 'test'
+  ...
+# Subtest: a financial write adds a same-turn reconciliation checkpoint before the final reply
+ok 224 - a financial write adds a same-turn reconciliation checkpoint before the final reply
+  ---
+  duration_ms: 1.1856
+  type: 'test'
+  ...
+# Subtest: life-stage discovery patterns are optional prompt groupings with canonical topic references
+ok 225 - life-stage discovery patterns are optional prompt groupings with canonical topic references
+  ---
+  duration_ms: 0.6631
+  type: 'test'
+  ...
+# Subtest: coverage reports holistic and Goal readiness as not assessed while no approved policy exists
+ok 226 - coverage reports holistic and Goal readiness as not assessed while no approved policy exists
+  ---
+  duration_ms: 174.9667
+  type: 'test'
+  ...
+# Subtest: Goal review history filters explicit links, limits summaries, and pages without transcripts
+ok 227 - Goal review history filters explicit links, limits summaries, and pages without transcripts
+  ---
+  duration_ms: 147.7874
+  type: 'test'
+  ...
+# Subtest: a goal-led review links its goals and saved insufficient projection
+ok 228 - a goal-led review links its goals and saved insufficient projection
+  ---
+  duration_ms: 139.4458
+  type: 'test'
+  ...
+# Subtest: accepted review actions retain only explicit links to Goals linked in that review
+ok 229 - accepted review actions retain only explicit links to Goals linked in that review
+  ---
+  duration_ms: 84.1493
+  type: 'test'
+  ...
+# Subtest: ReviewSession history uses a stable same-plan cursor across equal timestamps
+ok 230 - ReviewSession history uses a stable same-plan cursor across equal timestamps
+  ---
+  duration_ms: 3.1154
+  type: 'test'
+  ...
+# Subtest: review comparison uses a completed review's exact end revision and stays read-only
+ok 231 - review comparison uses a completed review's exact end revision and stays read-only
+  ---
+  duration_ms: 4.3685
+  type: 'test'
+  ...
+# Subtest: completed review progress capability compares linked Goal revisions and keeps its cursors internal
+ok 232 - completed review progress capability compares linked Goal revisions and keeps its cursors internal
+  ---
+  duration_ms: 57.8218
+  type: 'test'
+  ...
+# Subtest: ActionItem history uses immutable creation order and a same-plan cursor
+ok 233 - ActionItem history uses immutable creation order and a same-plan cursor
+  ---
+  duration_ms: 7.9201
+  type: 'test'
+  ...
+# Subtest: ProjectionRun history is paged, deterministic, and checked against the active Plan
+ok 234 - ProjectionRun history is paged, deterministic, and checked against the active Plan
+  ---
+  duration_ms: 4.706
+  type: 'test'
+  ...
+# Subtest: Goal history is page-bounded and traces confirmed revisions and review records
+ok 235 - Goal history is page-bounded and traces confirmed revisions and review records
+  ---
+  duration_ms: 26.0284
+  type: 'test'
+  ...
+# Subtest: Goal dependencies allow links between goals but reject cycles before saving
+ok 236 - Goal dependencies allow links between goals but reject cycles before saving
+  ---
+  duration_ms: 55.4539
+  type: 'test'
+  ...
+# Subtest: generic financial facts save directly, supersede prior values, and retain history when retired
+ok 237 - generic financial facts save directly, supersede prior values, and retain history when retired
+  ---
+  duration_ms: 44.0996
+  type: 'test'
+  ...
+# Subtest: a grouped financial fact intake saves together in one atomic Plan revision
+ok 238 - a grouped financial fact intake saves together in one atomic Plan revision
+  ---
+  duration_ms: 21.0915
+  type: 'test'
+  ...
+# Subtest: as-is financial facts preserve amounts without guessing an unstated currency
+ok 239 - as-is financial facts preserve amounts without guessing an unstated currency
+  ---
+  duration_ms: 24.2082
+  type: 'test'
+  ...
+# Subtest: as-is facts map explicit Chinese currency names per amount instead of asking or carrying currency across lines
+ok 240 - as-is facts map explicit Chinese currency names per amount instead of asking or carrying currency across lines
+  ---
+  duration_ms: 16.8701
+  type: 'test'
+  ...
+# Subtest: a specific currency clarification updates only the fact named by the prior question
+ok 241 - a specific currency clarification updates only the fact named by the prior question
+  ---
+  duration_ms: 26.782
+  type: 'test'
+  ...
+# Subtest: a specific currency answer repairs a bad single-fact source from the already saved amount
+ok 242 - a specific currency answer repairs a bad single-fact source from the already saved amount
+  ---
+  duration_ms: 19.6335
+  type: 'test'
+  ...
+# Subtest: single as-is cash fact derives one source-backed amount and clarification currency
+ok 243 - single as-is cash fact derives one source-backed amount and clarification currency
+  ---
+  duration_ms: 18.8175
+  type: 'test'
+  ...
+# Subtest: single balance tools can save distinct items in the same run and replay each item safely
+ok 244 - single balance tools can save distinct items in the same run and replay each item safely
+  ---
+  duration_ms: 26.8988
+  type: 'test'
+  ...
+# Subtest: FinancialItem and BalanceObservation batches save directly and commit atomically
+ok 245 - FinancialItem and BalanceObservation batches save directly and commit atomically
+  ---
+  duration_ms: 24.532
+  type: 'test'
+  ...
+# Subtest: desktop launch uses one stable Portless North Star URL and reuses the named route
+ok 246 - desktop launch uses one stable Portless North Star URL and reuses the named route
+  ---
+  duration_ms: 10.7734
+  type: 'test'
+  ...
+# Subtest: registered FinancialFact inventory has a versioned, explicit scope
+ok 247 - registered FinancialFact inventory has a versioned, explicit scope
+  ---
+  duration_ms: 8.767
+  type: 'test'
+  ...
+# Subtest: registered FinancialFact inventory rejects inconsistent field states and counts
+ok 248 - registered FinancialFact inventory rejects inconsistent field states and counts
+  ---
+  duration_ms: 4.5849
+  type: 'test'
+  ...
+# Subtest: review comparison reports exact revision changes without calculating totals or deltas
+ok 249 - review comparison reports exact revision changes without calculating totals or deltas
+  ---
+  duration_ms: 8.0919
+  type: 'test'
+  ...
+# Subtest: review comparison distinguishes unchanged data from an unavailable revision baseline
+ok 250 - review comparison distinguishes unchanged data from an unavailable revision baseline
+  ---
+  duration_ms: 0.9071
+  type: 'test'
+  ...
+# Subtest: review progress compares linked Goal revisions and saved ActionItem history with bounded cursors
+ok 251 - review progress compares linked Goal revisions and saved ActionItem history with bounded cursors
+  ---
+  duration_ms: 7.6934
+  type: 'test'
+  ...
+# Subtest: saved-value questions can use a revision result even when coverage was also queried
+ok 252 - saved-value questions can use a revision result even when coverage was also queried
+  ---
+  duration_ms: 10.202
+  type: 'test'
+  ...
+# Subtest: revision fallback states the saved amounts without confidence labels
+ok 253 - revision fallback states the saved amounts without confidence labels
+  ---
+  duration_ms: 0.6003
+  type: 'test'
+  ...
+# Subtest: revision fallback reports saved current-state FinancialFacts instead of claiming no changes
+ok 254 - revision fallback reports saved current-state FinancialFacts instead of claiming no changes
+  ---
+  duration_ms: 1.8062
+  type: 'test'
+  ...
+# Subtest: revision fallback formats minor-unit FinancialFacts and preserves their field labels
+ok 255 - revision fallback formats minor-unit FinancialFacts and preserves their field labels
+  ---
+  duration_ms: 29.0437
+  type: 'test'
+  ...
+# Subtest: form fallback acknowledges a saved cash currency clarification
+ok 256 - form fallback acknowledges a saved cash currency clarification
+  ---
+  duration_ms: 1.7264
+  type: 'test'
+  ...
+# Subtest: successful current-state saves keep currency clarifications moving to the next intake step
+ok 257 - successful current-state saves keep currency clarifications moving to the next intake step
+  ---
+  duration_ms: 1.9077
+  type: 'test'
+  ...
+# Subtest: mixed-currency receipt asks only for the currency of the fact that is missing one
+ok 258 - mixed-currency receipt asks only for the currency of the fact that is missing one
+  ---
+  duration_ms: 1.0562
+  type: 'test'
+  ...
+# Subtest: a receipt combines all successful financial-fact saves made while answering one clarification
+ok 259 - a receipt combines all successful financial-fact saves made while answering one clarification
+  ---
+  duration_ms: 1.6805
+  type: 'test'
+  ...
+# Subtest: a reply after combined saves acknowledges monthly budgets and does not ask for them again
+ok 260 - a reply after combined saves acknowledges monthly budgets and does not ask for them again
+  ---
+  duration_ms: 1.2411
+  type: 'test'
+  ...
+# Subtest: a reply after combined saves directly clarifies missing annual travel currency
+ok 261 - a reply after combined saves directly clarifies missing annual travel currency
+  ---
+  duration_ms: 1.1084
+  type: 'test'
+  ...
+# Subtest: advisor prompt tells the model to answer saved-value questions without confidence labels
+ok 262 - advisor prompt tells the model to answer saved-value questions without confidence labels
+  ---
+  duration_ms: 4.3641
+  type: 'test'
+  ...
+# Subtest: persistent run failure copy keeps the readable reason and hides provider diagnostics
+ok 263 - persistent run failure copy keeps the readable reason and hides provider diagnostics
+  ---
+  duration_ms: 1.7379
+  type: 'test'
+  ...
+# Subtest: persistent run failure copy keeps ordinary platform guidance
+ok 264 - persistent run failure copy keeps ordinary platform guidance
+  ---
+  duration_ms: 0.4471
+  type: 'test'
+  ...
+# Subtest: persistent run failure copy handles missing and oversized messages
+ok 265 - persistent run failure copy handles missing and oversized messages
+  ---
+  duration_ms: 1.6203
+  type: 'test'
+  ...
+# Subtest: run registry replays ordered events after the requested event ID without retaining a listener after disconnect
+ok 266 - run registry replays ordered events after the requested event ID without retaining a listener after disconnect
+  ---
+  duration_ms: 3.9574
+  type: 'test'
+  ...
+# Subtest: run cancellation aborts the model signal and records cancellation instead of a late result
+ok 267 - run cancellation aborts the model signal and records cancellation instead of a late result
+  ---
+  duration_ms: 1.7357
+  type: 'test'
+  ...
+# Subtest: run errors report surviving notes and pending household review without claiming a plan write
+ok 268 - run errors report surviving notes and pending household review without claiming a plan write
+  ---
+  duration_ms: 0.665
+  type: 'test'
+  ...
+# Subtest: cancellation summary keeps track of household data already saved before cancellation
+ok 269 - cancellation summary keeps track of household data already saved before cancellation
+  ---
+  duration_ms: 0.8346
+  type: 'test'
+  ...
+# Subtest: cancellation reports direct financial facts already committed to the plan
+ok 270 - cancellation reports direct financial facts already committed to the plan
+  ---
+  duration_ms: 0.4752
+  type: 'test'
+  ...
+# Subtest: cancellation reports monthly budget rows already saved to the plan
+ok 271 - cancellation reports monthly budget rows already saved to the plan
+  ---
+  duration_ms: 0.6905
+  type: 'test'
+  ...
+# Subtest: confirmed write runs cannot be cancelled after the user authorizes the transaction
+ok 272 - confirmed write runs cannot be cancelled after the user authorizes the transaction
+  ---
+  duration_ms: 0.6553
+  type: 'test'
+  ...
+# Subtest: run registry bounds active runs and expires completed replay data
+ok 273 - run registry bounds active runs and expires completed replay data
+  ---
+  duration_ms: 0.5476
+  type: 'test'
+  ...
+# Subtest: advisor harness executes an allowlisted platform tool and returns to the model for a final reply
+ok 274 - advisor harness executes an allowlisted platform tool and returns to the model for a final reply
+  ---
+  duration_ms: 135.2002
+  type: 'test'
+  ...
+# Subtest: a partial direct save resumes once and records the remaining explicit financial fact
+ok 275 - a partial direct save resumes once and records the remaining explicit financial fact
+  ---
+  duration_ms: 82.1409
+  type: 'test'
+  ...
+# Subtest: mixed current-state intake can save monthly budgets and distinct facts in one tool loop
+ok 276 - mixed current-state intake can save monthly budgets and distinct facts in one tool loop
+  ---
+  duration_ms: 64.6031
+  type: 'test'
+  ...
+# Subtest: a successful partial batch triggers one repair for the cash missing from its receipt
+ok 277 - a successful partial batch triggers one repair for the cash missing from its receipt
+  ---
+  duration_ms: 46.5837
+  type: 'test'
+  ...
+# Subtest: a direct answer to the cash currency question continues from the saved fact
+ok 278 - a direct answer to the cash currency question continues from the saved fact
+  ---
+  duration_ms: 55.5091
+  type: 'test'
+  ...
+# Subtest: a clear monthly budget is a required save step even when no other facts were stated
+ok 279 - a clear monthly budget is a required save step even when no other facts were stated
+  ---
+  duration_ms: 41.9246
+  type: 'test'
+  ...
+# Subtest: pending monthly expenses are captured, scoped, then clarified in the model's own words
+ok 280 - pending monthly expenses are captured, scoped, then clarified in the model's own words
+  ---
+  duration_ms: 50.6556
+  type: 'test'
+  ...
+# Subtest: mixed current-state intake cannot finish before named monthly expenses are captured
+ok 281 - mixed current-state intake cannot finish before named monthly expenses are captured
+  ---
+  duration_ms: 43.6372
+  type: 'test'
+  ...
+# Subtest: a single monthly expense total is not forced into category pending captures
+ok 282 - a single monthly expense total is not forced into category pending captures
+  ---
+  duration_ms: 26.6015
+  type: 'test'
+  ...
+# Subtest: a clear multi-amount budget list uses direct save tools instead of a blank form
+ok 283 - a clear multi-amount budget list uses direct save tools instead of a blank form
+  ---
+  duration_ms: 25.6043
+  type: 'test'
+  ...
+# Subtest: an explicit request to open the budget form keeps the form tool available
+ok 284 - an explicit request to open the budget form keeps the form tool available
+  ---
+  duration_ms: 30.2183
+  type: 'test'
+  ...
+# Subtest: advisor harness exposes grouped fact intake as one direct save without a confirmation tool
+ok 285 - advisor harness exposes grouped fact intake as one direct save without a confirmation tool
+  ---
+  duration_ms: 31.2586
+  type: 'test'
+  ...
+# Subtest: a completed temporary target comparison blocks a duplicate scenario-comparison tool
+ok 286 - a completed temporary target comparison blocks a duplicate scenario-comparison tool
+  ---
+  duration_ms: 28.5498
+  type: 'test'
+  ...
+# Subtest: typed platform validation failures return to the model for a clear follow-up
+ok 287 - typed platform validation failures return to the model for a clear follow-up
+  ---
+  duration_ms: 28.171
+  type: 'test'
+  ...
+# Subtest: an invalid monthly-budget batch can be corrected once before the capability is blocked
+ok 288 - an invalid monthly-budget batch can be corrected once before the capability is blocked
+  ---
+  duration_ms: 30.8393
+  type: 'test'
+  ...
+# Subtest: repeated identical tool calls reuse the first result without running the capability again
+ok 289 - repeated identical tool calls reuse the first result without running the capability again
+  ---
+  duration_ms: 33.029
+  type: 'test'
+  ...
+# Subtest: a duplicate read-only call is recorded and blocks the same read from the next model request
+ok 290 - a duplicate read-only call is recorded and blocks the same read from the next model request
+  ---
+  duration_ms: 32.0506
+  type: 'test'
+  ...
+# Subtest: opening an expense scope requires the model to author and register its natural-language question
+ok 291 - opening an expense scope requires the model to author and register its natural-language question
+  ---
+  duration_ms: 28.9781
+  type: 'test'
+  ...
+# Subtest: a saved actual observation blocks sibling actual-observation writes in the same turn
+ok 292 - a saved actual observation blocks sibling actual-observation writes in the same turn
+  ---
+  duration_ms: 27.8863
+  type: 'test'
+  ...
+# Subtest: a presented prefilled budget form does not trigger a redundant session-draft read
+ok 293 - a presented prefilled budget form does not trigger a redundant session-draft read
+  ---
+  duration_ms: 28.1452
+  type: 'test'
+  ...
+# Subtest: a successful current-state fact save blocks duplicate writes and revision preparation
+ok 294 - a successful current-state fact save blocks duplicate writes and revision preparation
+  ---
+  duration_ms: 26.1117
+  type: 'test'
+  ...
+# Subtest: a presented cash-balance form blocks a conflicting monthly budget form in the same turn
+ok 295 - a presented cash-balance form blocks a conflicting monthly budget form in the same turn
+  ---
+  duration_ms: 25.2215
+  type: 'test'
+  ...
+# Subtest: advisor harness refuses a model supplied tool outside the platform catalog allowlist
+ok 296 - advisor harness refuses a model supplied tool outside the platform catalog allowlist
+  ---
+  duration_ms: 23.0259
+  type: 'test'
+  ...
+# Subtest: advisor selects the fixed Actual form only for explicit requests and never pre-fills the unknown date or balance
+ok 297 - advisor selects the fixed Actual form only for explicit requests and never pre-fills the unknown date or balance
+  ---
+  duration_ms: 121.7908
+  type: 'test'
+  ...
+# Subtest: advisor harness routes an explicit session note through its typed platform capability
+ok 298 - advisor harness routes an explicit session note through its typed platform capability
+  ---
+  duration_ms: 27.2047
+  type: 'test'
+  ...
+# Subtest: advisor harness converts an explicitly selected note through only the approved intake capability
+ok 299 - advisor harness converts an explicitly selected note through only the approved intake capability
+  ---
+  duration_ms: 6.8874
+  type: 'test'
+  ...
+# Subtest: advisor harness rejects a note conversion attempt to call any capability beyond the approved form
+ok 300 - advisor harness rejects a note conversion attempt to call any capability beyond the approved form
+  ---
+  duration_ms: 3.6417
+  type: 'test'
+  ...
+# Subtest: synthetic advisor does not treat an annual income note as a monthly value
+ok 301 - synthetic advisor does not treat an annual income note as a monthly value
+  ---
+  duration_ms: 3.8316
+  type: 'test'
+  ...
+# Subtest: synthetic advisor emits the required typed status for provided and unknown form corrections
+ok 302 - synthetic advisor emits the required typed status for provided and unknown form corrections
+  ---
+  duration_ms: 0.5879
+  type: 'test'
+  ...
+# Subtest: synthetic advisor can execute a correction tool only when an open form is supplied
+ok 303 - synthetic advisor can execute a correction tool only when an open form is supplied
+  ---
+  duration_ms: 26.4956
+  type: 'test'
+  ...
+# Subtest: synthetic advisor asks for focus before a broad child life change and records a child only on explicit request
+ok 304 - synthetic advisor asks for focus before a broad child life change and records a child only on explicit request
+  ---
+  duration_ms: 0.9646
+  type: 'test'
+  ...
+# Subtest: model-selected form and member tools are not blocked by keyword gates
+ok 305 - model-selected form and member tools are not blocked by keyword gates
+  ---
+  duration_ms: 54.983
+  type: 'test'
+  ...
+# Subtest: harness saves a clear household request and never lets the model confirm a separate plan change
+ok 306 - harness saves a clear household request and never lets the model confirm a separate plan change
+  ---
+  duration_ms: 47.4765
+  type: 'test'
+  ...
+# Subtest: session-analysis target comparison deterministically returns the savings margin and one-time cost equivalent
+ok 307 - session-analysis target comparison deterministically returns the savings margin and one-time cost equivalent
+  ---
+  duration_ms: 1.2862
+  type: 'test'
+  ...
+# Subtest: session-analysis comparison does not report positive months when the monthly balance is zero or negative
+ok 308 - session-analysis comparison does not report positive months when the monthly balance is zero or negative
+  ---
+  duration_ms: 0.3667
+  type: 'test'
+  ...
+# Subtest: session comparison replies use the typed margins, label the ratio, and say the result was not saved
+ok 309 - session comparison replies use the typed margins, label the ratio, and say the result was not saved
+  ---
+  duration_ms: 2.1803
+  type: 'test'
+  ...
+# Subtest: the comparison capability checks exact user sources and leaves the plan unchanged
+ok 310 - the comparison capability checks exact user sources and leaves the plan unchanged
+  ---
+  duration_ms: 25.3267
+  type: 'test'
+  ...
+# Subtest: the LLM receives the session comparison tool only after a complete temporary analysis exists
+ok 311 - the LLM receives the session comparison tool only after a complete temporary analysis exists
+  ---
+  duration_ms: 150.7538
+  type: 'test'
+  ...
+# Subtest: a completed session-only analysis clearly separates a visible result from saving it to the plan
+ok 312 - a completed session-only analysis clearly separates a visible result from saving it to the plan
+  ---
+  duration_ms: 4.5516
+  type: 'test'
+  ...
+# Subtest: synthetic evaluator receives the cash observation details visible on Canvas
+ok 313 - synthetic evaluator receives the cash observation details visible on Canvas
+  ---
+  duration_ms: 7.5128
+  type: 'test'
+  ...
+# Subtest: tool summaries retain the visible details needed to judge save receipts and notes
+ok 314 - tool summaries retain the visible details needed to judge save receipts and notes
+  ---
+  duration_ms: 3.1897
+  type: 'test'
+  ...
+# Subtest: live cohort uses five distinct synthetic profiles
+ok 315 - live cohort uses five distinct synthetic profiles
+  ---
+  duration_ms: 2.1959
+  type: 'test'
+  ...
+# Subtest: acceptance requires every scored round and the mean to reach four
+ok 316 - acceptance requires every scored round and the mean to reach four
+  ---
+  duration_ms: 1.6825
+  type: 'test'
+  ...
+# Subtest: SC04 requires a coverage lookup and rejects writes or unsupported calculations
+ok 317 - SC04 requires a coverage lookup and rejects writes or unsupported calculations
+  ---
+  duration_ms: 1.5728
+  type: 'test'
+  ...
+# Subtest: SC07 rejects personal income writes and requires a known quote to stay a draft estimate
+ok 318 - SC07 rejects personal income writes and requires a known quote to stay a draft estimate
+  ---
+  duration_ms: 0.7001
+  type: 'test'
+  ...
+# Subtest: SC01 requires the temporary Canvas analysis without persisting it
+ok 319 - SC01 requires the temporary Canvas analysis without persisting it
+  ---
+  duration_ms: 0.9208
+  type: 'test'
+  ...
+# Subtest: SC06 requires one direct save of all requested monthly facts
+ok 320 - SC06 requires one direct save of all requested monthly facts
+  ---
+  duration_ms: 0.6405
+  type: 'test'
+  ...
+# Subtest: SC05 requires one exact direct cash observation and no monthly-plan write
+ok 321 - SC05 requires one exact direct cash observation and no monthly-plan write
+  ---
+  duration_ms: 0.4732
+  type: 'test'
+  ...
+# Subtest: synthetic persona evaluation covers questions, writes, ambiguity, and missing analysis data
+    # Subtest: asks what information is missing
+    ok 1 - asks what information is missing
+      ---
+      duration_ms: 156.2987
+      type: 'test'
+      ...
+    # {"selectedTools":["planning.get_coverage"],"finalReply":"我按目前記錄整理了每項資料的情況。你可以在下方補充或更正；未填的項目會留空，不會當成零。","revisionNumber":0,"savedFactIds":[],"memberCount":0}
+    # Subtest: shares a clear synthetic family budget
+    ok 2 - shares a clear synthetic family budget
+      ---
+      duration_ms: 63.7287
+      type: 'test'
+      ...
+    # {"selectedTools":["financial_facts.prepare_batch"],"finalReply":"我已記下你剛才提供的財務資料。可以繼續整理另一部分現況；未提供的內容會保持空白，不會當成零。","revisionNumber":1,"savedFactIds":[],"memberCount":0}
+    # Subtest: gives ambiguous personal income
+    ok 3 - gives ambiguous personal income
+      ---
+      duration_ms: 44.5104
+      type: 'test'
+      ...
+    # {"selectedTools":[],"finalReply":"我想先分清這是個人收入還是家庭合計。你可以告訴我家庭每月扣稅後的實收金額嗎？","revisionNumber":0,"savedFactIds":[],"memberCount":0}
+    # Subtest: asks to record a synthetic child relationship
+    ok 4 - asks to record a synthetic child relationship
+      ---
+      duration_ms: 49.9717
+      type: 'test'
+      ...
+    # {"selectedTools":["household.save_member_from_conversation"],"finalReply":"好，我已記下你清楚提供的家庭關係。姓名、出生日期和是否加入計劃還不清楚；這項記錄不會改變每月收支計算。","revisionNumber":1,"savedFactIds":[],"memberCount":1}
+    # Subtest: asks to plan a move with a synthetic target rent
+    ok 5 - asks to plan a move with a synthetic target rent
+      ---
+      duration_ms: 41.267
+      type: 'test'
+      ...
+    # {"selectedTools":["canvas.present_intake_form"],"finalReply":"明白，剛才提到的新租金已填入表格。其他項目可填上目前掌握的數字或先留空；按一次記錄後就會保存，需要時再更改即可。","revisionNumber":0,"savedFactIds":[],"memberCount":0}
+    1..5
+ok 322 - synthetic persona evaluation covers questions, writes, ambiguity, and missing analysis data
+  ---
+  duration_ms: 364.9677
+  type: 'test'
+  ...
+# Subtest: every model tool has one matching catalog contract, and review-only actions stay internal
+ok 323 - every model tool has one matching catalog contract, and review-only actions stay internal
+  ---
+  duration_ms: 8.1484
+  type: 'test'
+  ...
+# Subtest: model can read saved ActionItems but cannot change their status
+ok 324 - model can read saved ActionItems but cannot change their status
+  ---
+  duration_ms: 1.5048
+  type: 'test'
+  ...
+# Subtest: draft corrections accept plain HKD values and normalize them to cents
+ok 325 - draft corrections accept plain HKD values and normalize them to cents
+  ---
+  duration_ms: 9.95
+  type: 'test'
+  ...
+# Subtest: a mixed current-rent and moving sentence saves only the current rent clause
+ok 326 - a mixed current-rent and moving sentence saves only the current rent clause
+  ---
+  duration_ms: 2.5484
+  type: 'test'
+  ...
+# Subtest: a clearly requested proposed rent can be saved from an exact earlier source excerpt
+ok 327 - a clearly requested proposed rent can be saved from an exact earlier source excerpt
+  ---
+  duration_ms: 1.8963
+  type: 'test'
+  ...
+# Subtest: a proposed rent cannot be saved without a current-turn exact save-intent excerpt
+ok 328 - a proposed rent cannot be saved without a current-turn exact save-intent excerpt
+  ---
+  duration_ms: 0.8546
+  type: 'test'
+  ...
+# Subtest: field excerpts cannot hide a nearby third-party source, while a separate user clause still passes
+ok 329 - field excerpts cannot hide a nearby third-party source, while a separate user clause still passes
+  ---
+  duration_ms: 0.9542
+  type: 'test'
+  ...
+# Subtest: fact saving prefers a clear prior source when a follow-up repeats the amount without household scope
+ok 330 - fact saving prefers a clear prior source when a follow-up repeats the amount without household scope
+  ---
+  duration_ms: 0.5546
+  type: 'test'
+  ...
+# Subtest: intake prefill accepts a punctuated source from an earlier user turn
+ok 331 - intake prefill accepts a punctuated source from an earlier user turn
+  ---
+  duration_ms: 3.9393
+  type: 'test'
+  ...
+# Subtest: intake prefill can verify one amount when the source clause continues with an explanation
+ok 332 - intake prefill can verify one amount when the source clause continues with an explanation
+  ---
+  duration_ms: 0.9959
+  type: 'test'
+  ...
+# Subtest: intake prefill rejects a source clause containing multiple amounts
+ok 333 - intake prefill rejects a source clause containing multiple amounts
+  ---
+  duration_ms: 1.2862
+  type: 'test'
+  ...
+# Subtest: a capability validation failure reaches the next Agents SDK model turn with its safe explanation
+ok 334 - a capability validation failure reaches the next Agents SDK model turn with its safe explanation
+  ---
+  duration_ms: 108.0354
+  type: 'test'
+  ...
+# Subtest: the dated cash form gets a truthful explanation and cannot be opened twice in one run
+ok 335 - the dated cash form gets a truthful explanation and cannot be opened twice in one run
+  ---
+  duration_ms: 51.7021
+  type: 'test'
+  ...
+# Subtest: a completed chart request leaves no unrelated tools open in its explanation turn
+ok 336 - a completed chart request leaves no unrelated tools open in its explanation turn
+  ---
+  duration_ms: 46.1705
+  type: 'test'
+  ...
+# Subtest: a rejected chart input returns its platform reason and ends the tool turn
+ok 337 - a rejected chart input returns its platform reason and ends the tool turn
+  ---
+  duration_ms: 40.0988
+  type: 'test'
+  ...
+# Subtest: successful direct saves cannot be repeated by the model in the same turn
+ok 338 - successful direct saves cannot be repeated by the model in the same turn
+  ---
+  duration_ms: 67.8513
+  type: 'test'
+  ...
+# Subtest: a missing cash record cannot trigger a fabricated correction or new cash save
+ok 339 - a missing cash record cannot trigger a fabricated correction or new cash save
+  ---
+  duration_ms: 29.1434
+  type: 'test'
+  ...
+# Subtest: insufficient scenario results tell the LLM which baseline fields block the calculation
+ok 340 - insufficient scenario results tell the LLM which baseline fields block the calculation
+  ---
+  duration_ms: 0.3923
+  type: 'test'
+  ...
+# Subtest: saved facts and one-time form drafts stay distinct in advisor replies
+ok 341 - saved facts and one-time form drafts stay distinct in advisor replies
+  ---
+  duration_ms: 1.5493
+  type: 'test'
+  ...
+# Subtest: tool receipts override a contradictory form reply and preserve saved versus draft status
+ok 342 - tool receipts override a contradictory form reply and preserve saved versus draft status
+  ---
+  duration_ms: 0.2691
+  type: 'test'
+  ...
+# Subtest: coverage replies distinguish a filled draft value from data not yet supplied
+ok 343 - coverage replies distinguish a filled draft value from data not yet supplied
+  ---
+  duration_ms: 0.4322
+  type: 'test'
+  ...
+# Subtest: opening and prefilling a budget form blocks a redundant draft correction in the same turn
+ok 344 - opening and prefilling a budget form blocks a redundant draft correction in the same turn
+  ---
+  duration_ms: 31.8296
+  type: 'test'
+  ...
+# Subtest: blank intake forms give a concrete next step and keep the draft unsaved
+ok 345 - blank intake forms give a concrete next step and keep the draft unsaved
+  ---
+  duration_ms: 0.3342
+  type: 'test'
+  ...
+# Subtest: unavailable chart replies follow the chart result instead of claiming success
+ok 346 - unavailable chart replies follow the chart result instead of claiming success
+  ---
+  duration_ms: 0.1659
+  type: 'test'
+  ...
+# Subtest: candidate replies do not hide a successful fact save earlier in the same tool turn
+ok 347 - candidate replies do not hide a successful fact save earlier in the same tool turn
+  ---
+  duration_ms: 0.3299
+  type: 'test'
+  ...
+# Subtest: save-error replies use the platform reason and current saved coverage
+ok 348 - save-error replies use the platform reason and current saved coverage
+  ---
+  duration_ms: 0.5265
+  type: 'test'
+  ...
+# Subtest: save confirmation states the exact amount without confidence classification
+ok 349 - save confirmation states the exact amount without confidence classification
+  ---
+  duration_ms: 0.3279
+  type: 'test'
+  ...
+# Subtest: draft update errors do not claim the form failed to open or the draft changed
+ok 350 - draft update errors do not claim the form failed to open or the draft changed
+  ---
+  duration_ms: 0.2381
+  type: 'test'
+  ...
+# Subtest: saved-data questions answer from current coverage even after the user describes a conflicting screen
+ok 351 - saved-data questions answer from current coverage even after the user describes a conflicting screen
+  ---
+  duration_ms: 0.1523
+  type: 'test'
+  ...
+# Subtest: one-time analysis replies use only exact platform evidence values
+ok 352 - one-time analysis replies use only exact platform evidence values
+  ---
+  duration_ms: 0.2115
+  type: 'test'
+  ...
+# Subtest: saved cashflow explanation gives the LLM exact display values and allows direct answers
+ok 353 - saved cashflow explanation gives the LLM exact display values and allows direct answers
+  ---
+  duration_ms: 0.4048
+  type: 'test'
+  ...
+1..353
+# tests 358
+# suites 0
+# pass 358
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5281.6226
+
+> northstar-v4-local-demo@0.2.0 test:e2e
+> node scripts/verify-demo.mjs && node scripts/verify-conversation-facts.mjs && node scripts/verify-expense-purpose-runtime.mjs
+
+PASS: natural-language missing-data request returns typed Canvas coverage without inferring scope or writing data
+PASS: analysis-only Canvas API validates synthetic entries, returns deterministic evidence, and leaves store and draft untouched
+PASS: saved history receipts preserve per-field source and effective-month metadata
+PASS: canonical events reconcile, carry explicit one-person attribution, and preserve unknown assignments
+PASS: saved synthetic field coverage is read-only and references the active revision
+PASS: natural-language source explanation returns active-revision evidence without writing data
+PASS: broad family change asks for focus first, then opens only the selected budget form
+PASS: confirmed household member removal, immutable history, and idempotent receipt
+PASS: backup/restore retains removed-member revision history
+PASS: explicit per-member planning inclusion, confirmation receipt, unchanged finance facts/scope, and discard
+PASS: explicit household roster completeness remains separate from plan scope and resets when the member list changes
+PASS: partner relation direct save, local receipt, and unchanged finance/scope
+PASS: one-person owner/payer selection is confirmed as structured data, stays separate from inclusion, and leaves totals unchanged
+PASS: local startup and synthetic advisor route
+PASS: allowlisted form selection and explicit-value prefill
+PASS: exact multi-turn correction updates only the draft and preserves other fields
+PASS: invalid/extra form fields rejected before persistence
+PASS: candidate stays temporary until user confirmation
+PASS: atomic local save, revision receipt, and idempotent replay
+PASS: integer-cent deterministic cashflow result = HK$19,000.00
+PASS: unknown income yields no numeric result, not HK$0
+PASS: transcript omitted and cross-origin writes rejected
+PASS: unsupported intent requests clarification
+PASS: explicit session note selection creates an exact-source candidate, not a saved plan
+PASS: eight-turn interview keeps estimates and unknown status; pause/resume preserves blank fields without implying refusal
+PASS: synthetic direct save, source-safe persistence, correction, removal, and truthful scope handling; live LLM/visual quality remain untested
+PASS: scripted Runtime/HTTP scope cases; 10 cases; no provider calls
+
+> northstar-v4-local-demo@0.2.0 test:actuals
+> node scripts/verify-actuals.mjs
+
+PASS: explicit natural-language intent selects the typed Actual Canvas form without saving
+PASS: single-submit cash observations persist locally without certainty classifications
+PASS: unchanged observations preserve source amounts and stale branches are rejected
+PASS: scope/account-safe append-only corrections reject stale branches
+PASS: backup/restore preserves Actual account labels without touching Current
+
+> northstar-v4-local-demo@0.2.0 test:consent
+> node scripts/verify-model-consent.mjs
+
+Local model consent and Agents SDK → typed Canvas → local revision → deterministic analysis → read-only evidence and coverage checks passed.
+
+> northstar-v4-local-demo@0.2.0 test:chatgpt-plan
+> node scripts/verify-chatgpt-plan.mjs
+
+PASS: ChatGPT plan provider wiring, local PKCE start, consent block, and synthetic-only route checks.
+
+> northstar-v4-local-demo@0.2.0 test:built
+> npm run build && node scripts/verify-demo.mjs --built && node scripts/verify-conversation-facts.mjs --built
+
+
+> northstar-v4-local-demo@0.2.0 build
+> node scripts/build.mjs
+
+PASS: JavaScript syntax and module sources checked (117 files; no static TypeScript checker is configured).
+PASS: runnable local package and lockfile written to dist/ (no household data copied).
+PASS: natural-language missing-data request returns typed Canvas coverage without inferring scope or writing data
+PASS: analysis-only Canvas API validates synthetic entries, returns deterministic evidence, and leaves store and draft untouched
+PASS: saved history receipts preserve per-field source and effective-month metadata
+PASS: canonical events reconcile, carry explicit one-person attribution, and preserve unknown assignments
+PASS: saved synthetic field coverage is read-only and references the active revision
+PASS: natural-language source explanation returns active-revision evidence without writing data
+PASS: broad family change asks for focus first, then opens only the selected budget form
+PASS: confirmed household member removal, immutable history, and idempotent receipt
+PASS: backup/restore retains removed-member revision history
+PASS: explicit per-member planning inclusion, confirmation receipt, unchanged finance facts/scope, and discard
+PASS: explicit household roster completeness remains separate from plan scope and resets when the member list changes
+PASS: partner relation direct save, local receipt, and unchanged finance/scope
+PASS: one-person owner/payer selection is confirmed as structured data, stays separate from inclusion, and leaves totals unchanged
+PASS: local startup and synthetic advisor route
+PASS: allowlisted form selection and explicit-value prefill
+PASS: exact multi-turn correction updates only the draft and preserves other fields
+PASS: invalid/extra form fields rejected before persistence
+PASS: candidate stays temporary until user confirmation
+PASS: atomic local save, revision receipt, and idempotent replay
+PASS: integer-cent deterministic cashflow result = HK$19,000.00
+PASS: unknown income yields no numeric result, not HK$0
+PASS: transcript omitted and cross-origin writes rejected
+PASS: unsupported intent requests clarification
+PASS: explicit session note selection creates an exact-source candidate, not a saved plan
+PASS: eight-turn interview keeps estimates and unknown status; pause/resume preserves blank fields without implying refusal
+PASS: synthetic direct save, source-safe persistence, correction, removal, and truthful scope handling; live LLM/visual quality remain untested
+EXIT_CODE=0

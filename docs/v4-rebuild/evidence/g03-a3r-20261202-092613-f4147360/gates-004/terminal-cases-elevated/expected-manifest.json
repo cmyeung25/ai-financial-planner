@@ -1,0 +1,24 @@
+{
+  "goal": "G03-A3R",
+  "suite": "synthetic-write-followed-by-model-failure-and-terminal-persistence",
+  "providerCalls": 0,
+  "limits": {
+    "storeSchema": "V14",
+    "maxRuntimeToolSteps": 10
+  },
+  "cases": [
+    {
+      "id": "write-then-second-model-error",
+      "expected": "three saved records remain verified; assistant terminal is incomplete and durable"
+    },
+    {
+      "id": "write-then-second-model-incomplete",
+      "expected": "three saved records remain verified; provider-incomplete status is durable"
+    },
+    {
+      "id": "write-then-double-assistant-append-failure",
+      "expected": "Store writes remain; no assistant message is fabricated; one truthful terminal is replayable in the live run registry"
+    }
+  ],
+  "modelProposalsAreScripted": true
+}

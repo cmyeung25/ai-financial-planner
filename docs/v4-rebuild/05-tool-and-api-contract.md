@@ -22,7 +22,7 @@ type CapabilityDefinition<I, O> = {
 };
 ```
 
-平台以 process 內的 `listTools()` 提供 `tools/list` 概念，不要求真正 MCP transport。它列出平台全部 capability 的用途、輸入格式、權限、保存確認、操作限制和呈現方式。Runtime 只按本輪上下文、schema 和必要的高影響保存限制，標記 `availableInThisRun`；模型按用戶意思和工具說明選擇，不由關鍵字或固定 intent pattern 決定能否調用。執行時仍由 platform 檢查權限、可信資料來源、欄位格式、目前版本和保存確認。
+平台以 process 內的 `listTools()` 提供 `tools/list` 概念，不要求真正 MCP transport。它列出平台全部 capability 的用途、輸入格式、操作授權、限制和呈現方式。Runtime 只按本輪上下文、schema 和必要的高影響操作限制，標記 `availableInThisRun`；模型按用戶意思和工具說明選擇，不由關鍵字或固定 intent pattern 決定能否調用。執行時仍由 platform 檢查權限、可信資料來源、欄位格式和目前版本；一般財務數值按用戶明確提供的內容直接記錄，策略決定與破壞性操作沿用其明確授權流程。
 
 模型只能提供 `input`；`TrustedRunContext` 由本機 harness/API 綁定 `planId`, `sessionId`, `userConsent`, `expectedRevision`, `sourceRefs`。任何從模型 JSON 傳入的 plan/user/owner identity 均忽略或拒絕。
 
@@ -34,9 +34,10 @@ type CapabilityDefinition<I, O> = {
 | Goal lifecycle | `planning.get_goals`, `planning.get_goal_history`, `planning.get_goal_review_history`, `planning.update_goal_discovery_state`, `goals.prepare`, `goals.confirm`, `goals.revise` | read / draft-write / confirmed-write | 支援零至多個已確認 Goal；不把對話草稿或空清單轉成 Goal／「目前沒有目標」；Goal revisions 與明確連結的 ReviewSession 歷史均可分頁讀取 |
 | ReviewSession | `reviews.start`, `reviews.list`, `reviews.compare_plan_data`, `reviews.compare_progress`, `reviews.link_context`, `reviews.prepare_summary`, `reviews.confirm_summary`, `reviews.cancel` | read / confirmed-write / draft-write | 首次、定期、生活事件、目標及資料檢視可不連 Goal；保存經用戶確認的摘要，不複製逐字稿；可分別比較已完成檢視的 PlanRevision，以及已連結 Goal revisions／ActionItem 狀態 |
 | 後續行動 | `action_items.list`, `action_items.update_status` | read / user-confirmed write | 只把 ReviewSummary 中經用戶接受的 next steps 建成可跨回訪追蹤的 ActionItems；Goal 關聯只接受用戶明確連結至該次 ReviewSession 已連結 Goal 的 ID；期限和負責人不由建立流程填寫；狀態更新保留歷程 |
-| FinancialItem 與餘額 | `financial_items.list`, `financial_items.prepare`, `financial_items.prepare_batch`, `financial_items.confirm`, `financial_items.confirm_batch`, `financial_items.revise`, `balance_observations.list`, `balance_observations.prepare`, `balance_observations.prepare_batch`, `balance_observations.confirm`, `balance_observations.confirm_batch` | read / draft-write / confirmed-write | 單筆或 1–10 筆項目身份可一併核對；不同項目的新餘額可一組核對，整組各只追加一個 PlanRevision；項目身份與帶日期餘額分開保存，觀察更正保留歷史鏈，不自動總計 |
-| 分類月度預算與實際盤點 | `canvas.present_monthly_cashflow_form`, `cashflow.get_monthly_overview` | read / confirmed-write (Canvas flow) | 依收入／支出分類整理月度預算及指定月份實際；預算按生效月延續，實際只接受已結束月份的整月總額、預設最近一個已結束月份，絕不把月中累計當整月實際；逐分類呈現可比較差額，不要求所有分類填滿、不跨幣別或加總作健康判斷；表格批次保存需用戶明確核對及確認 |
-| 通用 FinancialFact 與 coverage | `financial_facts.list`, `financial_facts.prepare`, `financial_facts.prepare_batch`, `financial_facts.confirm`, `financial_facts.confirm_batch`, `financial_facts.prepare_retire`, `financial_facts.confirm_retire`, `planning.get_coverage`, `plan.get_summary`, `plan.get_revision`, 現有 `intake.*` | read / session-only / confirmed-write | 通用 Fact 有單筆或小組候選、明確確認、封存、有效期、certainty、來源和 PlanRevision refs；批次內每筆獨立驗證，以單一交易和一個 PlanRevision 原子保存。coverage 回報五欄月度預算字典、候選輸入覆蓋及 Fact 欄位盤點；輸入覆蓋附政策審閱狀態，讀取顯示明示 validity window 是否適用於香港當日，但 freshness 仍為 `not_assessed`；Fact 附欄位解讀和 `calculationStatus: not_mapped`。FinancialDataRequirementPolicy 有版本化合約／coverage evaluator，可按 Fact、FinancialItem 和 BalanceObservation 規則檢查 holistic review 或 Goal category 輸入；registry 暫無已批准政策，因此兩者覆蓋仍為 `not_assessed`，也不等於完整度、計算批准或財務健康。 |
+| FinancialItem 與餘額 | `financial_items.list`, `financial_items.prepare[_batch]`, `financial_items.revise`, `balance_observations.list`, `balance_observations.prepare[_batch]` | read / direct-write | 清楚提供的項目和餘額通過格式、範圍和版本檢查後直接保存；更正追加新版本，保留歷史鏈；餘額要有項目、幣別和日期；不要求用戶標記精確度／信心，不自動總計。`*.confirm` 是舊候選 API 相容入口，不是新 LLM 輸入流程 |
+| 未釐清用途的月度開支 | `cashflow.capture_pending_expenses`, `cashflow.list_pending_expenses`, `/api/cashflow/pending/update`, `/api/cashflow/pending/remove` | direct-write / read / direct-update / remove | 月度支出未說明是預算或已發生實際時，LLM 先逐項保存原標籤與來源；平台從來源解析金額和明示幣別，再問一個預算／實際問題；不以 FinancialFact、未分類總額或資產負債代替。Canvas 可查看、更改或移除；未釐清項目明確排除於預算、實際和計算。用戶答預算後先列出所有 pending captures，再以原 ID／來源批次保存預算；平台沿用已保存金額並原子標記為已整理，不要求重抄。回答實際支出時，仍須符合指定已完成月份的 actual 規則才可保存。 |
+| 分類月度預算與實際盤點 | `cashflow.record_monthly_budget_batch`, `canvas.present_monthly_cashflow_form`, `cashflow.get_monthly_overview` | direct-write / read（explicit user intent；不需第二次確認） | 用戶清楚提供月度預算時，LLM 按原句保存每筆分類和金額；如幣別在原句缺失，只能在緊接的幣別追問後用 currencyClarificationExcerpt 引用用戶的明確補答，平台須核對補答與先前月度預算來源，不能由計劃幣別或無關對話推斷；不合標準分類的支出保留自訂名稱。用戶在 Canvas 填寫時一次提交即保存。預算按生效月延續；實際只接受已結束月份的整月總額、預設最近一個已結束月份，絕不把月中累計當整月實際。逐分類呈現可比較差額，不要求所有分類填滿、不跨幣別或加總作健康判斷。年度預算另依 yearly cadence 保存為 FinancialFact，不攤分至月度現金流；後續若用戶明確回答全部列出的金額使用同一幣別，可沿用原有逐筆來源更新對應預算，不重問金額。 |
+| 通用 FinancialFact 與 coverage | `financial_facts.list`, `financial_facts.prepare[_batch]`, `financial_facts.prepare_retire`, `financial_facts.confirm_retire`, `planning.get_coverage`, `plan.get_summary`, `plan.get_revision`, 現有 `intake.*` | read / direct-write / session-only | 清楚提供的 Fact 經欄位、範圍和版本檢查後直接保存；小批次以單一交易和一個 PlanRevision 原子保存；保留來源與有效期間，未映射 Fact 不進計算。資料值沒有 certainty 輸入或二次確認。只在緊接的廣泛幣別問題後，接受明確涵蓋「全部／以上金額」的 currencyClarificationExcerpt，並按原句與欄位更新相同的 Fact；不從計劃幣別、一般肯定詞或無關對話推斷。封存是用戶主動移除資料的破壞性操作，需確認；舊 `financial_facts.confirm[_batch]` 只作相容，不是新對話流程。coverage 仍不代表完整度、計算批准或財務健康。 |
 | Evidence lookup | `evidence.explain_current_cashflow`, `evidence.trace_item`, `evidence.list_assumptions` | read | 以一個只讀入口解釋現金流結果及來源，並支援 Canvas source links；`evidence.trace_item` 可按已知 ID 查閱 Goal／revision、ReviewSession、ActionItem 和 ProjectionRun，不回傳逐字稿 |
 | Intake | `intake.get_form_schema`, `intake.get_session_draft`, `intake.pause_session_draft`, `intake.resume_session_draft`, `intake.discard_session_draft`, `intake.validate_candidate`, `intake.submit_candidate`, `intake.save_conversation_facts`, `intake.undo_conversation_fact_save` | read / session-only / draft-write / confirmed-write | 由本機 catalog 提供欄位 schema；表格可選。窄範圍對話事實可按明確用戶原句直接追加保存並提供撤回 |
 | Projection | `finance.project_monthly_cashflow`, `finance.project_scenario`, `finance.compare_scenarios`, `projection.list`, `projection.prepare`, `projection.confirm` | analysis / read / draft-write / confirmed-write | 固定 Plan／Goal／FinancialItem revisions、觀察、假設與 coverage；長期 capital policy 未批准，ProjectionRun 保持 insufficient，不產生權威資本數字 |
@@ -45,7 +46,7 @@ type CapabilityDefinition<I, O> = {
 | Actuals | `actuals.prepare_observation`, `actuals.record_observation`, `actuals.correct_observation` | draft-write / confirmed-write | 資料清楚、單一且可更正的新餘額觀察可直接記錄；不清楚的觀察和更正先準備候選，保留舊記錄 |
 | Canvas | `canvas.present_intake_form`, `canvas.show_note`, `canvas.show_chart`, `canvas.show_receipt` | UI event | 請求 native card；同一表格入口可顯示空白或來源核對後的預填內容 |
 
-工具總數保持足夠小，按用途提供能力；不要把每個欄位、每個資料列設成一個工具。Runtime 讓模型根據工具目錄和已收到的結果，逐步選擇下一項工具；一般對話每輪最多呼叫十項，模型完成任務後可提早停止。每輪最多準備一項待用戶核對的改動，避免多張候選卡互相遮蓋；其他讀取和計算可繼續進行。每項工具仍按自己的 revision／snapshot 規則讀取資料。
+工具總數保持足夠小，按用途提供能力；不要把每個欄位、每個資料列設成一個工具。Runtime 讓模型根據工具目錄和已收到的結果，逐步選擇下一項工具；一般對話每輪最多呼叫十項，模型完成任務後可提早停止。需要用戶審閱的策略變更每輪最多準備一項，避免多張候選卡互相遮蓋；一般財務資料按第 7.1 節直接記錄。其他讀取和計算可繼續進行。每項工具仍按自己的 revision／snapshot 規則讀取資料。
 
 Goal、ReviewSession、FinancialItem、FinancialFact、BalanceObservation、ProjectionRun 及 ActionItem 的關鍵資料路徑已有定向合成工程測試；store／backup schema 9→10 migration 亦已覆蓋。這不等同 browser E2E、產品接受或金融政策審批。`*.confirm` 仍受用戶明確確認保護，不交由模型自行完成。既有 `family-budget-v2` 五欄字典仍是有限分析的獨立輸入；新分類月度收支記錄是另一條明確確認的記錄路徑，現有 source changes 尚未行為驗收。完整 Fact 欄位字典、按 Goal 類別的 coverage／readiness 政策和其它計算映射仍是能力缺口。機器可讀欄位見 `docs/v4-rebuild/schemas/financial-planning.schema.json`；金融政策仍須另行審批。
 
@@ -53,7 +54,10 @@ Goal、ReviewSession、FinancialItem、FinancialFact、BalanceObservation、Proj
 
 ### 2.1 長期財務規劃的工具流程（目前 source 行為與缺口）
 
-- 顧問規劃／資料收集行為有版本化 source contract：[planning-advisor-contract.mjs](../../src/advisor/planning-advisor-contract.mjs)（`northstar-advisor-planning-contract@2.4.0`）。Local model 和 ChatGPT plan adapter 共用 `phaseMessages`，不各自複製 onboarding、goal discovery、holistic review、漸進建立財務資料底圖、依用戶自述情境選探索題目、按需收集、回訪、PlanRevision 變更比較、資料 inventory，以及 FinancialItem／餘額／收支 Fact 分開收集的規則。多筆相關項目身份可一併準備及核對；金額仍按餘額 Observation 或 current-flow Fact 分開記錄，模型不得呼叫批次確認能力。Discovery topic catalog `northstar-planning-discovery-topics@1.1.0` 僅用於用戶自述 life-stage／生活變化的對話探索，不是欄位需求或理財政策。這些 advisor 行為不會把欄位 inventory 變成 required-input 政策；requiredness 和 completeness 仍須由批准的資料需求政策定義。GoalRevision、Goal-linked ReviewSession、ActionItem 和 ProjectionRun history 均使用有上限的 cursor；這不等於 live model 對話品質驗收。
+2026-11-22 現行規則：用戶提供的財務數字經基本格式、範圍、來源和版本檢查後直接記錄；平台與 LLM 不要求用戶核實數字、選擇信心等級或再次確認同一資料。缺少的可選欄位留空；保留來源、日期／期間、幣別、家庭範圍及目前實際／預算／情境用途。現況表已保存的 FinancialFact 列可逐筆更改或移除。以下較早記錄中提到財務數字候選、信心分布或逐筆確認的流程均為歷史實作狀態，現行規則以第 7.1 節為準。刪除資料等破壞性操作仍需用戶明確操作。
+
+- 顧問規劃／資料收集行為有版本化 source contract：[planning-advisor-contract.mjs](../../src/advisor/planning-advisor-contract.mjs)（目前 `northstar-advisor-planning-contract@2.13.0`）。Local model 和 ChatGPT plan adapter 共用 `phaseMessages`，不各自複製 onboarding、goal discovery、holistic review、漸進建立財務資料底圖、依用戶自述情境選探索題目、按需收集、回訪、PlanRevision 變更比較、資料 inventory，以及 FinancialItem／餘額／收支 Fact 分開收集的規則。全面規劃期間用戶自述金額屬於對話證據；saved-plan coverage 只描述已保存資料，顧問必須分清「提過但未保存」和「未提供」，保留不同家庭成員的金額，並對未明細項目作聚焦澄清。未分類的月支出總額先作單一候選保留；先確認它是實際支出還是預算，再循序詢問相關類別，禁止模型自行分配、推算類別金額或要求類別總和對平。此行為仍由 LLM 選工具；沒有增加對話分類器或確定性 routing。多筆相關項目身份可一併準備及核對；金額仍按餘額 Observation 或 current-flow Fact 分開記錄，模型不得呼叫批次確認能力。Discovery topic catalog `northstar-planning-discovery-topics@1.1.0` 僅用於用戶自述 life-stage／生活變化的對話探索，不是欄位需求或理財政策。這些 advisor 行為不會把欄位 inventory 變成 required-input 政策；requiredness 和 completeness 仍須由批准的資料需求政策定義。GoalRevision、Goal-linked ReviewSession、ActionItem 和 ProjectionRun history 均使用有上限的 cursor；這不等於 live model 對話品質驗收。
+- 在已開始的全面規劃中，若清楚提供的 current-state 金額不符合窄範圍直接保存條件，LLM 可用 `financial_facts.prepare_batch` 準備一組待核對 Fact。穩定 ID 包括 `as_is_monthly_income_self`、`as_is_monthly_income_partner`、`as_is_cash_on_hand` 和 `as_is_monthly_expenses_total`。保留各人的數值、原有週期和確定程度；未說明的幣別、稅前後、日期、資產項目或家庭範圍留為 null，不能從香港語境或「蚊」「元」推成港幣。Canvas 明示資料未保存且未映射至計算；只有用戶按下確認，既有平台批次保存能力才寫入一個 PlanRevision。未分類月支出不可自動分配至類別，也不要求類別估算相加等於總額。用戶確認是實際或預算後，繼續詢問相關分類，保留候選待確認，不要中止盤點要求用戶先確認 Canvas。這類未登記 Facts 不構成資產餘額、家庭總額、完整度或計算輸入，詳見 [ADR 0010](../adr/0010-as-is-financial-fact-candidates.md)。
 - `planning.get_goals` 回傳 `goalDiscoveryState` 和已保存 Goal 摘要；空清單只表示沒有已保存 Goal。`none_for_now` 必須在用戶明確表達並確認後，才由 `planning.update_goal_discovery_state` 保存。`goals.prepare` 只建立 session-only 候選；用戶核對後 `goals.confirm` 才保存 Goal，後續用 `goals.revise` 追加 GoalRevision。模型不能自行確認或補入未提供的日期、金額、優先度及 Goal 關係。
 - `planning.get_goal_history` 只讀一個本 Plan 已保存 Goal 的版本鏈，預設最新 10 筆、最多 50 筆；較早頁以 `beforeRevisionNumber` 作排他游標。結果按 revision number 由新至舊，包含 current revision 和 page metadata。找不到 Goal 時回 unavailable，不退回逐字稿推測。
 - `planning.get_goal_review_history` 只讀本 Plan 中明確連結指定 Goal 的 ReviewSessions，預設最新 10 次、最多 50 次，按 `startedAt` 由新至舊並以 ID 打破同時間排序；較舊頁需同時傳 `beforeStartedAt` 和 `beforeReviewSessionId`。每次只返回該 Goal 的已確認 revision 摘要、明確連結該 Goal 的決定／接受行動，以及該次 ReviewSession 連結且實際包含該 Goal 的 ProjectionRun 引用；不回傳完整逐字稿、其他 Goal 的決定或財務計算值。只有已完成的 `goal_review`、且唯一連結一個不同 Goal 時，才額外回傳該次用戶已確認的回顧 overview；多 Goal 和其他 review kind 不會把整體摘要歸屬於某一 Goal。每個 session 的 revision／decision／action／Projection 引用最多展示 10 項並附總數，避免單一回訪擴大回應。ActionItem 顯示最新保存狀態及其最後更新時間；不可說成該次歷史回訪當時的狀態。overview 只代表用戶在當次確認的摘要，不證明描述仍然有效或目標已有進展。Goal 不存在時回 unavailable；空歷史只表示沒有已連結檢視，不代表沒有相關對話或現實進度。API `GET /api/goals/:goalId/reviews` 支援相同游標。
@@ -82,7 +86,7 @@ Goal、ReviewSession、FinancialItem、FinancialFact、BalanceObservation、Proj
 
 2026-11-16 ChatGPT 對話同意呈現：對話傳送選項放在 Settings，首次預設開啟並將選擇保留在目前瀏覽器的 local storage。只有 ChatGPT 已連接時，本機 server 才套用已開啟的選項；每次模型請求仍由 server 檢查目前工作階段是否已取得同意。用戶關閉後，server 撤回同意、停止進行中的模型工作並清除暫存對話／來源。此設定不授權其他網站或 North Star 雲端存取；目前產品沒有雲端服務。local-openai-compatible adapter 仍要求每個服務工作階段明確勾選同意。
 
-目前 `finance.project_monthly_cashflow` 回傳平台建立的 typed evidence；其中 `flowEvents` 以固定順序提供所列 current/proposed 月度現金流，包含 signed HKD cents、effective month、source fact、certainty 和單值或 unknown 的 owner/payer。Canvas 表單可讓用戶明確各選一位本機參與者；模型不能設定或推斷責任。這些引用不影響當前彙總金額。source store 會驗證事件 schema、參與者引用和事件總和。Coverage 不完整時沒有 flow events。
+目前 `finance.project_monthly_cashflow` 回傳平台建立的 typed evidence；其中 `flowEvents` 以固定順序提供所列 current/proposed 月度現金流，包含 signed HKD cents、effective month、source fact 和單值或 unknown 的 owner/payer；一般工具回應會省略舊 certainty 欄。Canvas 表單可讓用戶明確各選一位本機參與者；模型不能設定或推斷責任。這些引用不影響當前彙總金額。source store 會驗證事件 schema、參與者引用和事件總和。Coverage 不完整時沒有 flow events。
 
 ### 目前工具目錄（2026-11-19 source snapshot）
 
@@ -150,6 +154,10 @@ Goal、ReviewSession、FinancialItem、FinancialFact、BalanceObservation、Proj
 | `POST /api/cashflow/batch/prepare` | 驗證 1–25 項同類預算或實際候選，綁定目前 PlanRevision，產生 Canvas 核對資料；預算可選生效月，實際只接受香港當月之前已結束月份的完整月總額；不寫入正式資料 |
 | `POST /api/cashflow/batch/confirm` | 以候選 token、expected revision 和明確確認執行原子批次保存；追加收支記錄、receipts 及一個 PlanRevision，更新後回傳該月份 overview |
 | `POST /commands/:id/confirm` | 經 UI 明確確認執行 pending command；檢查 nonce、expiry、expected revision |
+| `GET /api/plans`, `POST /api/plans` | 列出本機計劃摘要；建立一份獨立計劃資料空間 |
+| `PATCH /api/plans/:planId` | 更改計劃名稱；名稱必須唯一，資料版本不變 |
+| `DELETE /api/plans/:planId` | 先輸入完整計劃名稱才永久刪除該計劃資料、記憶及對話；至少保留一份計劃。刪除目前計劃後切換至另一份，並清除舊的模型／Canvas 暫存上下文 |
+| `POST /api/plans/:planId/activate` | 切換目前計劃；拒絕整理工作進行中的切換，並清除上一份計劃的 session-only 上下文 |
 | `GET /plans/:id/summary` | 顯示 coverage、revision 和摘要，不直接 dump raw DB |
 | `GET /api/planning` | 讀取目前 Plan 的 Goal discovery state 與規劃資料 aggregate；只限 active local plan |
 | `GET /api/goals/:goalId/revisions` | 依 revision number 由新至舊讀取指定 Goal 的已確認版本；支援 `limit`（1–50）及 `beforeRevisionNumber` 游標，只限 active local plan |
@@ -176,7 +184,7 @@ Goal、ReviewSession、FinancialItem、FinancialFact、BalanceObservation、Proj
 | `POST /api/memory/:id` | 用戶明確更新目前計劃的 Memory 項目，更新後再次標為用戶確認 |
 | `POST /api/memory/:id/delete` | 用戶明確刪除目前計劃的 Memory 項目 |
 
-API events 是 user-visible operational status，不是 chain-of-thought；不將 SDK raw trace 傳至 browser。每計劃的財務資料、Memory 和 Conversation Collection 分別存於 `northstar-v4.json`、`northstar-memory.json` 和 `northstar-conversations.json`。Memory 只可在模型同意有效時作為不可信的用戶背景傳入，不能成為財務計算輸入；conversation history 僅取 active conversation。自動壓縮摘要尚未啟用，完整 transcript 不改寫。現有 plan backup/restore 只包含財務資料。
+API events 是 user-visible operational status，不是 chain-of-thought；不將 SDK raw trace 傳至 browser。每計劃的財務資料、Memory 和 Conversation Collection 分別存於 `northstar-v4.json`、`northstar-memory.json` 和 `northstar-conversations.json`。Memory 只可在模型同意有效時作為不可信的用戶背景傳入，不能成為財務計算輸入；conversation history 僅取 active conversation。自動壓縮摘要尚未啟用，完整 transcript 不改寫。現有 plan backup/restore 只包含財務資料。Plan CRUD 由本機 workspace 管理；刪除以檔案暫存目錄及原子 index 更新處理，重啟時復原未提交刪除或清除已提交刪除的暫存資料。預設計劃共用 workspace 根目錄，刪除時只移除該計劃的財務、對話及 Memory 檔案，保留本機 ChatGPT 連接資料與計劃 index。
 
 2026-10-18 對話事實寫入契約：`intake.save_conversation_facts` 是窄範圍 `confirmed-write`，其 `explicit-user-intent` 來自用戶在對話提供明確現況資料，不代表模型有通用寫入權。只支援 `monthly_income`, `current_rent`, `monthly_commitments`, `care_education`；不包含提出中的 `target_rent`。每項須含一段可在目前／近期用戶訊息逐字找到的來源、明確家庭範圍、HKD、每月和現況語意，以及通過平台金額 parser 的值。月收入另需明確家庭實收／稅後語意。平台拒絕第三者、假設、含糊家庭／幣別／日期／頻率、沒有用戶原句支持的欄位與衝突覆寫。新事實的月份、owner、payer 均留 null；同值重送回 `already_saved`，不同已存值回 `needs_review`。成功只追加 revision 和 receipt；當時 transcript 不保存在 plan JSON。依產品負責人 2026-11-17 決定，現行實作另將每個計劃的逐字對話保存在獨立本機 conversation JSON。`POST /api/facts/conversation-undo` 帶 receipt ID，catalog 從 trusted active revision 執行 `intake.undo_conversation_fact_save`；僅能撤回仍為最新版且原欄位此前不存在的自動保存，並以新 revision 恢復前態。後續 revision 已變時回 conflict，不能回滾別的更新。
 
@@ -227,21 +235,31 @@ Form schema 由 platform catalog 簽發；model 可以選其中的 subset/reorde
 | Goal 候選與 Goal revision | 是 | 候選只在 session；保存需 confirmed-write | 顯示描述、欄位未知狀態和 revision diff，明確確認 |
 | 更新 `goalDiscoveryState` | 是 | 不可由空 Goal 清單或模型推斷 | 用戶核對狀態後保存；`none_for_now` 必須有明確表達 |
 | 開始／完成 ReviewSession | 是 | 用戶主動開始可建立 review shell；摘要只存 draft | 顯示結構化摘要、決定及下一步並由用戶確認完成 |
-| 新增 FinancialItem | 是 | 只準備候選 | 用戶核對分類、label、幣別、流動性／投資性／抵押分類後確認保存 |
-| 修訂 FinancialItemRevision | 是 | 只準備候選 | 顯示舊／新分類並明確確認；舊版 Projection 不改寫 |
-| 記錄新金融餘額 observation | 是 | 有清楚用戶原句、已知 FinancialItem 和完整日期時可按 actuals 規則保存 | owner/payer 未明確提供則為 null；回傳 receipt 和來源；不匯總未分類項目 |
-| 更正金融餘額 observation | 是 | 只準備更正 | 顯示舊值、新值、觀察日期和 supersedes link 後明確確認 |
+| 新增 FinancialItem | 是 | 清楚項目經格式及分類檢查後直接保存 | 回傳保存結果；分類不清時保留 unclassified 或只問一個必要問題 |
+| 修訂 FinancialItemRevision | 是 | 按用戶明確更正直接追加版本 | 舊版 Projection 不改寫；不要求用戶確認同一項更正兩次 |
+| 記錄新金融餘額 observation | 是 | 有清楚用戶原句、已知 FinancialItem 和必要日期／幣別時直接保存 | owner/payer 未提供則留空；回傳 receipt 和來源；不匯總未分類項目 |
+| 更正金融餘額 observation | 是 | 按用戶明確更正直接追加 observation | 連到被更正 observation；保留舊值，不要求用戶再次核實新數字 |
 | 保存長期 ProjectionRun | 是 | deterministic domain tool 產生不可變分析 vintage | 顯示三項 metric 的 coverage、假設、資料缺項和計算政策狀態；不改 Current facts |
 | session-only note/form | 是 | 是 | 無永久保存提示 |
-| 保存清楚、容易更正的家庭月度事實；新增有日期的現金餘額 | 是 | 有用戶原句且通過欄位、範圍和重覆檢查後直接保存 | 不逐筆要求 Canvas 確認；顯示結果並提供更正／撤回方式 |
+| 保存清楚、容易更正的家庭月度事實；新增有日期的現金餘額 | 是 | 有用戶原句且通過欄位、範圍和版本檢查後直接保存 | 不逐筆要求 Canvas 確認；顯示結果及目前資料檢視 |
 | 記錄一項清楚的本人家庭關係 | 是 | 有當前原句且通過關係、重覆和版本檢查後直接保存 | 不逐筆要求 Canvas 確認；姓名、生日和納入規劃仍未知 |
 | 修改 Current revision | 是 | 僅 candidate/pending command | 顯示 diff 和確認 |
 | 家庭納入／移除、採用 B、Actual 更正、刪除 | 是 | 只準備操作 | 顯示影響並明確確認 |
 | export / import | 是 | 只準備 | 匯出/覆蓋前明確確認；import 先 preview |
 
-### 2026-11-19 batch data entry source note
+### 2026-11-19 batch data entry source note (superseded for new entry)
 
-- `balance_observations.prepare_batch` prepares 1–10 new reported balances for distinct saved asset/liability items, each with its own amount, currency, as-of date, precision, certainty and optional owner/payer. Corrections and unchanged observations remain single-item operations. Confirmation revalidates the PlanRevision and every pinned FinancialItemRevision, writes all observations/receipts in one local transaction and creates one PlanRevision. `POST /api/balance-observations/prepare-batch` and `/confirm-batch` are platform confirmation routes. A synthetic capability-flow test verifies distinct linked items, explicit confirmation, per-item values/source, one PlanRevision, replay idempotency, duplicate-item rejection and stale-revision all-or-nothing behavior (`planning-capabilities` 14/14); Portless HTTP walkthrough verified both batch routes. Canvas confirmation UI validation remains open.
+- Earlier `balance_observations.prepare_batch` behavior used a review candidate and confirmation. New records use direct save after platform format/scope/version checks; user-facing tool inputs omit precision and certainty. The legacy `/prepare-batch` and `/confirm-batch` API pair remains for compatibility and is not exposed as the current LLM data-entry flow.
+
+## 7.1 2026-11-21 財務資料直接記錄更新
+
+本節優先於本文件較早的 FinancialFact／FinancialItem／BalanceObservation／MonthlyCashflowRecord 權限表中，要求用戶先看候選卡再確認保存的流程。模型對已清楚提供的財務資料使用 `financial_facts.prepare[_batch]`、`financial_items.prepare[_batch]`、`balance_observations.prepare[_batch]` 或 `actuals.record_observation`；這些 capability 在通過結構檢查後直接寫入，並回傳保存結果。分類預算與實際由 Canvas 一次提交保存。工具輸入不要求 certainty／precision 標記；日期、幣別、來源、用途、項目和人員範圍仍按記錄類型驗證。
+
+可選欄位沒有說明時使用 null／留白；平台不應因幣別或稅前／稅後口徑尚未說明就拒絕一筆可作現況記錄的金額。若缺失細節會改變用戶要求的計算或資料類型，才追問。清楚的更正使用直接 revision／observation write，不要求再次確認同一數字。Canvas 需要完整或分類輸入時，提交一次便保存；保存後回到資料檢視。舊 `certainty` 欄位仍留在持久化／domain schema 作向後相容與既有政策邊界，不是模型輸入、用戶選項或「已被平台核實」的聲明。
+
+年度旅遊預算使用 `FinancialFact` 欄位 `as_is_annual_travel_budget`，保留 `currency_amount`、年度週期和 budget 用途；沒有說明的幣別為 null。此欄位不轉入只支援月度週期的 `MonthlyCashflowRecord`，也不在保存時換算為月額。完成保存後可補問幣別，不重問已提供的金額。
+
+目標建立／修訂、將情境納入計劃、保存 ProjectionRun、Plan scope、資料還原等改變用戶承諾或策略狀態的操作，仍使用各自明確意圖／用戶操作流程。它們和一般財務數值是否精確是不同控制。
 
 ## 8. Error and idempotency
 
@@ -257,5 +275,6 @@ Tool result 不使用自由文案作成功依據；必須有 typed status 和 co
 
 - 共用 advisor contract 將工作方式整理為理解當前問題、按需逐步建立財務全貌、每月盤點預算與實際、再由平台確定性計算可支持的分析。這是提示及工具選擇規則，不是完成度狀態機；不可將客戶一次訪談假定為已交齊完整資料。
 - 新 `MonthlyCashflowRecord` 支援收入及支出分類。預算按月份生效並向後沿用，未指定時從香港當月起；實際只記在已結束月份，未指定時使用最近一個已結束月，並且只接受該完整日曆月總額。若用戶問當月截至目前的數字，顧問說明口徑不同，詢問是否等月底盤點，不可記成整月實際。Canvas 可按類別填入估算、已確認金額或明確未知，留白不變更；用戶可先建立部分預算，之後在月底或資料更新時補實際。
-- `GET /api/cashflow/overview` 及 `cashflow.get_monthly_overview` 僅對照每一類的預算和實際，確定性計算算術差額，不合併成健康度／完整性判斷。`POST /api/cashflow/batch/prepare` 和 `/confirm` 只在用戶審閱並確認後寫入；每批 1–25 筆原子提交到本機 store。
+- `GET /api/cashflow/overview` 及 `cashflow.get_monthly_overview` 僅對照每一類的預算和實際，確定性計算算術差額，不合併成健康度／完整性判斷。`cashflow.record_monthly_budget_batch` 只接受明確月度預算意圖、可追溯的精確原句、金額和幣別，最多 25 筆，通過平台驗證後直接以一個 revision 原子保存；自訂標籤保留用戶原有類別名稱。`POST /api/cashflow/batch/record` 是 Canvas 單次提交路徑，最多 25 筆。舊 `/prepare` 和 `/confirm` endpoints 保留相容，但不是新對話預算寫入路徑。
 - Store v12 / planning aggregate 1.4.0 加入記錄集合和 PlanRevision 快照引用；v11→v12 migration 不推造舊五欄預算的分類明細。此 source change 尚未 build、typecheck、測試或 Canvas walkthrough；沒有增加金融政策批准，也沒有聲稱 holistic readiness 可評估。
+- 2026-11-22 superseding source note: 金融資料與月度分類現金流使用直接記錄路徑；數字不用標記估算／確認、不要求用戶二次確認。`POST /api/cashflow/batch/record` 是現行表格寫入路徑；舊候選／確認 endpoints 僅作相容。用戶可在現況表更改或移除已記錄的 FinancialFact。舊段落中的 certainty 分布與確認流程不描述目前輸出；持久化相容欄位不出現在一般模型／畫面回應。這次 source update 尚未進行 browser 或 live-model 驗收。

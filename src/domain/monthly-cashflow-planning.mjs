@@ -1,6 +1,33 @@
 import { FINANCIAL_ITEM_CATEGORIES_BY_KIND } from "./financial-planning-taxonomy.mjs";
 
-export const MONTHLY_CASHFLOW_PLANNING_VERSION = "northstar-monthly-cashflow-planning@1.0.0";
+export const MONTHLY_CASHFLOW_PLANNING_VERSION = "northstar-monthly-cashflow-planning@1.1.0";
+
+// Compare only distinct categories. Overlapping custom labels are not additive.
+export function budgetAllocation(overview) {
+  const budgets=overview.rows.filter(row=>row.flowType==="expense" && row.budget).map(row=>row.budget);
+  if(budgets.length<2 || new Set(budgets.map(b=>b.categoryId)).size!==budgets.length ||
+    budgets.some(b=>!b.currency || b.currency!==budgets[0].currency || !/^\d+$/.test(b.amountMinor) ||
+      b.categoryId==="unclassified" || b.categoryId==="other")) return null;
+  budgets.sort((a,b)=>BigInt(a.amountMinor)===BigInt(b.amountMinor)?0:BigInt(a.amountMinor)>BigInt(b.amountMinor)?-1:1);
+  const [first,second]=budgets;
+  return {version:"budget-allocation@1",month:overview.month,recordIds:budgets.map(b=>b.recordId),
+    first:first.categoryId,second:second.categoryId,currency:first.currency,
+    differenceMinor:(BigInt(first.amountMinor)-BigInt(second.amountMinor)).toString()};
+}
+
+export const MONTHLY_CASHFLOW_CATEGORY_SOURCE_TERMS = Object.freeze({
+  income: Object.freeze({
+    salary: ["薪金", "工資", "月薪"], business: ["業務收入", "自僱收入"], rental: ["租金收入", "收租"],
+    investment: ["投資收入", "股息", "利息收入"], benefit: ["津貼", "福利"], other: ["其他收入"], unclassified: ["尚未分類收入"]
+  }),
+  expense: Object.freeze({
+    housing: ["住屋", "租金", "租樓", "租房", "按揭供款"], daily_essentials: ["日常必需", "日常必須", "必需用品"],
+    transport: ["交通"], household: ["家用", "家庭開支", "家居帳單"], childcare: ["育兒", "托兒", "照顧開支", "BB 日常", "BB日常"],
+    education: ["教育", "學費", "課外活動"], travel: ["旅遊", "旅行開支"], insurance: ["保險", "保費"],
+    tax: ["稅項", "稅款"], debt_repayment: ["債務還款", "貸款供款", "信用卡還款", "還款"], healthcare: ["醫療", "健康開支"],
+    subscriptions: ["訂閱", "通訊費"], other: ["其他開支"], unclassified: ["尚未分類開支"]
+  })
+});
 
 const FLOW_CATEGORIES = Object.freeze({
   income: Object.freeze([
@@ -65,7 +92,9 @@ export function isMonthlyCashflowCategory(flowType, categoryId) {
 export function validMonthlyCashflowRecord(value, planId) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const keys = ["recordId", "planId", "recordKind", "flowType", "categoryId", "month", "amountMinor", "currency", "certainty", "source", "sourceRef", "sourceLabel", "status", "supersedesRecordId", "recordedAt", "reviewedAt"];
-  if (Object.keys(value).length !== keys.length || keys.some((key) => !Object.hasOwn(value, key))) return false;
+  const hasCustomLabel = Object.hasOwn(value, "customLabel");
+  if (Object.keys(value).length !== keys.length + Number(hasCustomLabel) || keys.some((key) => !Object.hasOwn(value, key)) ||
+      (hasCustomLabel && !(value.customLabel === null || validText(value.customLabel, 80)))) return false;
   return validText(value.recordId, 160) && value.planId === planId &&
     ["budget", "actual"].includes(value.recordKind) && ["income", "expense"].includes(value.flowType) &&
     isMonthlyCashflowCategory(value.flowType, value.categoryId) && isMonth(value.month) &&
@@ -74,7 +103,7 @@ export function validMonthlyCashflowRecord(value, planId) {
     ["confirmed", "estimate", "unknown"].includes(value.certainty) &&
     ((value.certainty === "unknown") === (value.amountMinor === null)) && SOURCE_IDS.has(value.source) &&
     (value.sourceRef === null || validText(value.sourceRef, 180)) && validText(value.sourceLabel, 200) &&
-    ["saved", "superseded"].includes(value.status) &&
+    ["saved", "superseded", "removed"].includes(value.status) &&
     (value.supersedesRecordId === null || validText(value.supersedesRecordId, 160)) &&
     typeof value.recordedAt === "string" && Number.isFinite(Date.parse(value.recordedAt)) &&
     typeof value.reviewedAt === "string" && Number.isFinite(Date.parse(value.reviewedAt));
@@ -86,7 +115,7 @@ export function snapshotMonthlyCashflowRecordIds(records = [], asOfTimestamp = n
   const supersededAtSnapshot = new Set(eligible
     .filter((record) => record.supersedesRecordId && eligibleIds.has(record.supersedesRecordId))
     .map((record) => record.supersedesRecordId));
-  return eligible.filter((record) => !supersededAtSnapshot.has(record.recordId))
+  return eligible.filter((record) => !supersededAtSnapshot.has(record.recordId) && record.status !== "removed")
     .map((record) => record.recordId).sort();
 }
 
@@ -98,10 +127,13 @@ function stateOf(record) {
 function presentRecord(record) {
   return record ? {
     recordId: record.recordId,
+    recordKind: record.recordKind,
+    flowType: record.flowType,
+    categoryId: record.categoryId,
     month: record.month,
     amountMinor: record.amountMinor,
     currency: record.currency,
-    certainty: record.certainty,
+    customLabel: record.customLabel ?? null,
     sourceLabel: record.sourceLabel,
     recordedAt: record.recordedAt
   } : null;
@@ -117,8 +149,15 @@ export function buildMonthlyCashflowOverview(records = [], month, revisionId = n
   const active = records.filter((record) => record.status === "saved");
   const budgetByCategory = new Map();
   const actualByCategory = new Map();
+  const recordedLabelsByCategory = new Map();
   for (const record of active) {
-    const key = record.flowType + ":" + record.categoryId;
+    const categoryKey = record.flowType + ":" + record.categoryId;
+    const key = categoryKey + ":" + (record.customLabel ?? "");
+    if (record.recordKind === "budget" && record.month <= month || record.recordKind === "actual" && record.month === month) {
+      const labels = recordedLabelsByCategory.get(categoryKey) ?? new Set();
+      labels.add(record.customLabel ?? "");
+      recordedLabelsByCategory.set(categoryKey, labels);
+    }
     if (record.recordKind === "budget" && record.month <= month) {
       const current = budgetByCategory.get(key);
       if (!current || record.month > current.month || (record.month === current.month && record.recordedAt > current.recordedAt)) budgetByCategory.set(key, record);
@@ -128,8 +167,11 @@ export function buildMonthlyCashflowOverview(records = [], month, revisionId = n
       if (!current || record.recordedAt > current.recordedAt) actualByCategory.set(key, record);
     }
   }
-  const rows = Object.entries(FLOW_CATEGORIES).flatMap(([flowType, categories]) => categories.map((category) => {
-    const key = flowType + ":" + category.id;
+  const rows = Object.entries(FLOW_CATEGORIES).flatMap(([flowType, categories]) => categories.flatMap((category) => {
+    const categoryKey = flowType + ":" + category.id;
+    const labels = [...(recordedLabelsByCategory.get(categoryKey) ?? new Set([""]))];
+    return labels.map((customLabel) => {
+    const key = categoryKey + ":" + customLabel;
     const budgetRecord = budgetByCategory.get(key) ?? null;
     const actualRecord = actualByCategory.get(key) ?? null;
     const canCompare = budgetRecord?.amountMinor !== null && budgetRecord?.amountMinor !== undefined &&
@@ -138,7 +180,8 @@ export function buildMonthlyCashflowOverview(records = [], month, revisionId = n
     return {
       flowType,
       categoryId: category.id,
-      label: category.label,
+      label: customLabel || category.label,
+      categoryLabel: category.label,
       meaning: category.meaning,
       budgetStatus: stateOf(budgetRecord),
       budget: presentRecord(budgetRecord),
@@ -147,6 +190,7 @@ export function buildMonthlyCashflowOverview(records = [], month, revisionId = n
       varianceMinor,
       varianceStatus: varianceMinor === null ? "not_comparable" : varianceMinor === "0" ? "on_budget" : BigInt(varianceMinor) > 0n ? "above_budget" : "below_budget"
     };
+  });
   }));
   const recordedRows = rows.filter((row) => row.budget || row.actual);
   return {

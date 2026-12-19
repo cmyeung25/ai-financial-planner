@@ -1,4 +1,5 @@
 import { FINANCIAL_TOOLKIT_PACKAGES } from "../domain/financial-toolkit-analysis.mjs";
+import { MONTHLY_CASHFLOW_CATEGORY_IDS_BY_KIND } from "../domain/monthly-cashflow-planning.mjs";
 import {
   FINANCIAL_ITEM_CATEGORY_IDS,
   FINANCIAL_ITEM_CATEGORIES_BY_KIND,
@@ -18,7 +19,6 @@ const BUDGET_VALUE_SCHEMA = {
   type: "object", additionalProperties: false,
   properties: {
     amount: { type: "string", maxLength: 30 },
-    certainty: { type: "string", enum: ["confirmed", "estimate"] },
     status: { type: "string", enum: ["unknown"] },
     effectiveMonth: { type: ["string", "null"], pattern: "^\\d{4}-(0[1-9]|1[0-2])$" },
     ownerId: { type: ["string", "null"], maxLength: 120 },
@@ -53,19 +53,21 @@ const FINANCIAL_FACT_PROPERTIES = Object.freeze({
   unit: { type: "string", minLength: 1, maxLength: 160 },
   currency: { type: ["string", "null"], pattern: "^[A-Z]{3}$" },
   cadence: { type: ["string", "null"], enum: ["one_time", "weekly", "monthly", "quarterly", "yearly", null] },
-  certainty: { type: "string", enum: ["confirmed", "estimate", "assumption", "unknown"] },
-  temporalBasis: { type: "string", minLength: 1, maxLength: 160 },
-  validFrom: { type: ["string", "null"], pattern: "^\\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\\d|3[01]))?$" },
+  temporalBasis: { type: "string", minLength: 1, maxLength: 160, description: "For a fact stated as the user's present situation, use current-state. Do not label a past or future value current." },
+  validFrom: { type: ["string", "null"], pattern: "^\\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\\d|3[01]))?$", description: "For supported as-is current-state facts, use null when the user speaks in present tense; the platform records today's Hong Kong date. Preserve a date or period the user explicitly stated for historical facts." },
   validTo: { type: ["string", "null"], pattern: "^\\d{4}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\\d|3[01]))?$" },
   ownerId: { type: ["string", "null"], maxLength: 160 },
   payerId: { type: ["string", "null"], maxLength: 160 }
 });
 const FINANCIAL_FACT_REQUIRED = Object.freeze(Object.keys(FINANCIAL_FACT_PROPERTIES));
+const FINANCIAL_FACT_SOURCE_PROPERTY = Object.freeze({
+  sourceExcerpt: { type: "string", minLength: 1, maxLength: 500, description: "Copy the exact user text that supports this value. The platform verifies it against the current conversation and does not store the excerpt in the financial record. Omit only when the platform can match this amount to one unique source clause." }
+});
 
 function financialFactInputSchema() {
   return {
     type: "object", additionalProperties: false, required: [...FINANCIAL_FACT_REQUIRED],
-    properties: structuredClone(FINANCIAL_FACT_PROPERTIES)
+    properties: { ...structuredClone(FINANCIAL_FACT_PROPERTIES), ...structuredClone(FINANCIAL_FACT_SOURCE_PROPERTY) }
   };
 }
 
@@ -90,14 +92,12 @@ function financialItemInputSchema() {
 function balanceObservationBatchInputSchema() {
   return {
     type: "object", additionalProperties: false,
-    required: ["financialItemId", "amountMinor", "currency", "asOfDate", "precision", "certainty", "ownerId", "payerId"],
+    required: ["financialItemId", "amountMinor", "currency", "asOfDate", "ownerId", "payerId"],
     properties: {
       financialItemId: { type: "string", minLength: 1, maxLength: 160 },
       amountMinor: { type: "string", pattern: "^(0|[1-9][0-9]*)$" },
       currency: { type: "string", pattern: "^[A-Z]{3}$" },
-      asOfDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
-      precision: { type: "string", enum: ["exact", "rounded", "approximate"] },
-      certainty: { type: "string", enum: ["confirmed", "estimate", "assumption"] },
+      asOfDate: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "Use null for an explicitly present-tense current balance (for example 目前／現在); the platform stamps today's Hong Kong date. For a historical balance, pass only the date the user stated." },
       ownerId: { type: ["string", "null"], maxLength: 160 },
       payerId: { type: ["string", "null"], maxLength: 160 }
     }
@@ -133,7 +133,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "canvas.present_intake_form",
-      description: "Show the approved household monthly budget form when the user clearly asks to enter or edit monthly income, rent, regular expenses, or childcare and education costs, or when the user has a specific analysis goal and chooses to fill several missing values together. If they ask what information is needed, explain the relevant inputs in chat first; do not open a form just to list them. If no supported amount is available and the user only asks whether an unknown field can stay blank or says they will provide values later, answer in chat instead of opening an empty form. Open an empty form only when the user clearly asks to start entering data now. This form is for recurring monthly cashflow, not a dated cash-balance observation. If the user only describes a worry or has not said what decision they want, ask one short question in chat. For a simple saved-data question, answer with the coverage query first. Prefill only exact supported values from the user's current or earlier messages; each sourceExcerpt must be an exact, continuous quote. Keep enough nearby wording to identify the field and copy any words between the field and amount. For example, for a quoted new-home asking rent, include the exact phrase \"月租開價\"; do not replace it with your own wording. The form remains an unsaved draft.",
+      description: "Show the approved household monthly budget form when the user clearly asks to enter or edit recurring monthly income, rent, regular expenses, or childcare and education costs, or chooses to fill several relevant values together. If they ask what information is needed, explain the relevant inputs in chat first; do not open a form just to list them. Open an empty form only when the user clearly asks to start entering data now. This form is for recurring monthly cashflow, not a dated cash-balance observation. If the user only describes a worry or has not said what decision they want, ask one short question in chat. For a simple saved-data question, answer with the coverage query first. Prefill exact supported values from the user's current or earlier messages; each sourceExcerpt must be an exact, continuous quote. Keep nearby wording that identifies the field. A single deliberate form submission records the entered values; never ask the user to review or confirm the same figures again.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -161,7 +161,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "canvas.present_actual_observation_form",
-      description: "Show the approved cash-balance form only when the user wants to enter or update a specific cash balance for a specific date. This is not for monthly cashflow, rent affordability, or recurring budget expenses; use the household monthly budget form for those. It replaces the current Canvas form, so do not open it after another input form was shown in the same turn. Do not guess a missing date, account label, amount, or certainty.",
+      description: "Show the approved cash-balance form only when the user wants to enter or update a specific cash balance for a specific date. This is not for monthly cashflow, rent affordability, or recurring budget expenses; use the household monthly budget form for those. It replaces the current Canvas form, so do not open it after another input form was shown in the same turn. Do not guess a missing date, account label, amount, or account scope. A single submit records the amount without a second review step.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -176,7 +176,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "canvas.present_monthly_cashflow_form",
-      description: "Open the categorized monthly budget or actuals form when the user clearly wants to build or update their household budget, record a completed month's realized income and spending, or continue an agreed financial review. Budgets are planned amounts effective from the selected month; actuals are totals for the full calendar month, never month-to-date totals. They remain separate and are compared category by category. Income IDs are salary, business, rental, investment, benefit, other, unclassified. Expense IDs are housing, daily_essentials, transport, household, childcare, education, travel, insurance, tax, debt_repayment, healthcare, subscriptions, other, unclassified. Explain briefly why a broad financial picture helps ongoing financial planning, but let the user start with relevant categories, leave others untouched, or mark a value unknown. Never imply every category is required. Do not use this for balances on a particular date. Amounts use the active Plan currency. If the user's exact conversation wording clearly names one category and one amount (or explicitly says it is unknown), prefill that field with a short exact sourceExcerpt; do not infer a category or certainty, and do not prefill hypothetical values as current actuals. The form is an unsaved draft and requires review and explicit confirmation before saving. Default a budget to the current Hong Kong month; default actuals to the last completed month. If the user asks for a current-month-to-date total, explain that it cannot be compared with a full-month budget and ask whether to wait until month-end; do not pass that amount as a full-month actual.",
+      description: "Open the categorized monthly budget or actuals form only when the user asks to enter or edit values in a form, or has not yet provided exact values to save. If the user already supplied a list of exact monthly budget amounts, save those values directly with cashflow.record_monthly_budget_batch; do not open a blank form. Budgets are planned amounts effective from the selected month; actuals are totals for the full calendar month, never month-to-date totals. They remain separate and are compared category by category. Income IDs are salary, business, rental, investment, benefit, other, unclassified. Expense IDs are housing, daily_essentials, transport, household, childcare, education, travel, insurance, tax, debt_repayment, healthcare, subscriptions, other, unclassified. Let the user start with relevant categories and leave other fields blank; never imply every category is required. Do not use this for balances on a particular date. Amounts use the active Plan currency. Prefill a category only when the user's exact words clearly identify it and its amount; do not infer categories or pass hypothetical values into actuals. One form submission records the filled values; no second review or confirmation is required. Default a budget to the current Hong Kong month and actuals to the last completed month. If the user asks for a current-month-to-date total, explain that it cannot be compared with a full-month budget and ask whether to wait until month-end.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -188,12 +188,11 @@ export const MODEL_TOOLS = [
             type: "array", maxItems: 25,
             items: {
               type: "object", additionalProperties: false,
-              required: ["flowType", "categoryId", "amount", "certainty", "sourceExcerpt"],
+              required: ["flowType", "categoryId", "amount", "sourceExcerpt"],
               properties: {
                 flowType: { type: "string", enum: ["income", "expense"] },
                 categoryId: { type: "string", enum: ["salary", "business", "rental", "investment", "benefit", "housing", "daily_essentials", "transport", "household", "childcare", "education", "travel", "insurance", "tax", "debt_repayment", "healthcare", "subscriptions", "other", "unclassified"] },
                 amount: { type: ["string", "null"], maxLength: 30 },
-                certainty: { type: "string", enum: ["confirmed", "estimate", "unknown"] },
                 sourceExcerpt: { type: "string", minLength: 1, maxLength: 120 }
               }
             }
@@ -260,7 +259,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "intake.update_session_draft",
-      description: "Use only when the user explicitly corrects a value already shown in an open Canvas budget form, or clearly marks that form field as unknown. Do not use this to save newly shared facts, to restate that a value is an estimate, or when no form value needs changing. For a provided value, include status=provided, the full HKD amount as a plain string such as \"27000\", and certainty. For unknown, use status=unknown and set amount and certainty to null. Quote the exact user words in sourceExcerpt, including enough nearby wording to identify the field and amount or unknown status. Never save the plan.",
+      description: "Use only when the user explicitly corrects a value already shown in an open Canvas budget form, or clearly says that field has no value to enter. Do not use this to save newly shared facts, or when no form value needs changing. For a provided value, include status=provided and the full HKD amount as a plain string such as \"27000\". For an explicitly unknown value, use status=unknown and set amount to null. Quote the exact user words in sourceExcerpt, including enough nearby wording to identify the field and amount or missing value. Never save the plan.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -274,44 +273,12 @@ export const MODEL_TOOLS = [
             items: {
               type: "object",
               additionalProperties: false,
-              required: ["fieldId", "status", "amount", "certainty", "sourceExcerpt"],
+              required: ["fieldId", "status", "amount", "sourceExcerpt"],
               properties: {
                 fieldId: { type: "string", enum: ["monthly_income", "current_rent", "target_rent", "monthly_commitments", "care_education"] },
                 status: { type: "string", enum: ["provided", "unknown"] },
                 amount: { type: ["string", "null"], maxLength: 30, description: "Plain HKD amount in dollars, for example 27000. Use null only when status is unknown." },
-                certainty: { type: ["string", "null"], enum: ["confirmed", "estimate", null], description: "Use confirmed or estimate for a provided value; use null when status is unknown." },
                 sourceExcerpt: { type: "string", maxLength: 100, description: "Exact user wording that identifies the field and amount, or clearly says that the field is unknown. Do not pass the amount alone." }
-              }
-            }
-          }
-        }
-      }
-    }
-  },
-  {
-    type: "function",
-    function: {
-      name: "intake.save_conversation_facts",
-      description: "Save clear HKD monthly facts from this conversation to the current plan only when the user's intent is to keep them as part of the ongoing household plan or they ask you to record them. A clear number alone is not a reason to save it. Never call this tool when the current message says not to save or only use the information for this time. When the user gives figures for a one-time affordability question, quote review, comparison, or temporary analysis, keep them in chat or an unsaved Canvas draft unless they also want the plan updated; keep estimates and proposed costs temporary when their lasting use is unclear. For each sourceExcerpt, copy one exact, continuous piece of the user's message: do not rewrite it or skip words between the field name, HKD currency marker, and amount. Each excerpt must contain exactly one amount; keep neighboring clauses with other amounts out. For income, the source must clearly say it is household or combined income and is after tax or take-home pay; if it only states one person's salary, ask whether it is personal or household income and do not call this tool. Pass each amount in HKD dollars as a plain string such as \"87000\"; do not convert it to cents. Include clear facts in one call, up to five fields. A proposed new monthly rent may be saved only when the user explicitly asks in the current message to add that estimate to the plan; include intentExcerpt as an exact quote from that current request. Do not save a proposed rent merely because the user mentioned it for a one-time what-if or comparison; for that, keep it in a Canvas draft or temporary scenario. For other fields intentExcerpt may be omitted. Do not save third-party, unclear, or dated facts, and never overwrite a different saved value.",
-      parameters: {
-        type: "object",
-        additionalProperties: false,
-        required: ["updates"],
-        properties: {
-          updates: {
-            type: "array",
-            minItems: 1,
-            maxItems: 5,
-            items: {
-              type: "object",
-              additionalProperties: false,
-              required: ["fieldId", "amount", "certainty", "sourceExcerpt"],
-              properties: {
-                fieldId: { type: "string", enum: ["monthly_income", "current_rent", "target_rent", "monthly_commitments", "care_education"] },
-                amount: { type: "string", minLength: 1, maxLength: 30, description: "Plain HKD amount in dollars, for example 87000. The platform converts it to cents." },
-                certainty: { type: "string", enum: ["confirmed", "estimate"] },
-                sourceExcerpt: { type: "string", maxLength: 100, description: "One exact continuous excerpt with the field, an HKD currency marker, and exactly one amount. Do not include adjacent clauses that contain other amounts." },
-                intentExcerpt: { type: "string", maxLength: 200, description: "For target_rent only: an exact excerpt from the current user message that explicitly asks to save the proposed rent to this plan. Omit for other fields." }
               }
             }
           }
@@ -415,8 +382,115 @@ export const MODEL_TOOLS = [
   {
     type: "function",
     function: {
+      name: "cashflow.capture_pending_expenses",
+      description: "Capture each genuinely new, clearly named monthly expense when it is not yet clear whether it is a planned budget or completed actual spending. Keep one item per source line and preserve its exact label and source excerpt. The platform parses the amount and any explicitly stated currency from that excerpt; do not send a separate amount or invent currency. On later turns, read cashflow.list_pending_expenses before capturing. If the user repeats or rephrases an existing line to clarify amount, currency, period, purpose or scope, continue with the existing capture and scope IDs rather than creating another. If the same source arrives in a new message and it is unclear whether it refers to an existing item or a distinct transaction, leave it unresolved and ask one focused question. Pending items are not budgets, actuals, or calculation inputs. After a genuinely new capture, open a scope using the returned IDs. Then prepare the question to display. On the answer, resolve only the scoped items with cashflow.resolve_expense_purpose_scope; that tool handles budgets, actuals, mixed answers and currency-only replies. Do not use the legacy budget-only tool for pending captures. Never omit an amount because its type is unclear.",
+      parameters: {
+        type: "object", additionalProperties: false, required: ["items"], properties: {
+          items: { type: "array", minItems: 1, maxItems: 25, items: {
+            type: "object", additionalProperties: false, required: ["label", "sourceExcerpt"], properties: {
+              label: { type: "string", minLength: 1, maxLength: 120 },
+              sourceExcerpt: { type: "string", minLength: 1, maxLength: 320 }
+            }
+          } }
+        }
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "cashflow.list_pending_expenses",
+      description: "Read current-conversation pending monthly expense captures and their open or most recent resolved purpose scopes. Use returned capture IDs and scope IDs when the user answers, corrects, or resumes a clarification; resolved items may be reopened only to correct their existing classification. Pending items are not budgets, actuals, or calculation inputs.",
+      parameters: { type: "object", additionalProperties: false, properties: {}, required: [] }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "cashflow.open_expense_purpose_scope",
+      description: "Open a traceable budget-versus-actual clarification for the exact pending expense capture IDs you intend to ask about. Use only IDs returned by cashflow.capture_pending_expenses or cashflow.list_pending_expenses. The platform binds the scope to this user message and current capture versions. Before your final reply asks about this scope, call cashflow.prepare_expense_purpose_followup with this exact scope ID and the exact question wording that will appear in your final reply. Do not classify or save anything in this tool. Unknown or ambiguous item references must stay outside the scope.",
+      parameters: { type: "object", additionalProperties: false, required: ["captureIds"], properties: {
+        captureIds: { type: "array", minItems: 1, maxItems: 25, uniqueItems: true, items: { type: "string", minLength: 1, maxLength: 160 } }
+      } }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "cashflow.prepare_expense_purpose_followup",
+      description: "Prepare one natural-language question for an existing unresolved expense-purpose scope. Use its exact scopeId and write the actual question text you want the user to see. A successful preparation grants no write permission; the scope can be resolved only after the platform appends and links an assistant message to it. Call this after opening a scope and whenever an answer leaves a real blocker. It does not change financial records.",
+      parameters: { type: "object", additionalProperties: false, required: ["scopeId", "questionText"], properties: {
+        scopeId: { type: "string", minLength: 1, maxLength: 160 },
+        questionText: { type: "string", minLength: 8, maxLength: 240 }
+      } }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "cashflow.resolve_expense_purpose_scope",
+      description: "Resolve one existing expense clarification scope using your understanding of the user's current answer and full conversation context. Include each item whose meaning is clear; use purpose=null when the user only clarifies currency or the purpose remains unclear. currencyExcerpt must be an exact span from the current user message and is used only to update that capture's currency. Use the exact capture IDs and scope ID returned by the platform. The platform restricts writes to current scope/version, preserves original amount and label, prevents duplicate active records, and saves budget/actual records separately. If a currency is still unknown, purpose stays pending and the tool reports the exact rows that need currency. Do not resolve unrelated or stale items; do not infer from a previous question when the current answer changes topic.",
+      parameters: { type: "object", additionalProperties: false, required: ["scopeId", "items"], properties: {
+        scopeId: { type: "string", minLength: 1, maxLength: 160 },
+        items: { type: "array", minItems: 1, maxItems: 25, items: {
+          type: "object", additionalProperties: false, required: ["captureId", "purpose", "categoryId", "currencyExcerpt"], properties: {
+            captureId: { type: "string", minLength: 1, maxLength: 160 },
+            purpose: { type: ["string", "null"], enum: ["budget", "actual", null] },
+            categoryId: { type: ["string", "null"], enum: ["housing", "daily_essentials", "transport", "household", "childcare", "education", "travel", "insurance", "tax", "debt_repayment", "healthcare", "subscriptions", "other", "unclassified", null] },
+            currencyExcerpt: { type: ["string", "null"], minLength: 1, maxLength: 120 }
+          }
+        } }
+      } }
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "cashflow.record_monthly_actual",
+      description: "Record one explicit HKD monthly expense total for a finished month. Copy the complete current declaration including month and amount in sourceExcerpt. Never use for quotes, single purchases, corrections, hypothetical amounts, budgets or pending scopes. Address any accompanying advice separately.",
+      parameters: {type:"object",additionalProperties:false,required:["month","categoryId","sourceExcerpt"],properties:{
+        month:{type:"string",description:"YYYY-MM"},categoryId:{type:"string",enum:MONTHLY_CASHFLOW_CATEGORY_IDS_BY_KIND.expense},
+        sourceExcerpt:{type:"string",minLength:1,maxLength:320}
+      }}
+    }
+  },
+  {
+    type: "function",
+    function: {
+      name: "cashflow.record_monthly_budget_batch",
+      description: "Save explicit categorized monthly budgets when the user states them directly in the current request. For any existing pending expense capture, do not resolve or save it with this legacy budget-only tool; first read its scope and use cashflow.resolve_expense_purpose_scope, which supports both budgets and actuals. Copy each exact sourceExcerpt, omit amount, and reuse the stored amount parsed from that excerpt. Preserve each named line as its own customLabel when needed. When the user answers the immediately preceding currency question, reuse its exact text in currencyClarificationExcerpt. If these explicit budget amounts omit currency, bind the immediately preceding currency question to currencyClarificationExcerpt. Use only for a clear planned budget, never actual spending or a hypothetical. Do not ask users to re-enter saved amounts or confirm successful saving. Annual travel is a separate yearly FinancialFact.",
+      parameters: {
+        type: "object",
+        additionalProperties: false,
+        required: ["entries"],
+        properties: {
+          currencyClarificationExcerpt: { type: "string", minLength: 1, maxLength: 120 },
+          sharedCurrencyExcerpt: { type: "string", minLength: 1, maxLength: 160 },
+          purposeClarificationExcerpt: { type: "string", minLength: 1, maxLength: 160 },
+          entries: {
+            type: "array", minItems: 1, maxItems: 25,
+            items: {
+              type: "object", additionalProperties: false,
+              required: ["flowType", "categoryId", "customLabel", "sourceExcerpt"],
+              properties: {
+                flowType: { type: "string", enum: ["expense"] },
+                categoryId: { type: "string", enum: ["housing", "daily_essentials", "transport", "household", "childcare", "education", "travel", "insurance", "tax", "debt_repayment", "healthcare", "subscriptions", "other", "unclassified"] },
+                customLabel: { type: ["string", "null"], maxLength: 80 },
+                amount: { type: "string", maxLength: 30, description: "Optional legacy field; platform derives the authoritative amount from sourceExcerpt. Omit this when resolving a saved pending capture." },
+                sourceExcerpt: { type: "string", minLength: 1, maxLength: 320 },
+                captureId: { type: "string", minLength: 1, maxLength: 160 }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    type: "function",
+    function: {
       name: "planning.get_coverage",
-      description: "Use when the user asks what monthly budget fields or financial profile records exist, what is missing, or whether data is ready for an analysis. This returns the versioned five-field monthly-budget dictionary, required-input coverage for that narrow budget candidate only, and an inventory of saved generic facts/items/observations. The registeredFinancialFactFieldInventory shows each registered field's saved generic FinancialFact state (recorded, explicitly_unknown, mixed, not_recorded, or scenario_only) without exposing amounts; it describes only planning.financialFacts, while monthly budget candidate values are reported separately. Neither dictionary is a holistic checklist; inventory state alone must not trigger data collection. The item inventory groups active items by kind/category and shows whether each has a compatible linked BalanceObservation or current-flow Fact; this is record presence, not a missing-data checklist. Budget-candidate requirements are not a holistic financial-profile checklist. Declared validity periods are compared with the Hong Kong as-of date; source freshness remains not_assessed without a field-specific policy. Candidate input coverage is not finance approval or recommendation readiness. Facts outside all registered financial dictionaries are marked unregistered. Holistic profile completeness is not_assessed, and its separate inputRequirementCoverage only uses registered selectors in an approved holistic_review policy. Holistic and per-goal FinancialFact, FinancialItem and BalanceObservation coverage use a unique, effective, approved policy bound to the relevant field dictionary and applicable jurisdiction; this build has no approved policy instances. A latest BalanceObservation does not establish freshness. Even when required inputs are covered, calculation readiness is separate. Do not infer readiness from record counts. Use plan.get_assets_liabilities to inspect saved item labels, classifications and balance observations. Use plan.get_revision for exact saved budget values or certainty. Do not use for a one-time Canvas analysis or temporary scenario already discussed. Do not infer household completeness, financial health or totals; show not-recorded separately from zero.",
+      description: "Use when the user asks what monthly budget fields or financial profile records exist, what is missing, or whether data is ready for an analysis. This returns the versioned five-field monthly-budget dictionary, required-input coverage for that narrow budget candidate only, and an inventory of saved generic facts/items/observations. The registeredFinancialFactFieldInventory shows each registered field's saved generic FinancialFact state (recorded, explicitly_unknown, mixed, not_recorded, or scenario_only) without exposing amounts; it describes only planning.financialFacts, while monthly budget candidate values are reported separately. Neither dictionary is a holistic checklist; inventory state alone must not trigger data collection. The item inventory groups active items by kind/category and shows whether each has a compatible linked BalanceObservation or current-flow Fact; this is record presence, not a missing-data checklist. Budget-candidate requirements are not a holistic financial-profile checklist. Declared validity periods are compared with the Hong Kong as-of date; source freshness remains not_assessed without a field-specific policy. Candidate input coverage is not finance approval or recommendation readiness. Facts outside all registered financial dictionaries are marked unregistered. Holistic profile completeness is not_assessed, and its separate inputRequirementCoverage only uses registered selectors in an approved holistic_review policy. Holistic and per-goal FinancialFact, FinancialItem and BalanceObservation coverage use a unique, effective, approved policy bound to the relevant field dictionary and applicable jurisdiction; this build has no approved policy instances. A latest BalanceObservation does not establish freshness. Even when required inputs are covered, calculation readiness is separate. Do not infer readiness from record counts. Use plan.get_assets_liabilities to inspect saved item labels, classifications and balance observations. Use plan.get_revision for exact saved budget values and their source. Do not use for a one-time Canvas analysis or temporary scenario already discussed. Do not infer household completeness, financial health or totals; show not-recorded separately from zero.",
       parameters: { type: "object", additionalProperties: false, properties: {}, required: [] }
     }
   },
@@ -643,7 +717,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "financial_facts.list",
-      description: "Read current user-confirmed general financial facts, including certainty, declared validity period compared with the Hong Kong as-of date, and field interpretation. Period status does not assess source freshness. The monthly-budget and financial-item dictionaries label their registered fields; other fieldIds are unregistered and every generic fact is marked calculation not_mapped. Unknown values remain unknown. Do not infer completeness or calculate authoritative totals from these records.",
+      description: "Read financial facts the user has provided, their declared validity period compared with the Hong Kong as-of date, and field interpretation. Period status does not assess source freshness. The monthly-budget and financial-item dictionaries label their registered fields; other fieldIds are unregistered and every generic fact is marked calculation not_mapped. Missing values remain missing. Do not infer completeness or calculate authoritative totals from these records.",
       parameters: { type: "object", additionalProperties: false, properties: {
         fieldId: { type: "string", minLength: 1, maxLength: 160 }, limit: { type: "integer", minimum: 1, maximum: 100 }
       }, required: [] }
@@ -652,19 +726,39 @@ export const MODEL_TOOLS = [
   {
     type: "function",
     function: {
+      name: "financial_facts.set_expense_total_purpose",
+      description: "Record whether the previously saved uncategorized monthly expense total is a budget or typical actual spending, only when the user answers the immediately preceding question about that total. The platform preserves its amount and validates the current answer. Never infer or split a total.",
+      parameters: { type: "object", additionalProperties: false, required: ["purpose", "sourceExcerpt"], properties: {
+        purpose: { type: "string", enum: ["budget", "actual"] },
+        sourceExcerpt: { type: "string", minLength: 1, maxLength: 160 }
+      } }
+    }
+  },
+  {
+    type: "function",
+    function: {
       name: "financial_facts.prepare",
-      description: "Prepare one user-provided financial fact for review. Preserve whether it is confirmed, estimated, an assumption or explicitly unknown, and preserve its unit, currency, cadence, effective period, subject and linked financial item. For a registered field, match its definition exactly; a scenario-only field cannot be stored as a current fact. For one income or expense item, use fieldId current_flow_amount, link its financialItemId, and preserve the user-provided currency and cadence; this field does not apply to asset or liability balances. The candidate response includes any known dictionary definition; unregistered fieldIds stay unregistered, and generic Facts are not mapped to calculations or Projections. The candidate is session-only until the user reviews and confirms it; never invent a value or turn an unknown into zero.",
-      parameters: financialFactInputSchema()
+      description: "Record one clear user-provided financial fact immediately after platform validation. Copy the exact amount-bearing sourceExcerpt from the user's current message or conversation history; never paraphrase it. First decide whether it is a current-state fact; for supported as-is fields, use temporalBasis=current-state and validFrom=null when the user speaks in present tense, and the platform supplies today's Hong Kong date. Preserve its unit, currency, cadence, effective period, subject and linked financial item when stated; missing optional metadata such as tax basis must not delay saving. For an unregistered amount without explicit currency, preserve the amount in the user's major-unit form with unit=currency_amount and currency=null; do not use minor_currency_unit without a currency. Do not ask the user to classify confidence or confirm the amount again. That does not prevent a useful follow-up after saving: during an ongoing current-state review, clarify material missing details such as unstated currency or the scope of a generic cash total. If the user later supplies a currency, update only the same field with its unchanged saved amount and the stated currency. When answering a specific currency question, pass the exact answer as currencyClarificationExcerpt; the platform binds it to the field named in the immediately preceding question. A scenario-only field cannot be stored as a current fact. For one income or expense item, use fieldId current_flow_amount and link its FinancialItem. Unregistered facts remain unmapped to calculations and Projections. Never invent a value or turn an unstated value into zero.",
+      parameters: {
+        ...financialFactInputSchema(),
+        properties: { ...financialFactInputSchema().properties,
+          currencyClarificationExcerpt: { type: "string", minLength: 1, maxLength: 120,
+            description: "Exact current user reply to the immediately preceding currency question. Use it only for the fact that question named; the platform binds a specific clarification to that one as-is field and rejects unrelated updates. Never infer currency from context." }
+        }
+      }
     }
   },
   {
     type: "function",
     function: {
       name: "financial_facts.prepare_batch",
-      description: "Prepare a small group of user-provided financial facts for one review and one confirmation. Use only for related values the user has already provided or explicitly wants to enter together; do not fill missing values or create a household profile checklist. Each entry keeps its own field, value, certainty, unit, currency, cadence, period and participant scope. The platform validates every entry; one invalid or duplicate scope rejects the whole group. Unregistered facts remain unregistered and none are mapped to calculations or Projections. The group stays session-only until the user reviews and confirms it.",
+      description: "Record a small related group of user-provided financial facts immediately after platform validation. Copy an exact amount-bearing sourceExcerpt for every fact from the user's current message or history; do not paraphrase it. During an agreed comprehensive/current-state review, use this to preserve clear amounts the user already gave; do not make them repeat those amounts. Keep each person's amount separate. For as-is intake, stable unregistered IDs may be as_is_monthly_income_self, as_is_monthly_income_partner, as_is_cash_on_hand, as_is_monthly_expenses_total, and as_is_annual_travel_budget. For present-tense current facts use temporalBasis=current-state and validFrom=null; the platform supplies today's Hong Kong date for these fields. Preserve the amount as stated, use null for unstated currency and cadence, and retain approximate wording in the source without asking the user to label confidence. When currency is not explicit, use unit=currency_amount to preserve the user's major-unit amount with currency=null; do not use minor_currency_unit without a currency. For an annual travel budget, use as_is_annual_travel_budget with cadence=yearly, keep it separate from actual expenses, and never convert it into a monthly amount. Do not infer tax basis, owner, account, currency, total, or a financial category; missing tax basis does not block saving. A monthly expense total without category amounts stays uncategorized; never allocate or calculate a split. A cash figure without an explicit item or currency is a generic current-state fact, not a named account balance or total assets. Unregistered facts are not mapped to calculations or Projections. The platform validates every entry; an invalid or duplicate scope rejects the whole group. Do not ask for a second review or confirmation. If the user broadly says all listed amounts share one currency in direct answer to a broad currency question, pass that exact answer as currencyClarificationExcerpt to update matching facts. For a specific currency answer about one field, use financial_facts.prepare for that field only; the platform can bind the answer to the immediately preceding specific question. Do not re-save unrelated facts or ask for amounts again.",
       parameters: {
         type: "object", additionalProperties: false, required: ["facts"],
-        properties: { facts: { type: "array", minItems: 1, maxItems: 10, items: financialFactInputSchema() } }
+        properties: { facts: { type: "array", minItems: 1, maxItems: 10, items: financialFactInputSchema() },
+          currencyClarificationExcerpt: { type: "string", minLength: 1, maxLength: 120,
+            description: "Exact current user reply to an immediately preceding broad currency question, only when it explicitly applies to all listed amounts." }
+        }
       }
     }
   },
@@ -672,7 +766,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "financial_items.prepare_batch",
-      description: "Prepare a small group of related financial item identities the user has already provided, for one review and one confirmation. Use only for item type and classification, never for balances or amounts; those have separate records. Do not invent items or turn an inventory into a full-profile checklist. The platform validates every item and any secured-asset references; one invalid entry rejects the whole group. The candidate remains session-only until the user reviews and confirms it.",
+      description: "Record a small group of related financial item identities the user has already provided. Use only for item type and classification, never for balances or amounts; those have separate records. Do not invent items or turn an inventory into a full-profile checklist. The platform validates every item and any secured-asset references; one invalid entry rejects the whole group. A successful call records the whole group directly.",
       parameters: {
         type: "object", additionalProperties: false, required: ["items"],
         properties: { items: { type: "array", minItems: 1, maxItems: 10, items: financialItemInputSchema() } }
@@ -683,7 +777,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "financial_items.prepare",
-      description: "Prepare a session-only asset, liability, income or expense item for the user to review. This records its identity and classification only, not a balance or verified financial fact. Use a category allowed for the selected kind (" + FINANCIAL_ITEM_CATEGORY_GUIDANCE + "). Keep uncertain classifications as unclassified or unknown; never infer account numbers.",
+      description: "Record an asset, liability, income or expense item the user has clearly provided. This records its identity and classification only, not a balance or financial amount. Use a category allowed for the selected kind (" + FINANCIAL_ITEM_CATEGORY_GUIDANCE + "). If the category is unclear, retain unclassified or ask one focused question; never infer account numbers or ask the user to confirm the same item twice.",
       parameters: financialItemInputSchema()
     }
   },
@@ -711,7 +805,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "financial_items.revise",
-      description: "Prepare a revision to a saved financial item's classification or status. Use a category allowed for its selected kind (" + FINANCIAL_ITEM_CATEGORY_GUIDANCE + "). The old revision remains available to historical projections; the new revision is saved only after user confirmation.",
+      description: "Record a clear user-requested correction to a saved financial item's classification or status after platform validation. Use a category allowed for its selected kind (" + FINANCIAL_ITEM_CATEGORY_GUIDANCE + "). This appends a new revision immediately; the old revision remains available to historical projections. Do not ask the user to confirm the same correction again.",
       parameters: { type: "object", additionalProperties: false, required: ["financialItemId", "expectedFinancialItemRevisionId", "revision"], properties: {
         financialItemId: { type: "string", minLength: 1, maxLength: 160 }, expectedFinancialItemRevisionId: { type: "string", minLength: 1, maxLength: 160 },
         revision: { type: "object", additionalProperties: false, required: ["kind", "category", "label", "currency", "liquidityClass", "investabilityClass", "encumbranceStatus", "securedByFinancialItemId", "status"], properties: {
@@ -737,7 +831,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "balance_observations.prepare_batch",
-      description: "Prepare a small group of dated balances the user has already provided for distinct saved assets or liabilities. Every entry needs its own explicit item, amount, currency, as-of date, precision and certainty. This batch creates new reported observations only; use the single-observation tool for corrections or unchanged balances. Do not estimate missing entries, combine currencies or calculate totals. The group remains session-only until the user reviews and confirms it.",
+      description: "Record a small group of balances the user has provided for distinct saved assets or liabilities. Use the saved FinancialItem IDs returned by financial_items.prepare_batch. Each entry needs its own item, amount and currency. For an explicitly current balance (for example the user says 目前／現在), set asOfDate=null and the platform stamps today's Hong Kong date; for a historical balance, use only the date the user stated. Do not ask for a date for a clearly current balance. The platform supplies internal precision and certainty defaults. This batch creates new reported observations only; use the single-observation tool for corrections or unchanged balances. Keep monthly repayment budgets in cashflow, not as balance observations. Do not invent missing entries, combine currencies or calculate totals. A successful call records the group directly.",
       parameters: {
         type: "object", additionalProperties: false, required: ["observations"],
         properties: { observations: { type: "array", minItems: 1, maxItems: 10, items: balanceObservationBatchInputSchema() } }
@@ -748,11 +842,11 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "balance_observations.prepare",
-      description: "Prepare one dated amount for a specific saved asset or liability. Present its currency, as-of date, certainty, precision, owner and payer for user review. Do not total it with other records. Corrections and unchanged values must link to the latest observation for that same item.",
-      parameters: { type: "object", additionalProperties: false, required: ["financialItemId", "amountMinor", "currency", "asOfDate", "precision", "certainty", "ownerId", "payerId", "observationKind", "supersedesObservationId"], properties: {
+      description: "Record one dated amount for a specific saved asset or liability. Do not ask the user to classify certainty or precision, and do not total it with other records. Corrections and unchanged values must link to the latest observation for that same item.",
+      parameters: { type: "object", additionalProperties: false, required: ["financialItemId", "amountMinor", "currency", "asOfDate", "ownerId", "payerId", "observationKind", "supersedesObservationId"], properties: {
         financialItemId: { type: "string", minLength: 1, maxLength: 160 }, amountMinor: { type: "string", pattern: "^(0|[1-9][0-9]*)$" }, currency: { type: "string", pattern: "^[A-Z]{3}$" },
-        asOfDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, precision: { type: "string", enum: ["exact", "rounded", "approximate"] },
-        certainty: { type: "string", enum: ["confirmed", "estimate", "assumption"] }, ownerId: { type: ["string", "null"] }, payerId: { type: ["string", "null"] },
+        asOfDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
+        ownerId: { type: ["string", "null"] }, payerId: { type: ["string", "null"] },
         observationKind: { type: "string", enum: ["reported", "unchanged", "correction"] }, supersedesObservationId: { type: ["string", "null"] }
       } }
     }
@@ -839,7 +933,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "plan.get_revision",
-      description: "Read the active revision or one identified local revision, including the exact saved field values, whether they are confirmed or estimated, their sources, and the receipt summary. Use when the user asks to verify what amount or estimate was saved. Do not use for a one-time Canvas analysis or temporary draft.",
+      description: "Read the active revision or one identified local revision, including saved field values, their sources, and the receipt summary. Use when the user asks what data was recorded. Do not use for a one-time Canvas analysis or temporary draft.",
       parameters: {
         type: "object",
         additionalProperties: false,
@@ -890,7 +984,7 @@ export const MODEL_TOOLS = [
       parameters: {
         type: "object", additionalProperties: false, required: ["changes"],
         properties: { changes: { type: "array", minItems: 1, maxItems: 2, items: { $ref: "#/$defs/scenarioChange" } } },
-        $defs: { scenarioChange: { type: "object", additionalProperties: false, required: ["fieldId", "amount", "certainty", "sourceExcerpt"], properties: { fieldId: { type: "string", enum: ["target_rent", "care_education"] }, amount: { type: "string", minLength: 1, maxLength: 30, description: "Plain HKD amount only, for example 27000 or 27000.50. Do not include HKD, currency symbols, or thousands commas." }, certainty: { type: "string", enum: ["confirmed", "estimate"] }, effectiveMonth: { type: ["string", "null"], pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }, sourceExcerpt: { type: "string", minLength: 1, maxLength: 120 } } } }
+        $defs: { scenarioChange: { type: "object", additionalProperties: false, required: ["fieldId", "amount", "sourceExcerpt"], properties: { fieldId: { type: "string", enum: ["target_rent", "care_education"] }, amount: { type: "string", minLength: 1, maxLength: 30, description: "Plain HKD amount only, for example 27000 or 27000.50. Do not include HKD, currency symbols, or thousands commas." }, effectiveMonth: { type: ["string", "null"], pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }, sourceExcerpt: { type: "string", minLength: 1, maxLength: 120 } } } }
       }
     }
   },
@@ -902,7 +996,7 @@ export const MODEL_TOOLS = [
       parameters: {
         type: "object", additionalProperties: false, required: ["scenarios"],
         properties: { scenarios: { type: "array", minItems: 1, maxItems: 3, items: { type: "object", additionalProperties: false, required: ["label", "changes"], properties: { label: { type: "string", minLength: 1, maxLength: 80 }, changes: { type: "array", minItems: 1, maxItems: 2, items: { $ref: "#/$defs/scenarioChange" } } } } } },
-        $defs: { scenarioChange: { type: "object", additionalProperties: false, required: ["fieldId", "amount", "certainty", "sourceExcerpt"], properties: { fieldId: { type: "string", enum: ["target_rent", "care_education"] }, amount: { type: "string", minLength: 1, maxLength: 30, description: "Plain HKD amount only, for example 27000 or 27000.50. Do not include HKD, currency symbols, or thousands commas." }, certainty: { type: "string", enum: ["confirmed", "estimate"] }, effectiveMonth: { type: ["string", "null"], pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }, sourceExcerpt: { type: "string", minLength: 1, maxLength: 120 } } } }
+        $defs: { scenarioChange: { type: "object", additionalProperties: false, required: ["fieldId", "amount", "sourceExcerpt"], properties: { fieldId: { type: "string", enum: ["target_rent", "care_education"] }, amount: { type: "string", minLength: 1, maxLength: 30, description: "Plain HKD amount only, for example 27000 or 27000.50. Do not include HKD, currency symbols, or thousands commas." }, effectiveMonth: { type: ["string", "null"], pattern: "^\\d{4}-(0[1-9]|1[0-2])$" }, sourceExcerpt: { type: "string", minLength: 1, maxLength: 120 } } } }
       }
     }
   },
@@ -910,7 +1004,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "plan.prepare_revision",
-      description: "Use only when the user wants to change already saved budget values, or when they are asking to save values they entered in an open Canvas form. Validate the entries and prepare one short-lived review candidate; this does not change the active plan and the user must review and confirm it. If a value came from a clear user statement in the conversation and the user asks to record it, use intake.save_conversation_facts for its direct, source-checked save instead of preparing a review candidate. Do not use this for a one-time what-if analysis (use the Canvas analysis action).",
+      description: "Legacy compatibility tool. Do not call this to save or change user-provided values; an explicit Canvas form submission records its filled values directly, and clear conversational facts use financial_facts.prepare or financial_facts.prepare_batch. Do not ask the user to review or confirm the same values again. For a one-time what-if analysis, use the Canvas analysis action.",
       parameters: budgetSubmissionParameters()
     }
   },
@@ -942,7 +1036,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "actuals.prepare_observation",
-      description: "Prepare a dated cash balance only when a correction or a source conflict needs review. A clear new balance should use the direct-save tool. Include the exact current-message excerpt and its stated certainty. If certainty is not clearly stated, use certainty=unknown; never assume confirmed or estimate. This does not save the observation.",
+      description: "Legacy compatibility tool; do not use for a clear new record or correction. Use actuals.record_observation, which records the user's stated amount directly after platform validation without asking them to classify confidence or confirm it again.",
       parameters: { type: "object", additionalProperties: false, required: ["scopeId", "asOfDate", "amount", "certainty", "sourceExcerpt"], properties: { scopeId: { type: "string", enum: ["single_cash_account", "cash_on_hand"] }, accountLabel: { type: "string", maxLength: 80 }, asOfDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, amount: { type: "string", minLength: 1, maxLength: 30 }, certainty: { type: "string", enum: ["confirmed", "estimate", "unknown"] }, sourceExcerpt: { type: "string", minLength: 1, maxLength: 500 } } }
     }
   },
@@ -950,7 +1044,7 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "actuals.correct_observation",
-      description: "Prepare a correction linked to one saved cash observation. Include the exact current-message excerpt. The platform checks the source and keeps the earlier observation; saving the correction requires a separate review. If the user says certainty is unknown, use unknown rather than assuming confirmed or estimate.",
+      description: "Legacy compatibility tool; do not use. To record or correct an observation in response to a clear user request, use actuals.record_observation, which saves directly after platform validation without asking for a second confirmation.",
       parameters: { type: "object", additionalProperties: false, required: ["observationId", "scopeId", "asOfDate", "amount", "certainty", "sourceExcerpt"], properties: { observationId: { type: "string", maxLength: 120 }, scopeId: { type: "string", enum: ["single_cash_account", "cash_on_hand"] }, accountLabel: { type: "string", maxLength: 80 }, asOfDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" }, amount: { type: "string", minLength: 1, maxLength: 30 }, certainty: { type: "string", enum: ["confirmed", "estimate", "unknown"] }, sourceExcerpt: { type: "string", minLength: 1, maxLength: 500 } } }
     }
   },
@@ -958,17 +1052,16 @@ export const MODEL_TOOLS = [
     type: "function",
     function: {
       name: "actuals.record_observation",
-      description: "When the user asks to keep their own dated cash balance and the amount, date, scope, and short account label are clear in one exact quote from the current message, save one record directly. Quote their words exactly; do not add an explanation or combine in your own wording. Never call this tool when the current message says not to save or only use the information for this time. certainty may be confirmed, estimate, or unknown. Use confirmed only when the user clearly says the amount is confirmed; use estimate only when they clearly describe an estimate. If they say the status was not stated, or neither status is stated, use unknown; do not treat the words confirmed or estimate as a status when they are only mentioned as choices. Never assume confirmed. Ask only if the amount, date, or cash scope is unclear. This does not change the monthly plan or financial calculations. Use the review tool for a correction or an unchanged observation.",
+      description: "When the user wants to record or correct their own dated cash balance, record it directly after platform validation. Provide the amount, date, scope, and account label when relevant; sourceExcerpt must be an exact quote from the user's message and include the amount and date. Do not ask the user to label the amount as confirmed or an estimate. Never call this tool when the current message says not to save or to use the information only this time. For a correction or unchanged observation, include the observation ID already returned by the platform. This does not change the monthly plan or financial calculations.",
       parameters: {
         type: "object",
         additionalProperties: false,
-        required: ["scopeId", "asOfDate", "amount", "certainty", "sourceExcerpt"],
+        required: ["scopeId", "asOfDate", "amount", "sourceExcerpt"],
         properties: {
           scopeId: { type: "string", enum: ["single_cash_account", "cash_on_hand"] },
           accountLabel: { type: "string", maxLength: 80 },
           asOfDate: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$" },
           amount: { type: "string", minLength: 1, maxLength: 30 },
-          certainty: { type: "string", enum: ["confirmed", "estimate", "unknown"] },
           sourceExcerpt: { type: "string", minLength: 1, maxLength: 500 }
         }
       }

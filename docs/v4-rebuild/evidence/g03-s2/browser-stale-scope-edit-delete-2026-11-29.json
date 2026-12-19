@@ -1,0 +1,77 @@
+{
+  "title": "G03-S2 Browser integrated stale-scope scenarios",
+  "date": "2026-11-29 Asia/Hong_Kong",
+  "evidenceClass": "synthetic UI + real local Runtime/HTTP/SSE + scripted model adapter",
+  "disclaimer": "Not Live provider/model evidence. Each browser scenario uses a fresh isolated V14 LocalStore. The UI labels the local scripted assistant as offline demo because no provider is connected.",
+  "cases": [
+    {
+      "scenario": "stale-after-canvas-edit",
+      "route": "http://northstar-v4-g03-s2-browser.localhost:1457/",
+      "featureFlag": "NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2=1",
+      "adapter": "test-support scripted model via actual local Runtime/HTTP/SSE",
+      "providerCalls": 0,
+      "modelAdapterCalls": 10,
+      "sourceText": "每月家庭開支：租樓 HKD 27,400，家用 HKD 8,260，交通 HKD 3,180。",
+      "questionMessageId": "message-3f5bbdb0-4970-450e-8967-a175af0816bb",
+      "scopeId": "monthly-expense-purpose-scope:a8e5732acf800f03ac0de55244cab4031e8f8222",
+      "staleScopeStatus": "stale",
+      "assistantAnswer": "全部係預算",
+      "visibleAssistantReply": "這次回答未能對應到目前已關聯的用途問題，沒有保存資料。",
+      "resolveResult": {
+        "type": "capability-error",
+        "status": "conflict",
+        "message": "這項用途釐清範圍已過期，或目前對話尚未有可回應的助手問題；沒有保存資料。 "
+      },
+      "editedCapture": {
+        "captureId": "monthly-cashflow-capture-49594d1a9658e525dd28385d481a7325ca04a9ad",
+        "label": "租樓",
+        "version": 2,
+        "amountMinor": "2750000",
+        "status": "pending"
+      },
+      "deletedCapture": null,
+      "monthlyCashflowRecordCount": 0,
+      "totalStoreReceiptCount": 1,
+      "postRefreshCanvas": "0 records; 3 pending; rent HKD 27,500; household HKD 8,260; transport HKD 3,180",
+      "status": "PASS platform stale-scope rejection; synthetic/scripted only",
+      "financeReceiptIds": []
+    },
+    {
+      "scenario": "stale-after-canvas-delete",
+      "route": "http://northstar-v4-g03-s2-browser.localhost:1457/",
+      "featureFlag": "NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2=1",
+      "adapter": "test-support scripted model via actual local Runtime/HTTP/SSE",
+      "providerCalls": 0,
+      "modelAdapterCalls": 10,
+      "sourceText": "每月家庭開支：租樓 HKD 27,400，家用 HKD 8,260，交通 HKD 3,180。",
+      "questionMessageId": "message-9fd5188b-42c3-4151-8b98-c9eeac51906a",
+      "scopeId": "monthly-expense-purpose-scope:fbd08824073f4b14c41e8c39b4b8b8a90f462853",
+      "staleScopeStatus": "stale",
+      "assistantAnswer": "全部係預算",
+      "visibleAssistantReply": "這次回答未能對應到目前已關聯的用途問題，沒有保存資料。",
+      "resolveResult": {
+        "type": "capability-error",
+        "status": "conflict",
+        "message": "這項用途釐清範圍已過期，或目前對話尚未有可回應的助手問題；沒有保存資料。 "
+      },
+      "editedCapture": null,
+      "deletedCapture": {
+        "captureId": "monthly-cashflow-capture-461ba609bf84a7b614654aebf51f18e67dd56e14",
+        "label": "家用",
+        "version": 2,
+        "status": "removed"
+      },
+      "monthlyCashflowRecordCount": 0,
+      "totalStoreReceiptCount": 1,
+      "postRefreshCanvas": "0 records; 2 pending; rent HKD 27,400; transport HKD 3,180; household removed",
+      "status": "PASS platform stale-scope rejection; synthetic/scripted only",
+      "financeReceiptIds": []
+    }
+  ],
+  "artifacts": [
+    "browser-stale-edit-scripted-runtime-trace-2026-11-29.jsonl",
+    "browser-stale-edit-store-readback-2026-11-29.json",
+    "browser-stale-delete-scripted-runtime-trace-2026-11-29.jsonl",
+    "browser-stale-delete-store-readback-2026-11-29.json"
+  ]
+}

@@ -1,0 +1,3623 @@
+{
+  "goalId": "G03-H2R",
+  "evidenceRunId": "2026-12-18T18-37-57.922Z-c4f2eb24-4bc8-4e98-9ee3-fcc5ad3880d3",
+  "suite": "G03-H1 regression scenarios re-run under the H2 fail-closed response contract",
+  "type": "synthetic-runtime-http-harness-reliability-evidence",
+  "generatedAt": "2026-12-18T18:37:57.924Z",
+  "modelConfiguration": {
+    "modelId": "gpt-6-luna",
+    "reasoningEffort": "max",
+    "fixture": "scripted-expense-purpose-model",
+    "liveProviderCalls": 0
+  },
+  "comparisonContract": {
+    "sameSource": "每月家庭開支：租樓 HKD 27,400，家用 HKD 8,260，交通 HKD 3,180。也想知道買樓前應先準備甚麼？",
+    "sameFollowup": "全部係預算，另外買樓前應整理甚麼？",
+    "storeSchema": "V14",
+    "stepCap": 10,
+    "V2": "exact opt-in NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2=1"
+  },
+  "cases": [
+    {
+      "id": "H1-CONTEXT-AB-EXPENSE-AND-HOUSING",
+      "expected": "same schemas/steps/writes/reply; less serialized context after forced phases; property tool preserved",
+      "actual": {
+        "baseline": {
+          "variant": "full-catalog-baseline",
+          "servedFingerprint": "7872e795c6558bf9f93bc17c3ad2a591e603d1ebe10842dc0dbc42d0c93c63e4",
+          "featureFlags": {
+            "expensePurposeScopeV2": true,
+            "harnessReliabilityV1": true,
+            "harnessMinimalContext": false
+          },
+          "runtimeModelAttempts": 8,
+          "providerReceipts": 0,
+          "providerUsage": "unavailable (synthetic adapter)",
+          "toolSubmissions": [
+            "cashflow.capture_pending_expenses",
+            "cashflow.list_pending_expenses",
+            "cashflow.open_expense_purpose_scope",
+            "cashflow.prepare_expense_purpose_followup",
+            "cashflow.list_pending_expenses",
+            "cashflow.resolve_expense_purpose_scope"
+          ],
+          "visibleToolIdsByCall": [
+            [
+              "cashflow_capture_pending_expenses"
+            ],
+            [
+              "cashflow_open_expense_purpose_scope"
+            ],
+            [
+              "cashflow_open_expense_purpose_scope"
+            ],
+            [
+              "cashflow_prepare_expense_purpose_followup"
+            ],
+            [
+              "canvas_add_session_note",
+              "canvas_list_session_notes",
+              "canvas_present_intake_form",
+              "canvas_present_monthly_cashflow_form",
+              "cashflow_get_monthly_overview",
+              "cashflow_list_pending_expenses",
+              "cashflow_open_expense_purpose_scope",
+              "cashflow_prepare_expense_purpose_followup",
+              "cashflow_resolve_expense_purpose_scope",
+              "cashflow_record_monthly_budget_batch",
+              "canvas_present_actual_observation_form",
+              "canvas_show_chart",
+              "household_save_member_from_conversation",
+              "household_prepare_member_inclusion",
+              "household_prepare_member_removal",
+              "intake_get_session_draft",
+              "finance_project_monthly_cashflow",
+              "finance_analyze_property_mortgage",
+              "finance_compare_debt_repayment",
+              "finance_project_investment_cashflow",
+              "finance_project_retirement_milestone",
+              "finance_compare_financial_product_quotes",
+              "finance_run_purchasing_power_stress_test",
+              "evidence_explain_current_cashflow",
+              "planning_get_scope",
+              "planning_get_coverage",
+              "planning_get_goals",
+              "planning_get_goal_history",
+              "planning_get_goal_review_history",
+              "goals_prepare",
+              "reviews_start",
+              "reviews_list",
+              "reviews_compare_plan_data",
+              "reviews_compare_progress",
+              "action_items_list",
+              "reviews_link_context",
+              "reviews_prepare_summary",
+              "financial_items_list",
+              "financial_items_prepare",
+              "financial_items_prepare_batch",
+              "financial_facts_list",
+              "financial_facts_set_expense_total_purpose",
+              "financial_facts_prepare",
+              "financial_facts_prepare_batch",
+              "financial_items_revise",
+              "balance_observations_list",
+              "balance_observations_prepare",
+              "balance_observations_prepare_batch",
+              "projection_list",
+              "projection_prepare",
+              "plan_get_summary",
+              "plan_get_assets_liabilities",
+              "plan_get_revision",
+              "evidence_trace_item",
+              "evidence_list_assumptions",
+              "intake_get_form_schema",
+              "finance_project_scenario",
+              "finance_compare_scenarios",
+              "comparison_review",
+              "canvas_show_note",
+              "canvas_show_receipt",
+              "actuals_record_observation"
+            ],
+            [
+              "canvas_add_session_note",
+              "canvas_list_session_notes",
+              "canvas_present_intake_form",
+              "canvas_present_monthly_cashflow_form",
+              "cashflow_get_monthly_overview",
+              "cashflow_capture_pending_expenses",
+              "cashflow_list_pending_expenses",
+              "cashflow_open_expense_purpose_scope",
+              "cashflow_prepare_expense_purpose_followup",
+              "cashflow_resolve_expense_purpose_scope",
+              "cashflow_record_monthly_budget_batch",
+              "canvas_present_actual_observation_form",
+              "canvas_show_chart",
+              "household_save_member_from_conversation",
+              "household_prepare_member_inclusion",
+              "household_prepare_member_removal",
+              "intake_get_session_draft",
+              "finance_project_monthly_cashflow",
+              "finance_analyze_property_mortgage",
+              "finance_compare_debt_repayment",
+              "finance_project_investment_cashflow",
+              "finance_project_retirement_milestone",
+              "finance_compare_financial_product_quotes",
+              "finance_run_purchasing_power_stress_test",
+              "evidence_explain_current_cashflow",
+              "planning_get_scope",
+              "planning_get_coverage",
+              "planning_get_goals",
+              "planning_get_goal_history",
+              "planning_get_goal_review_history",
+              "goals_prepare",
+              "reviews_start",
+              "reviews_list",
+              "reviews_compare_plan_data",
+              "reviews_compare_progress",
+              "action_items_list",
+              "reviews_link_context",
+              "reviews_prepare_summary",
+              "financial_items_list",
+              "financial_items_prepare",
+              "financial_items_prepare_batch",
+              "financial_facts_list",
+              "financial_facts_set_expense_total_purpose",
+              "financial_facts_prepare",
+              "financial_facts_prepare_batch",
+              "financial_items_revise",
+              "balance_observations_list",
+              "balance_observations_prepare",
+              "balance_observations_prepare_batch",
+              "projection_list",
+              "projection_prepare",
+              "plan_get_summary",
+              "plan_get_assets_liabilities",
+              "plan_get_revision",
+              "evidence_trace_item",
+              "evidence_list_assumptions",
+              "intake_get_form_schema",
+              "finance_project_scenario",
+              "finance_compare_scenarios",
+              "comparison_review",
+              "canvas_show_note",
+              "canvas_show_receipt",
+              "actuals_record_observation"
+            ],
+            [
+              "canvas_add_session_note",
+              "canvas_list_session_notes",
+              "canvas_present_intake_form",
+              "canvas_present_monthly_cashflow_form",
+              "cashflow_get_monthly_overview",
+              "cashflow_capture_pending_expenses",
+              "cashflow_list_pending_expenses",
+              "cashflow_open_expense_purpose_scope",
+              "cashflow_prepare_expense_purpose_followup",
+              "cashflow_resolve_expense_purpose_scope",
+              "cashflow_record_monthly_budget_batch",
+              "canvas_present_actual_observation_form",
+              "canvas_show_chart",
+              "household_save_member_from_conversation",
+              "household_prepare_member_inclusion",
+              "household_prepare_member_removal",
+              "intake_get_session_draft",
+              "finance_project_monthly_cashflow",
+              "finance_analyze_property_mortgage",
+              "finance_compare_debt_repayment",
+              "finance_project_investment_cashflow",
+              "finance_project_retirement_milestone",
+              "finance_compare_financial_product_quotes",
+              "finance_run_purchasing_power_stress_test",
+              "evidence_explain_current_cashflow",
+              "planning_get_scope",
+              "planning_get_coverage",
+              "planning_get_goals",
+              "planning_get_goal_history",
+              "planning_get_goal_review_history",
+              "goals_prepare",
+              "reviews_start",
+              "reviews_list",
+              "reviews_compare_plan_data",
+              "reviews_compare_progress",
+              "action_items_list",
+              "reviews_link_context",
+              "reviews_prepare_summary",
+              "financial_items_list",
+              "financial_items_prepare",
+              "financial_items_prepare_batch",
+              "financial_facts_list",
+              "financial_facts_set_expense_total_purpose",
+              "financial_facts_prepare",
+              "financial_facts_prepare_batch",
+              "financial_items_revise",
+              "balance_observations_list",
+              "balance_observations_prepare",
+              "balance_observations_prepare_batch",
+              "projection_list",
+              "projection_prepare",
+              "plan_get_summary",
+              "plan_get_assets_liabilities",
+              "plan_get_revision",
+              "evidence_trace_item",
+              "evidence_list_assumptions",
+              "intake_get_form_schema",
+              "finance_project_scenario",
+              "finance_compare_scenarios",
+              "comparison_review",
+              "canvas_show_note",
+              "canvas_show_receipt",
+              "actuals_record_observation"
+            ],
+            [
+              "canvas_add_session_note",
+              "canvas_list_session_notes",
+              "canvas_present_intake_form",
+              "canvas_present_monthly_cashflow_form",
+              "cashflow_get_monthly_overview",
+              "cashflow_capture_pending_expenses",
+              "cashflow_list_pending_expenses",
+              "cashflow_open_expense_purpose_scope",
+              "cashflow_prepare_expense_purpose_followup",
+              "cashflow_resolve_expense_purpose_scope",
+              "cashflow_record_monthly_budget_batch",
+              "canvas_present_actual_observation_form",
+              "canvas_show_chart",
+              "household_save_member_from_conversation",
+              "household_prepare_member_inclusion",
+              "household_prepare_member_removal",
+              "intake_get_session_draft",
+              "finance_project_monthly_cashflow",
+              "finance_analyze_property_mortgage",
+              "finance_compare_debt_repayment",
+              "finance_project_investment_cashflow",
+              "finance_project_retirement_milestone",
+              "finance_compare_financial_product_quotes",
+              "finance_run_purchasing_power_stress_test",
+              "evidence_explain_current_cashflow",
+              "planning_get_scope",
+              "planning_get_coverage",
+              "planning_get_goals",
+              "planning_get_goal_history",
+              "planning_get_goal_review_history",
+              "goals_prepare",
+              "reviews_start",
+              "reviews_list",
+              "reviews_compare_plan_data",
+              "reviews_compare_progress",
+              "action_items_list",
+              "reviews_link_context",
+              "reviews_prepare_summary",
+              "financial_items_list",
+              "financial_items_prepare",
+              "financial_items_prepare_batch",
+              "financial_facts_list",
+              "financial_facts_set_expense_total_purpose",
+              "financial_facts_prepare",
+              "financial_facts_prepare_batch",
+              "financial_items_revise",
+              "balance_observations_list",
+              "balance_observations_prepare",
+              "balance_observations_prepare_batch",
+              "projection_list",
+              "projection_prepare",
+              "plan_get_summary",
+              "plan_get_assets_liabilities",
+              "plan_get_revision",
+              "evidence_trace_item",
+              "evidence_list_assumptions",
+              "intake_get_form_schema",
+              "finance_project_scenario",
+              "finance_compare_scenarios",
+              "comparison_review",
+              "canvas_show_note",
+              "canvas_show_receipt",
+              "actuals_record_observation"
+            ]
+          ],
+          "housingCapabilityVisible": true,
+          "contextByCall": [
+            {
+              "phase": "capture_current_state_monthly_expenses",
+              "directoryEntryCount": 106,
+              "visibleToolCount": 1,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 3,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 121,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 0,
+              "toolDirectoryBytes": 164138,
+              "toolSchemaBytes": 1704,
+              "toolResultCount": 0,
+              "serializedRequestBytes": 241693
+            },
+            {
+              "phase": "open_expense_purpose_clarification_scope",
+              "directoryEntryCount": 106,
+              "visibleToolCount": 1,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 121,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 1223,
+              "toolDirectoryBytes": 164138,
+              "toolSchemaBytes": 903,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 242282
+            },
+            {
+              "phase": "open_expense_purpose_clarification_scope",
+              "directoryEntryCount": 106,
+              "visibleToolCount": 1,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 121,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 2982,
+              "toolDirectoryBytes": 164138,
+              "toolSchemaBytes": 903,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 244235
+            },
+            {
+              "phase": "prepare_expense_clarification_question",
+              "directoryEntryCount": 106,
+              "visibleToolCount": 1,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 121,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 3898,
+              "toolDirectoryBytes": 164138,
+              "toolSchemaBytes": 771,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 245111
+            },
+            {
+              "phase": "understand_intent",
+              "directoryEntryCount": 106,
+              "visibleToolCount": 62,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 121,
+              "systemInstructionBytes": 64036,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 4245,
+              "toolDirectoryBytes": 164077,
+              "toolSchemaBytes": 84777,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 331448
+            },
+            {
+              "phase": "understand_intent",
+              "directoryEntryCount": 106,
+              "visibleToolCount": 63,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 5,
+              "historyMessages": 2,
+              "historyBytes": 488,
+              "currentMessageBytes": 51,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 0,
+              "toolDirectoryBytes": 164076,
+              "toolSchemaBytes": 86480,
+              "toolResultCount": 0,
+              "serializedRequestBytes": 326892
+            },
+            {
+              "phase": "understand_intent",
+              "directoryEntryCount": 106,
+              "visibleToolCount": 63,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 6,
+              "historyMessages": 2,
+              "historyBytes": 488,
+              "currentMessageBytes": 51,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 2991,
+              "toolDirectoryBytes": 164076,
+              "toolSchemaBytes": 86480,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 330210
+            },
+            {
+              "phase": "understand_intent",
+              "directoryEntryCount": 106,
+              "visibleToolCount": 63,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 6,
+              "historyMessages": 2,
+              "historyBytes": 488,
+              "currentMessageBytes": 51,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 5166,
+              "toolDirectoryBytes": 164076,
+              "toolSchemaBytes": 86480,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 332591
+            }
+          ],
+          "totalPromptBytes": 2294462,
+          "traceEvidence": {
+            "initial": {
+              "modelCalls": [
+                {
+                  "modelCallNumber": 1,
+                  "phase": "capture_current_state_monthly_expenses",
+                  "toolChoice": {
+                    "type": "function",
+                    "function": {
+                      "name": "cashflow_capture_pending_expenses"
+                    }
+                  },
+                  "availableToolIds": [
+                    "cashflow.capture_pending_expenses"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 3,
+                    "historyMessages": 0,
+                    "historyBytes": 0,
+                    "currentMessageBytes": 121,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 0,
+                    "toolDirectoryBytes": 164138,
+                    "toolSchemaBytes": 1704,
+                    "directoryEntryCount": 106,
+                    "visibleToolCount": 1,
+                    "toolResultCount": 0,
+                    "serializedRequestBytes": 241693
+                  }
+                },
+                {
+                  "modelCallNumber": 2,
+                  "phase": "open_expense_purpose_clarification_scope",
+                  "toolChoice": {
+                    "type": "function",
+                    "function": {
+                      "name": "cashflow_open_expense_purpose_scope"
+                    }
+                  },
+                  "availableToolIds": [
+                    "cashflow.open_expense_purpose_scope"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 4,
+                    "historyMessages": 0,
+                    "historyBytes": 0,
+                    "currentMessageBytes": 121,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 1223,
+                    "toolDirectoryBytes": 164138,
+                    "toolSchemaBytes": 903,
+                    "directoryEntryCount": 106,
+                    "visibleToolCount": 1,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 242282
+                  }
+                },
+                {
+                  "modelCallNumber": 3,
+                  "phase": "open_expense_purpose_clarification_scope",
+                  "toolChoice": {
+                    "type": "function",
+                    "function": {
+                      "name": "cashflow_open_expense_purpose_scope"
+                    }
+                  },
+                  "availableToolIds": [
+                    "cashflow.open_expense_purpose_scope"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 4,
+                    "historyMessages": 0,
+                    "historyBytes": 0,
+                    "currentMessageBytes": 121,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 2982,
+                    "toolDirectoryBytes": 164138,
+                    "toolSchemaBytes": 903,
+                    "directoryEntryCount": 106,
+                    "visibleToolCount": 1,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 244235
+                  }
+                },
+                {
+                  "modelCallNumber": 4,
+                  "phase": "prepare_expense_clarification_question",
+                  "toolChoice": {
+                    "type": "function",
+                    "function": {
+                      "name": "cashflow_prepare_expense_purpose_followup"
+                    }
+                  },
+                  "availableToolIds": [
+                    "cashflow.prepare_expense_purpose_followup"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 4,
+                    "historyMessages": 0,
+                    "historyBytes": 0,
+                    "currentMessageBytes": 121,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 3898,
+                    "toolDirectoryBytes": 164138,
+                    "toolSchemaBytes": 771,
+                    "directoryEntryCount": 106,
+                    "visibleToolCount": 1,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 245111
+                  }
+                },
+                {
+                  "modelCallNumber": 5,
+                  "phase": "understand_intent",
+                  "toolChoice": "auto",
+                  "availableToolIds": [
+                    "canvas.add_session_note",
+                    "canvas.list_session_notes",
+                    "canvas.present_intake_form",
+                    "canvas.present_monthly_cashflow_form",
+                    "cashflow.get_monthly_overview",
+                    "cashflow.list_pending_expenses",
+                    "cashflow.open_expense_purpose_scope",
+                    "cashflow.prepare_expense_purpose_followup",
+                    "cashflow.resolve_expense_purpose_scope",
+                    "cashflow.record_monthly_budget_batch",
+                    "canvas.present_actual_observation_form",
+                    "canvas.show_chart",
+                    "household.save_member_from_conversation",
+                    "household.prepare_member_inclusion",
+                    "household.prepare_member_removal",
+                    "intake.get_session_draft",
+                    "finance.project_monthly_cashflow",
+                    "finance.analyze_property_mortgage",
+                    "finance.compare_debt_repayment",
+                    "finance.project_investment_cashflow",
+                    "finance.project_retirement_milestone",
+                    "finance.compare_financial_product_quotes",
+                    "finance.run_purchasing_power_stress_test",
+                    "evidence.explain_current_cashflow",
+                    "planning.get_scope",
+                    "planning.get_coverage",
+                    "planning.get_goals",
+                    "planning.get_goal_history",
+                    "planning.get_goal_review_history",
+                    "goals.prepare",
+                    "reviews.start",
+                    "reviews.list",
+                    "reviews.compare_plan_data",
+                    "reviews.compare_progress",
+                    "action_items.list",
+                    "reviews.link_context",
+                    "reviews.prepare_summary",
+                    "financial_items.list",
+                    "financial_items.prepare",
+                    "financial_items.prepare_batch",
+                    "financial_facts.list",
+                    "financial_facts.set_expense_total_purpose",
+                    "financial_facts.prepare",
+                    "financial_facts.prepare_batch",
+                    "financial_items.revise",
+                    "balance_observations.list",
+                    "balance_observations.prepare",
+                    "balance_observations.prepare_batch",
+                    "projection.list",
+                    "projection.prepare",
+                    "plan.get_summary",
+                    "plan.get_assets_liabilities",
+                    "plan.get_revision",
+                    "evidence.trace_item",
+                    "evidence.list_assumptions",
+                    "intake.get_form_schema",
+                    "finance.project_scenario",
+                    "finance.compare_scenarios",
+                    "comparison.review",
+                    "canvas.show_note",
+                    "canvas.show_receipt",
+                    "actuals.record_observation"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 4,
+                    "historyMessages": 0,
+                    "historyBytes": 0,
+                    "currentMessageBytes": 121,
+                    "systemInstructionBytes": 64036,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 4245,
+                    "toolDirectoryBytes": 164077,
+                    "toolSchemaBytes": 84777,
+                    "directoryEntryCount": 106,
+                    "visibleToolCount": 62,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 331448
+                  }
+                }
+              ],
+              "forcedContinuations": [
+                {
+                  "phase": "capture_current_state_monthly_expenses",
+                  "reason": "unrecorded_ambiguous_monthly_expenses",
+                  "capabilityId": "cashflow.capture_pending_expenses"
+                },
+                {
+                  "phase": "open_expense_purpose_clarification_scope",
+                  "reason": "new_pending_expense_capture_requires_scope",
+                  "capabilityId": "cashflow.open_expense_purpose_scope"
+                },
+                {
+                  "phase": "open_expense_purpose_clarification_scope",
+                  "reason": "new_pending_expense_capture_requires_scope",
+                  "capabilityId": "cashflow.open_expense_purpose_scope"
+                },
+                {
+                  "phase": "prepare_expense_clarification_question",
+                  "reason": "new_open_scope_requires_model_authored_question",
+                  "capabilityId": "cashflow.prepare_expense_purpose_followup"
+                }
+              ],
+              "toolSubmissions": [
+                {
+                  "capabilityId": "cashflow.capture_pending_expenses",
+                  "step": 1,
+                  "toolCallId": "call-f37e0f78-dc18-4c5c-a0d0-2774c9dd5e10",
+                  "dataVersionBefore": null,
+                  "arguments": {
+                    "items": [
+                      {
+                        "label": "租樓",
+                        "sourceExcerpt": "租樓 HKD 27,400"
+                      },
+                      {
+                        "label": "家用",
+                        "sourceExcerpt": "家用 HKD 8,260"
+                      },
+                      {
+                        "label": "交通",
+                        "sourceExcerpt": "交通 HKD 3,180"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.list_pending_expenses",
+                  "step": 2,
+                  "toolCallId": "call-87f9fe04-fdc5-4948-aaa0-5645f266ecdc",
+                  "dataVersionBefore": null,
+                  "arguments": {}
+                },
+                {
+                  "capabilityId": "cashflow.open_expense_purpose_scope",
+                  "step": 3,
+                  "toolCallId": "call-27e75fb2-b9e9-4591-a33a-6e7c95b9c34f",
+                  "dataVersionBefore": null,
+                  "arguments": {
+                    "captureIds": [
+                      "monthly-cashflow-capture-115da9127c34626bc17a2e11ee37d1967d19c6a5",
+                      "monthly-cashflow-capture-d3c51fb48d80d725d6084df776322021503ceadb",
+                      "monthly-cashflow-capture-55a166d5edef3c57747a353bb1f89d56c3ff4be9"
+                    ]
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.prepare_expense_purpose_followup",
+                  "step": 4,
+                  "toolCallId": "call-bb320363-c06e-4eb2-8e28-a70c0e749d57",
+                  "dataVersionBefore": null,
+                  "arguments": {
+                    "scopeId": "monthly-expense-purpose-scope:c65c5c47f6ba11f7e97bd8aef05c3df70e25c2cb",
+                    "questionText": "你列出的每項每月支出，分別是預算還是已發生的實際開支？"
+                  }
+                }
+              ],
+              "toolResults": [
+                {
+                  "capabilityId": "cashflow.capture_pending_expenses",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": null,
+                  "result": {
+                    "type": "pending-monthly-cashflow-captures",
+                    "status": "saved",
+                    "savedCount": 3,
+                    "persisted": true,
+                    "readbackVerified": true,
+                    "receipt": null,
+                    "captures": [
+                      {
+                        "captureId": "monthly-cashflow-capture-115da9127c34626bc17a2e11ee37d1967d19c6a5",
+                        "label": "租樓",
+                        "amountMinor": "2740000",
+                        "currency": "HKD",
+                        "cadence": "monthly",
+                        "sourceExcerpt": "租樓 HKD 27,400",
+                        "version": 1,
+                        "sourceMessageId": "message-eb66ab45-6120-4c19-b515-2bbd2cfca1de",
+                        "status": "pending"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-d3c51fb48d80d725d6084df776322021503ceadb",
+                        "label": "家用",
+                        "amountMinor": "826000",
+                        "currency": "HKD",
+                        "cadence": "monthly",
+                        "sourceExcerpt": "家用 HKD 8,260",
+                        "version": 1,
+                        "sourceMessageId": "message-eb66ab45-6120-4c19-b515-2bbd2cfca1de",
+                        "status": "pending"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-55a166d5edef3c57747a353bb1f89d56c3ff4be9",
+                        "label": "交通",
+                        "amountMinor": "318000",
+                        "currency": "HKD",
+                        "cadence": "monthly",
+                        "sourceExcerpt": "交通 HKD 3,180",
+                        "version": 1,
+                        "sourceMessageId": "message-eb66ab45-6120-4c19-b515-2bbd2cfca1de",
+                        "status": "pending"
+                      }
+                    ],
+                    "excludedFromCalculations": true,
+                    "replayed": false
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.list_pending_expenses",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": null,
+                  "result": {
+                    "type": "pending-monthly-cashflow-captures",
+                    "captures": [
+                      {
+                        "captureId": "monthly-cashflow-capture-115da9127c34626bc17a2e11ee37d1967d19c6a5",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-997f9588-dd9a-47c2-b86f-dd426f56465e",
+                        "label": "租樓",
+                        "amountMinor": "2740000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "租樓 HKD 27,400",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-eb66ab45-6120-4c19-b515-2bbd2cfca1de",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:00.720Z",
+                        "updatedAt": "2026-12-18T18:38:00.720Z"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-d3c51fb48d80d725d6084df776322021503ceadb",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-997f9588-dd9a-47c2-b86f-dd426f56465e",
+                        "label": "家用",
+                        "amountMinor": "826000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "家用 HKD 8,260",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-eb66ab45-6120-4c19-b515-2bbd2cfca1de",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:00.720Z",
+                        "updatedAt": "2026-12-18T18:38:00.720Z"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-55a166d5edef3c57747a353bb1f89d56c3ff4be9",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-997f9588-dd9a-47c2-b86f-dd426f56465e",
+                        "label": "交通",
+                        "amountMinor": "318000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "交通 HKD 3,180",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-eb66ab45-6120-4c19-b515-2bbd2cfca1de",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:00.720Z",
+                        "updatedAt": "2026-12-18T18:38:00.720Z"
+                      }
+                    ],
+                    "scopes": [],
+                    "count": 3,
+                    "excludedFromCalculations": true,
+                    "readOnly": true
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.open_expense_purpose_scope",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": null,
+                  "result": {
+                    "type": "expense-purpose-scope",
+                    "status": "open",
+                    "scopeId": "monthly-expense-purpose-scope:c65c5c47f6ba11f7e97bd8aef05c3df70e25c2cb",
+                    "captureRefs": [
+                      {
+                        "captureId": "monthly-cashflow-capture-115da9127c34626bc17a2e11ee37d1967d19c6a5",
+                        "expectedVersion": 1,
+                        "status": "open",
+                        "purpose": null,
+                        "priorRecordId": null,
+                        "recordId": null,
+                        "receiptId": null,
+                        "answerMessageId": null
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-55a166d5edef3c57747a353bb1f89d56c3ff4be9",
+                        "expectedVersion": 1,
+                        "status": "open",
+                        "purpose": null,
+                        "priorRecordId": null,
+                        "recordId": null,
+                        "receiptId": null,
+                        "answerMessageId": null
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-d3c51fb48d80d725d6084df776322021503ceadb",
+                        "expectedVersion": 1,
+                        "status": "open",
+                        "purpose": null,
+                        "priorRecordId": null,
+                        "recordId": null,
+                        "receiptId": null,
+                        "answerMessageId": null
+                      }
+                    ],
+                    "questionMessageIds": [],
+                    "persisted": true,
+                    "replayed": false
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.prepare_expense_purpose_followup",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": null,
+                  "result": {
+                    "type": "expense-purpose-scope",
+                    "status": "question_prepared",
+                    "scopeId": "monthly-expense-purpose-scope:c65c5c47f6ba11f7e97bd8aef05c3df70e25c2cb",
+                    "questionText": "你列出的每項每月支出，分別是預算還是已發生的實際開支？",
+                    "persisted": true
+                  }
+                }
+              ],
+              "scopeQuestionLinkage": [
+                {
+                  "event": "scope_question_linked",
+                  "assistantMessageId": "message-bd57279e-26d3-4ca4-b43d-3e69e8a873d4",
+                  "scopeIds": [
+                    "monthly-expense-purpose-scope:c65c5c47f6ba11f7e97bd8aef05c3df70e25c2cb"
+                  ],
+                  "linkedScopeIds": [
+                    "monthly-expense-purpose-scope:c65c5c47f6ba11f7e97bd8aef05c3df70e25c2cb"
+                  ],
+                  "storeReadback": true,
+                  "attachmentStatus": "ok"
+                }
+              ]
+            },
+            "followup": {
+              "modelCalls": [
+                {
+                  "modelCallNumber": 1,
+                  "phase": "understand_intent",
+                  "toolChoice": "auto",
+                  "availableToolIds": [
+                    "canvas.add_session_note",
+                    "canvas.list_session_notes",
+                    "canvas.present_intake_form",
+                    "canvas.present_monthly_cashflow_form",
+                    "cashflow.get_monthly_overview",
+                    "cashflow.capture_pending_expenses",
+                    "cashflow.list_pending_expenses",
+                    "cashflow.open_expense_purpose_scope",
+                    "cashflow.prepare_expense_purpose_followup",
+                    "cashflow.resolve_expense_purpose_scope",
+                    "cashflow.record_monthly_budget_batch",
+                    "canvas.present_actual_observation_form",
+                    "canvas.show_chart",
+                    "household.save_member_from_conversation",
+                    "household.prepare_member_inclusion",
+                    "household.prepare_member_removal",
+                    "intake.get_session_draft",
+                    "finance.project_monthly_cashflow",
+                    "finance.analyze_property_mortgage",
+                    "finance.compare_debt_repayment",
+                    "finance.project_investment_cashflow",
+                    "finance.project_retirement_milestone",
+                    "finance.compare_financial_product_quotes",
+                    "finance.run_purchasing_power_stress_test",
+                    "evidence.explain_current_cashflow",
+                    "planning.get_scope",
+                    "planning.get_coverage",
+                    "planning.get_goals",
+                    "planning.get_goal_history",
+                    "planning.get_goal_review_history",
+                    "goals.prepare",
+                    "reviews.start",
+                    "reviews.list",
+                    "reviews.compare_plan_data",
+                    "reviews.compare_progress",
+                    "action_items.list",
+                    "reviews.link_context",
+                    "reviews.prepare_summary",
+                    "financial_items.list",
+                    "financial_items.prepare",
+                    "financial_items.prepare_batch",
+                    "financial_facts.list",
+                    "financial_facts.set_expense_total_purpose",
+                    "financial_facts.prepare",
+                    "financial_facts.prepare_batch",
+                    "financial_items.revise",
+                    "balance_observations.list",
+                    "balance_observations.prepare",
+                    "balance_observations.prepare_batch",
+                    "projection.list",
+                    "projection.prepare",
+                    "plan.get_summary",
+                    "plan.get_assets_liabilities",
+                    "plan.get_revision",
+                    "evidence.trace_item",
+                    "evidence.list_assumptions",
+                    "intake.get_form_schema",
+                    "finance.project_scenario",
+                    "finance.compare_scenarios",
+                    "comparison.review",
+                    "canvas.show_note",
+                    "canvas.show_receipt",
+                    "actuals.record_observation"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 5,
+                    "historyMessages": 2,
+                    "historyBytes": 488,
+                    "currentMessageBytes": 51,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 0,
+                    "toolDirectoryBytes": 164076,
+                    "toolSchemaBytes": 86480,
+                    "directoryEntryCount": 106,
+                    "visibleToolCount": 63,
+                    "toolResultCount": 0,
+                    "serializedRequestBytes": 326892
+                  }
+                },
+                {
+                  "modelCallNumber": 2,
+                  "phase": "understand_intent",
+                  "toolChoice": "auto",
+                  "availableToolIds": [
+                    "canvas.add_session_note",
+                    "canvas.list_session_notes",
+                    "canvas.present_intake_form",
+                    "canvas.present_monthly_cashflow_form",
+                    "cashflow.get_monthly_overview",
+                    "cashflow.capture_pending_expenses",
+                    "cashflow.list_pending_expenses",
+                    "cashflow.open_expense_purpose_scope",
+                    "cashflow.prepare_expense_purpose_followup",
+                    "cashflow.resolve_expense_purpose_scope",
+                    "cashflow.record_monthly_budget_batch",
+                    "canvas.present_actual_observation_form",
+                    "canvas.show_chart",
+                    "household.save_member_from_conversation",
+                    "household.prepare_member_inclusion",
+                    "household.prepare_member_removal",
+                    "intake.get_session_draft",
+                    "finance.project_monthly_cashflow",
+                    "finance.analyze_property_mortgage",
+                    "finance.compare_debt_repayment",
+                    "finance.project_investment_cashflow",
+                    "finance.project_retirement_milestone",
+                    "finance.compare_financial_product_quotes",
+                    "finance.run_purchasing_power_stress_test",
+                    "evidence.explain_current_cashflow",
+                    "planning.get_scope",
+                    "planning.get_coverage",
+                    "planning.get_goals",
+                    "planning.get_goal_history",
+                    "planning.get_goal_review_history",
+                    "goals.prepare",
+                    "reviews.start",
+                    "reviews.list",
+                    "reviews.compare_plan_data",
+                    "reviews.compare_progress",
+                    "action_items.list",
+                    "reviews.link_context",
+                    "reviews.prepare_summary",
+                    "financial_items.list",
+                    "financial_items.prepare",
+                    "financial_items.prepare_batch",
+                    "financial_facts.list",
+                    "financial_facts.set_expense_total_purpose",
+                    "financial_facts.prepare",
+                    "financial_facts.prepare_batch",
+                    "financial_items.revise",
+                    "balance_observations.list",
+                    "balance_observations.prepare",
+                    "balance_observations.prepare_batch",
+                    "projection.list",
+                    "projection.prepare",
+                    "plan.get_summary",
+                    "plan.get_assets_liabilities",
+                    "plan.get_revision",
+                    "evidence.trace_item",
+                    "evidence.list_assumptions",
+                    "intake.get_form_schema",
+                    "finance.project_scenario",
+                    "finance.compare_scenarios",
+                    "comparison.review",
+                    "canvas.show_note",
+                    "canvas.show_receipt",
+                    "actuals.record_observation"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 6,
+                    "historyMessages": 2,
+                    "historyBytes": 488,
+                    "currentMessageBytes": 51,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 2991,
+                    "toolDirectoryBytes": 164076,
+                    "toolSchemaBytes": 86480,
+                    "directoryEntryCount": 106,
+                    "visibleToolCount": 63,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 330210
+                  }
+                },
+                {
+                  "modelCallNumber": 3,
+                  "phase": "understand_intent",
+                  "toolChoice": "auto",
+                  "availableToolIds": [
+                    "canvas.add_session_note",
+                    "canvas.list_session_notes",
+                    "canvas.present_intake_form",
+                    "canvas.present_monthly_cashflow_form",
+                    "cashflow.get_monthly_overview",
+                    "cashflow.capture_pending_expenses",
+                    "cashflow.list_pending_expenses",
+                    "cashflow.open_expense_purpose_scope",
+                    "cashflow.prepare_expense_purpose_followup",
+                    "cashflow.resolve_expense_purpose_scope",
+                    "cashflow.record_monthly_budget_batch",
+                    "canvas.present_actual_observation_form",
+                    "canvas.show_chart",
+                    "household.save_member_from_conversation",
+                    "household.prepare_member_inclusion",
+                    "household.prepare_member_removal",
+                    "intake.get_session_draft",
+                    "finance.project_monthly_cashflow",
+                    "finance.analyze_property_mortgage",
+                    "finance.compare_debt_repayment",
+                    "finance.project_investment_cashflow",
+                    "finance.project_retirement_milestone",
+                    "finance.compare_financial_product_quotes",
+                    "finance.run_purchasing_power_stress_test",
+                    "evidence.explain_current_cashflow",
+                    "planning.get_scope",
+                    "planning.get_coverage",
+                    "planning.get_goals",
+                    "planning.get_goal_history",
+                    "planning.get_goal_review_history",
+                    "goals.prepare",
+                    "reviews.start",
+                    "reviews.list",
+                    "reviews.compare_plan_data",
+                    "reviews.compare_progress",
+                    "action_items.list",
+                    "reviews.link_context",
+                    "reviews.prepare_summary",
+                    "financial_items.list",
+                    "financial_items.prepare",
+                    "financial_items.prepare_batch",
+                    "financial_facts.list",
+                    "financial_facts.set_expense_total_purpose",
+                    "financial_facts.prepare",
+                    "financial_facts.prepare_batch",
+                    "financial_items.revise",
+                    "balance_observations.list",
+                    "balance_observations.prepare",
+                    "balance_observations.prepare_batch",
+                    "projection.list",
+                    "projection.prepare",
+                    "plan.get_summary",
+                    "plan.get_assets_liabilities",
+                    "plan.get_revision",
+                    "evidence.trace_item",
+                    "evidence.list_assumptions",
+                    "intake.get_form_schema",
+                    "finance.project_scenario",
+                    "finance.compare_scenarios",
+                    "comparison.review",
+                    "canvas.show_note",
+                    "canvas.show_receipt",
+                    "actuals.record_observation"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 6,
+                    "historyMessages": 2,
+                    "historyBytes": 488,
+                    "currentMessageBytes": 51,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 5166,
+                    "toolDirectoryBytes": 164076,
+                    "toolSchemaBytes": 86480,
+                    "directoryEntryCount": 106,
+                    "visibleToolCount": 63,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 332591
+                  }
+                }
+              ],
+              "forcedContinuations": [],
+              "toolSubmissions": [
+                {
+                  "capabilityId": "cashflow.list_pending_expenses",
+                  "step": 1,
+                  "toolCallId": "call-4eb399f8-c3f7-49d7-8736-43f62d0db3c2",
+                  "dataVersionBefore": null,
+                  "arguments": {}
+                },
+                {
+                  "capabilityId": "cashflow.resolve_expense_purpose_scope",
+                  "step": 2,
+                  "toolCallId": "call-3639c4eb-d0be-488c-91d3-c62c40d341a6",
+                  "dataVersionBefore": null,
+                  "arguments": {
+                    "scopeId": "monthly-expense-purpose-scope:c65c5c47f6ba11f7e97bd8aef05c3df70e25c2cb",
+                    "items": [
+                      {
+                        "captureId": "monthly-cashflow-capture-115da9127c34626bc17a2e11ee37d1967d19c6a5",
+                        "purpose": "budget",
+                        "categoryId": "housing",
+                        "currencyExcerpt": null
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-55a166d5edef3c57747a353bb1f89d56c3ff4be9",
+                        "purpose": "budget",
+                        "categoryId": "transport",
+                        "currencyExcerpt": null
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-d3c51fb48d80d725d6084df776322021503ceadb",
+                        "purpose": "budget",
+                        "categoryId": "household",
+                        "currencyExcerpt": null
+                      }
+                    ]
+                  }
+                }
+              ],
+              "toolResults": [
+                {
+                  "capabilityId": "cashflow.list_pending_expenses",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": null,
+                  "result": {
+                    "type": "pending-monthly-cashflow-captures",
+                    "captures": [
+                      {
+                        "captureId": "monthly-cashflow-capture-115da9127c34626bc17a2e11ee37d1967d19c6a5",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-997f9588-dd9a-47c2-b86f-dd426f56465e",
+                        "label": "租樓",
+                        "amountMinor": "2740000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "租樓 HKD 27,400",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-eb66ab45-6120-4c19-b515-2bbd2cfca1de",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:00.720Z",
+                        "updatedAt": "2026-12-18T18:38:00.720Z"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-d3c51fb48d80d725d6084df776322021503ceadb",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-997f9588-dd9a-47c2-b86f-dd426f56465e",
+                        "label": "家用",
+                        "amountMinor": "826000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "家用 HKD 8,260",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-eb66ab45-6120-4c19-b515-2bbd2cfca1de",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:00.720Z",
+                        "updatedAt": "2026-12-18T18:38:00.720Z"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-55a166d5edef3c57747a353bb1f89d56c3ff4be9",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-997f9588-dd9a-47c2-b86f-dd426f56465e",
+                        "label": "交通",
+                        "amountMinor": "318000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "交通 HKD 3,180",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-eb66ab45-6120-4c19-b515-2bbd2cfca1de",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:00.720Z",
+                        "updatedAt": "2026-12-18T18:38:00.720Z"
+                      }
+                    ],
+                    "scopes": [
+                      {
+                        "scopeId": "monthly-expense-purpose-scope:c65c5c47f6ba11f7e97bd8aef05c3df70e25c2cb",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-997f9588-dd9a-47c2-b86f-dd426f56465e",
+                        "fieldId": "monthly_cashflow_record.recordKind",
+                        "openingMessageId": "message-eb66ab45-6120-4c19-b515-2bbd2cfca1de",
+                        "questionMessageIds": [
+                          "message-bd57279e-26d3-4ca4-b43d-3e69e8a873d4"
+                        ],
+                        "questionPromptMessageId": null,
+                        "receiptId": null,
+                        "status": "open",
+                        "captureRefs": [
+                          {
+                            "captureId": "monthly-cashflow-capture-115da9127c34626bc17a2e11ee37d1967d19c6a5",
+                            "expectedVersion": 1,
+                            "status": "open",
+                            "purpose": null,
+                            "priorRecordId": null,
+                            "recordId": null,
+                            "receiptId": null,
+                            "answerMessageId": null
+                          },
+                          {
+                            "captureId": "monthly-cashflow-capture-55a166d5edef3c57747a353bb1f89d56c3ff4be9",
+                            "expectedVersion": 1,
+                            "status": "open",
+                            "purpose": null,
+                            "priorRecordId": null,
+                            "recordId": null,
+                            "receiptId": null,
+                            "answerMessageId": null
+                          },
+                          {
+                            "captureId": "monthly-cashflow-capture-d3c51fb48d80d725d6084df776322021503ceadb",
+                            "expectedVersion": 1,
+                            "status": "open",
+                            "purpose": null,
+                            "priorRecordId": null,
+                            "recordId": null,
+                            "receiptId": null,
+                            "answerMessageId": null
+                          }
+                        ],
+                        "createdAt": "2026-12-18T18:38:00.757Z",
+                        "updatedAt": "2026-12-18T18:38:00.809Z"
+                      }
+                    ],
+                    "count": 3,
+                    "excludedFromCalculations": true,
+                    "readOnly": true
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.resolve_expense_purpose_scope",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": "rev-0001-fa819537",
+                  "result": {
+                    "type": "expense-purpose-scope-resolution",
+                    "status": "ok",
+                    "scopeId": "monthly-expense-purpose-scope:c65c5c47f6ba11f7e97bd8aef05c3df70e25c2cb",
+                    "outcomes": [
+                      {
+                        "captureId": "monthly-cashflow-capture-115da9127c34626bc17a2e11ee37d1967d19c6a5",
+                        "status": "saved",
+                        "recordId": "monthly-cashflow-bb10c563-ea19-417c-923f-bb3dc3c2429b",
+                        "receiptId": "planning-receipt-99768b92-db21-45eb-ac22-5569e21dd8fd"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-55a166d5edef3c57747a353bb1f89d56c3ff4be9",
+                        "status": "saved",
+                        "recordId": "monthly-cashflow-2eb0e46d-571b-4f23-9e68-83d0d1d80148",
+                        "receiptId": "planning-receipt-e40bd97b-f935-43ac-98e6-f07416f8fedd"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-d3c51fb48d80d725d6084df776322021503ceadb",
+                        "status": "saved",
+                        "recordId": "monthly-cashflow-38af10ca-b192-4b9a-8377-e36b477278cb",
+                        "receiptId": "planning-receipt-166e2830-6019-441f-bc94-77413f9bd639"
+                      }
+                    ],
+                    "savedCount": 3,
+                    "unchangedCount": 0,
+                    "needsCurrency": [],
+                    "rejected": [],
+                    "needsFollowup": false,
+                    "unresolvedCaptureIds": [],
+                    "scopeReceiptId": "planning-receipt-5795bc9f-7ee0-4797-bd00-35861b35be99",
+                    "recordReceipts": [
+                      {
+                        "recordId": "monthly-cashflow-bb10c563-ea19-417c-923f-bb3dc3c2429b",
+                        "receiptId": "planning-receipt-99768b92-db21-45eb-ac22-5569e21dd8fd"
+                      },
+                      {
+                        "recordId": "monthly-cashflow-2eb0e46d-571b-4f23-9e68-83d0d1d80148",
+                        "receiptId": "planning-receipt-e40bd97b-f935-43ac-98e6-f07416f8fedd"
+                      },
+                      {
+                        "recordId": "monthly-cashflow-38af10ca-b192-4b9a-8377-e36b477278cb",
+                        "receiptId": "planning-receipt-166e2830-6019-441f-bc94-77413f9bd639"
+                      }
+                    ],
+                    "records": [
+                      {
+                        "recordId": "monthly-cashflow-bb10c563-ea19-417c-923f-bb3dc3c2429b",
+                        "recordKind": "budget",
+                        "categoryId": "housing",
+                        "label": "租樓",
+                        "amountMinor": "2740000",
+                        "currency": "HKD",
+                        "month": "2026-12"
+                      },
+                      {
+                        "recordId": "monthly-cashflow-2eb0e46d-571b-4f23-9e68-83d0d1d80148",
+                        "recordKind": "budget",
+                        "categoryId": "transport",
+                        "label": "交通",
+                        "amountMinor": "318000",
+                        "currency": "HKD",
+                        "month": "2026-12"
+                      },
+                      {
+                        "recordId": "monthly-cashflow-38af10ca-b192-4b9a-8377-e36b477278cb",
+                        "recordKind": "budget",
+                        "categoryId": "household",
+                        "label": "家用",
+                        "amountMinor": "826000",
+                        "currency": "HKD",
+                        "month": "2026-12"
+                      }
+                    ],
+                    "persisted": true,
+                    "replayed": false
+                  }
+                }
+              ],
+              "scopeQuestionLinkage": []
+            }
+          },
+          "initialReply": "【平台整理狀態】已把 3 項保留在待整理清單；尚未正式保存為預算或實際開支，也不納入收支計算。請回答下方的用途問題後再分類。\n\n你列出的每項每月支出，分別是預算還是已發生的實際開支？\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+          "answerReply": "【平台保存核對】Store 讀回及保存回條已核實 3 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+          "initialAssistantMessage": "【平台整理狀態】已把 3 項保留在待整理清單；尚未正式保存為預算或實際開支，也不納入收支計算。請回答下方的用途問題後再分類。\n\n你列出的每項每月支出，分別是預算還是已發生的實際開支？\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+          "lastAssistantMessage": "【平台保存核對】Store 讀回及保存回條已核實 3 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+          "captureCountAfterIntake": 3,
+          "scope": {
+            "scopeId": "monthly-expense-purpose-scope:c65c5c47f6ba11f7e97bd8aef05c3df70e25c2cb",
+            "questionMessageId": "message-bd57279e-26d3-4ca4-b43d-3e69e8a873d4",
+            "questionReadbackLinked": true
+          },
+          "durableRecords": [
+            {
+              "recordId": "monthly-cashflow-bb10c563-ea19-417c-923f-bb3dc3c2429b",
+              "recordKind": "budget",
+              "categoryId": "housing",
+              "amountMinor": "2740000",
+              "currency": "HKD",
+              "month": "2026-12"
+            },
+            {
+              "recordId": "monthly-cashflow-2eb0e46d-571b-4f23-9e68-83d0d1d80148",
+              "recordKind": "budget",
+              "categoryId": "transport",
+              "amountMinor": "318000",
+              "currency": "HKD",
+              "month": "2026-12"
+            },
+            {
+              "recordId": "monthly-cashflow-38af10ca-b192-4b9a-8377-e36b477278cb",
+              "recordKind": "budget",
+              "categoryId": "household",
+              "amountMinor": "826000",
+              "currency": "HKD",
+              "month": "2026-12"
+            }
+          ],
+          "matchingReceipts": [
+            {
+              "receiptId": "planning-receipt-99768b92-db21-45eb-ac22-5569e21dd8fd",
+              "idempotencyKey": "monthly-cashflow-purpose:expense-purpose:d160c58488dedf91f48dc0e150129d6fe4cf8e17:00",
+              "payloadHash": "e1de9234d0c2766328c323eff3a556993008301f719a8fb2348e043f2f670f34",
+              "command": "resolve-monthly-cashflow-purpose",
+              "entityType": "monthly_cashflow_record",
+              "entityId": "monthly-cashflow-bb10c563-ea19-417c-923f-bb3dc3c2429b",
+              "committedAt": "2026-12-18T18:38:01.031Z"
+            },
+            {
+              "receiptId": "planning-receipt-e40bd97b-f935-43ac-98e6-f07416f8fedd",
+              "idempotencyKey": "monthly-cashflow-purpose:expense-purpose:d160c58488dedf91f48dc0e150129d6fe4cf8e17:01",
+              "payloadHash": "e1de9234d0c2766328c323eff3a556993008301f719a8fb2348e043f2f670f34",
+              "command": "resolve-monthly-cashflow-purpose",
+              "entityType": "monthly_cashflow_record",
+              "entityId": "monthly-cashflow-2eb0e46d-571b-4f23-9e68-83d0d1d80148",
+              "committedAt": "2026-12-18T18:38:01.031Z"
+            },
+            {
+              "receiptId": "planning-receipt-166e2830-6019-441f-bc94-77413f9bd639",
+              "idempotencyKey": "monthly-cashflow-purpose:expense-purpose:d160c58488dedf91f48dc0e150129d6fe4cf8e17:02",
+              "payloadHash": "e1de9234d0c2766328c323eff3a556993008301f719a8fb2348e043f2f670f34",
+              "command": "resolve-monthly-cashflow-purpose",
+              "entityType": "monthly_cashflow_record",
+              "entityId": "monthly-cashflow-38af10ca-b192-4b9a-8377-e36b477278cb",
+              "committedAt": "2026-12-18T18:38:01.031Z"
+            }
+          ],
+          "storeReloadMatchedHttp": true,
+          "modelReplyIncludesHousingGuidance": false,
+          "multiIntentAdvisorReplySuppressed": true,
+          "finalAssistantMessage": "【平台保存核對】Store 讀回及保存回條已核實 3 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+          "scriptedFixtureOnly": true
+        },
+        "minimal": {
+          "variant": "minimal-active-tools",
+          "servedFingerprint": "7872e795c6558bf9f93bc17c3ad2a591e603d1ebe10842dc0dbc42d0c93c63e4",
+          "featureFlags": {
+            "expensePurposeScopeV2": true,
+            "harnessReliabilityV1": true,
+            "harnessMinimalContext": true
+          },
+          "runtimeModelAttempts": 8,
+          "providerReceipts": 0,
+          "providerUsage": "unavailable (synthetic adapter)",
+          "toolSubmissions": [
+            "cashflow.capture_pending_expenses",
+            "cashflow.list_pending_expenses",
+            "cashflow.open_expense_purpose_scope",
+            "cashflow.prepare_expense_purpose_followup",
+            "cashflow.list_pending_expenses",
+            "cashflow.resolve_expense_purpose_scope"
+          ],
+          "visibleToolIdsByCall": [
+            [
+              "cashflow_capture_pending_expenses"
+            ],
+            [
+              "cashflow_open_expense_purpose_scope"
+            ],
+            [
+              "cashflow_open_expense_purpose_scope"
+            ],
+            [
+              "cashflow_prepare_expense_purpose_followup"
+            ],
+            [
+              "canvas_add_session_note",
+              "canvas_list_session_notes",
+              "canvas_present_intake_form",
+              "canvas_present_monthly_cashflow_form",
+              "cashflow_get_monthly_overview",
+              "cashflow_list_pending_expenses",
+              "cashflow_open_expense_purpose_scope",
+              "cashflow_prepare_expense_purpose_followup",
+              "cashflow_resolve_expense_purpose_scope",
+              "cashflow_record_monthly_budget_batch",
+              "canvas_present_actual_observation_form",
+              "canvas_show_chart",
+              "household_save_member_from_conversation",
+              "household_prepare_member_inclusion",
+              "household_prepare_member_removal",
+              "intake_get_session_draft",
+              "finance_project_monthly_cashflow",
+              "finance_analyze_property_mortgage",
+              "finance_compare_debt_repayment",
+              "finance_project_investment_cashflow",
+              "finance_project_retirement_milestone",
+              "finance_compare_financial_product_quotes",
+              "finance_run_purchasing_power_stress_test",
+              "evidence_explain_current_cashflow",
+              "planning_get_scope",
+              "planning_get_coverage",
+              "planning_get_goals",
+              "planning_get_goal_history",
+              "planning_get_goal_review_history",
+              "goals_prepare",
+              "reviews_start",
+              "reviews_list",
+              "reviews_compare_plan_data",
+              "reviews_compare_progress",
+              "action_items_list",
+              "reviews_link_context",
+              "reviews_prepare_summary",
+              "financial_items_list",
+              "financial_items_prepare",
+              "financial_items_prepare_batch",
+              "financial_facts_list",
+              "financial_facts_set_expense_total_purpose",
+              "financial_facts_prepare",
+              "financial_facts_prepare_batch",
+              "financial_items_revise",
+              "balance_observations_list",
+              "balance_observations_prepare",
+              "balance_observations_prepare_batch",
+              "projection_list",
+              "projection_prepare",
+              "plan_get_summary",
+              "plan_get_assets_liabilities",
+              "plan_get_revision",
+              "evidence_trace_item",
+              "evidence_list_assumptions",
+              "intake_get_form_schema",
+              "finance_project_scenario",
+              "finance_compare_scenarios",
+              "comparison_review",
+              "canvas_show_note",
+              "canvas_show_receipt",
+              "actuals_record_observation"
+            ],
+            [
+              "canvas_add_session_note",
+              "canvas_list_session_notes",
+              "canvas_present_intake_form",
+              "canvas_present_monthly_cashflow_form",
+              "cashflow_get_monthly_overview",
+              "cashflow_capture_pending_expenses",
+              "cashflow_list_pending_expenses",
+              "cashflow_open_expense_purpose_scope",
+              "cashflow_prepare_expense_purpose_followup",
+              "cashflow_resolve_expense_purpose_scope",
+              "cashflow_record_monthly_budget_batch",
+              "canvas_present_actual_observation_form",
+              "canvas_show_chart",
+              "household_save_member_from_conversation",
+              "household_prepare_member_inclusion",
+              "household_prepare_member_removal",
+              "intake_get_session_draft",
+              "finance_project_monthly_cashflow",
+              "finance_analyze_property_mortgage",
+              "finance_compare_debt_repayment",
+              "finance_project_investment_cashflow",
+              "finance_project_retirement_milestone",
+              "finance_compare_financial_product_quotes",
+              "finance_run_purchasing_power_stress_test",
+              "evidence_explain_current_cashflow",
+              "planning_get_scope",
+              "planning_get_coverage",
+              "planning_get_goals",
+              "planning_get_goal_history",
+              "planning_get_goal_review_history",
+              "goals_prepare",
+              "reviews_start",
+              "reviews_list",
+              "reviews_compare_plan_data",
+              "reviews_compare_progress",
+              "action_items_list",
+              "reviews_link_context",
+              "reviews_prepare_summary",
+              "financial_items_list",
+              "financial_items_prepare",
+              "financial_items_prepare_batch",
+              "financial_facts_list",
+              "financial_facts_set_expense_total_purpose",
+              "financial_facts_prepare",
+              "financial_facts_prepare_batch",
+              "financial_items_revise",
+              "balance_observations_list",
+              "balance_observations_prepare",
+              "balance_observations_prepare_batch",
+              "projection_list",
+              "projection_prepare",
+              "plan_get_summary",
+              "plan_get_assets_liabilities",
+              "plan_get_revision",
+              "evidence_trace_item",
+              "evidence_list_assumptions",
+              "intake_get_form_schema",
+              "finance_project_scenario",
+              "finance_compare_scenarios",
+              "comparison_review",
+              "canvas_show_note",
+              "canvas_show_receipt",
+              "actuals_record_observation"
+            ],
+            [
+              "canvas_add_session_note",
+              "canvas_list_session_notes",
+              "canvas_present_intake_form",
+              "canvas_present_monthly_cashflow_form",
+              "cashflow_get_monthly_overview",
+              "cashflow_capture_pending_expenses",
+              "cashflow_list_pending_expenses",
+              "cashflow_open_expense_purpose_scope",
+              "cashflow_prepare_expense_purpose_followup",
+              "cashflow_resolve_expense_purpose_scope",
+              "cashflow_record_monthly_budget_batch",
+              "canvas_present_actual_observation_form",
+              "canvas_show_chart",
+              "household_save_member_from_conversation",
+              "household_prepare_member_inclusion",
+              "household_prepare_member_removal",
+              "intake_get_session_draft",
+              "finance_project_monthly_cashflow",
+              "finance_analyze_property_mortgage",
+              "finance_compare_debt_repayment",
+              "finance_project_investment_cashflow",
+              "finance_project_retirement_milestone",
+              "finance_compare_financial_product_quotes",
+              "finance_run_purchasing_power_stress_test",
+              "evidence_explain_current_cashflow",
+              "planning_get_scope",
+              "planning_get_coverage",
+              "planning_get_goals",
+              "planning_get_goal_history",
+              "planning_get_goal_review_history",
+              "goals_prepare",
+              "reviews_start",
+              "reviews_list",
+              "reviews_compare_plan_data",
+              "reviews_compare_progress",
+              "action_items_list",
+              "reviews_link_context",
+              "reviews_prepare_summary",
+              "financial_items_list",
+              "financial_items_prepare",
+              "financial_items_prepare_batch",
+              "financial_facts_list",
+              "financial_facts_set_expense_total_purpose",
+              "financial_facts_prepare",
+              "financial_facts_prepare_batch",
+              "financial_items_revise",
+              "balance_observations_list",
+              "balance_observations_prepare",
+              "balance_observations_prepare_batch",
+              "projection_list",
+              "projection_prepare",
+              "plan_get_summary",
+              "plan_get_assets_liabilities",
+              "plan_get_revision",
+              "evidence_trace_item",
+              "evidence_list_assumptions",
+              "intake_get_form_schema",
+              "finance_project_scenario",
+              "finance_compare_scenarios",
+              "comparison_review",
+              "canvas_show_note",
+              "canvas_show_receipt",
+              "actuals_record_observation"
+            ],
+            [
+              "canvas_add_session_note",
+              "canvas_list_session_notes",
+              "canvas_present_intake_form",
+              "canvas_present_monthly_cashflow_form",
+              "cashflow_get_monthly_overview",
+              "cashflow_capture_pending_expenses",
+              "cashflow_list_pending_expenses",
+              "cashflow_open_expense_purpose_scope",
+              "cashflow_prepare_expense_purpose_followup",
+              "cashflow_resolve_expense_purpose_scope",
+              "cashflow_record_monthly_budget_batch",
+              "canvas_present_actual_observation_form",
+              "canvas_show_chart",
+              "household_save_member_from_conversation",
+              "household_prepare_member_inclusion",
+              "household_prepare_member_removal",
+              "intake_get_session_draft",
+              "finance_project_monthly_cashflow",
+              "finance_analyze_property_mortgage",
+              "finance_compare_debt_repayment",
+              "finance_project_investment_cashflow",
+              "finance_project_retirement_milestone",
+              "finance_compare_financial_product_quotes",
+              "finance_run_purchasing_power_stress_test",
+              "evidence_explain_current_cashflow",
+              "planning_get_scope",
+              "planning_get_coverage",
+              "planning_get_goals",
+              "planning_get_goal_history",
+              "planning_get_goal_review_history",
+              "goals_prepare",
+              "reviews_start",
+              "reviews_list",
+              "reviews_compare_plan_data",
+              "reviews_compare_progress",
+              "action_items_list",
+              "reviews_link_context",
+              "reviews_prepare_summary",
+              "financial_items_list",
+              "financial_items_prepare",
+              "financial_items_prepare_batch",
+              "financial_facts_list",
+              "financial_facts_set_expense_total_purpose",
+              "financial_facts_prepare",
+              "financial_facts_prepare_batch",
+              "financial_items_revise",
+              "balance_observations_list",
+              "balance_observations_prepare",
+              "balance_observations_prepare_batch",
+              "projection_list",
+              "projection_prepare",
+              "plan_get_summary",
+              "plan_get_assets_liabilities",
+              "plan_get_revision",
+              "evidence_trace_item",
+              "evidence_list_assumptions",
+              "intake_get_form_schema",
+              "finance_project_scenario",
+              "finance_compare_scenarios",
+              "comparison_review",
+              "canvas_show_note",
+              "canvas_show_receipt",
+              "actuals_record_observation"
+            ]
+          ],
+          "housingCapabilityVisible": true,
+          "contextByCall": [
+            {
+              "phase": "capture_current_state_monthly_expenses",
+              "directoryEntryCount": 1,
+              "visibleToolCount": 1,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 3,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 121,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 0,
+              "toolDirectoryBytes": 70,
+              "toolSchemaBytes": 1704,
+              "toolResultCount": 0,
+              "serializedRequestBytes": 64491
+            },
+            {
+              "phase": "open_expense_purpose_clarification_scope",
+              "directoryEntryCount": 1,
+              "visibleToolCount": 1,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 121,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 1223,
+              "toolDirectoryBytes": 72,
+              "toolSchemaBytes": 903,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 65082
+            },
+            {
+              "phase": "open_expense_purpose_clarification_scope",
+              "directoryEntryCount": 1,
+              "visibleToolCount": 1,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 121,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 2982,
+              "toolDirectoryBytes": 72,
+              "toolSchemaBytes": 903,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 67035
+            },
+            {
+              "phase": "prepare_expense_clarification_question",
+              "directoryEntryCount": 1,
+              "visibleToolCount": 1,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 121,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 3898,
+              "toolDirectoryBytes": 78,
+              "toolSchemaBytes": 771,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 67917
+            },
+            {
+              "phase": "understand_intent",
+              "directoryEntryCount": 62,
+              "visibleToolCount": 62,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 121,
+              "systemInstructionBytes": 64036,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 4245,
+              "toolDirectoryBytes": 3856,
+              "toolSchemaBytes": 84777,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 158459
+            },
+            {
+              "phase": "understand_intent",
+              "directoryEntryCount": 63,
+              "visibleToolCount": 63,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 5,
+              "historyMessages": 2,
+              "historyBytes": 488,
+              "currentMessageBytes": 51,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 0,
+              "toolDirectoryBytes": 3925,
+              "toolSchemaBytes": 86480,
+              "toolResultCount": 0,
+              "serializedRequestBytes": 153979
+            },
+            {
+              "phase": "understand_intent",
+              "directoryEntryCount": 63,
+              "visibleToolCount": 63,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 6,
+              "historyMessages": 2,
+              "historyBytes": 488,
+              "currentMessageBytes": 51,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 2991,
+              "toolDirectoryBytes": 3925,
+              "toolSchemaBytes": 86480,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 157297
+            },
+            {
+              "phase": "understand_intent",
+              "directoryEntryCount": 63,
+              "visibleToolCount": 63,
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 6,
+              "historyMessages": 2,
+              "historyBytes": 488,
+              "currentMessageBytes": 51,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 5166,
+              "toolDirectoryBytes": 3925,
+              "toolSchemaBytes": 86480,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 159678
+            }
+          ],
+          "totalPromptBytes": 893938,
+          "traceEvidence": {
+            "initial": {
+              "modelCalls": [
+                {
+                  "modelCallNumber": 1,
+                  "phase": "capture_current_state_monthly_expenses",
+                  "toolChoice": {
+                    "type": "function",
+                    "function": {
+                      "name": "cashflow_capture_pending_expenses"
+                    }
+                  },
+                  "availableToolIds": [
+                    "cashflow.capture_pending_expenses"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 3,
+                    "historyMessages": 0,
+                    "historyBytes": 0,
+                    "currentMessageBytes": 121,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 0,
+                    "toolDirectoryBytes": 70,
+                    "toolSchemaBytes": 1704,
+                    "directoryEntryCount": 1,
+                    "visibleToolCount": 1,
+                    "toolResultCount": 0,
+                    "serializedRequestBytes": 64491
+                  }
+                },
+                {
+                  "modelCallNumber": 2,
+                  "phase": "open_expense_purpose_clarification_scope",
+                  "toolChoice": {
+                    "type": "function",
+                    "function": {
+                      "name": "cashflow_open_expense_purpose_scope"
+                    }
+                  },
+                  "availableToolIds": [
+                    "cashflow.open_expense_purpose_scope"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 4,
+                    "historyMessages": 0,
+                    "historyBytes": 0,
+                    "currentMessageBytes": 121,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 1223,
+                    "toolDirectoryBytes": 72,
+                    "toolSchemaBytes": 903,
+                    "directoryEntryCount": 1,
+                    "visibleToolCount": 1,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 65082
+                  }
+                },
+                {
+                  "modelCallNumber": 3,
+                  "phase": "open_expense_purpose_clarification_scope",
+                  "toolChoice": {
+                    "type": "function",
+                    "function": {
+                      "name": "cashflow_open_expense_purpose_scope"
+                    }
+                  },
+                  "availableToolIds": [
+                    "cashflow.open_expense_purpose_scope"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 4,
+                    "historyMessages": 0,
+                    "historyBytes": 0,
+                    "currentMessageBytes": 121,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 2982,
+                    "toolDirectoryBytes": 72,
+                    "toolSchemaBytes": 903,
+                    "directoryEntryCount": 1,
+                    "visibleToolCount": 1,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 67035
+                  }
+                },
+                {
+                  "modelCallNumber": 4,
+                  "phase": "prepare_expense_clarification_question",
+                  "toolChoice": {
+                    "type": "function",
+                    "function": {
+                      "name": "cashflow_prepare_expense_purpose_followup"
+                    }
+                  },
+                  "availableToolIds": [
+                    "cashflow.prepare_expense_purpose_followup"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 4,
+                    "historyMessages": 0,
+                    "historyBytes": 0,
+                    "currentMessageBytes": 121,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 3898,
+                    "toolDirectoryBytes": 78,
+                    "toolSchemaBytes": 771,
+                    "directoryEntryCount": 1,
+                    "visibleToolCount": 1,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 67917
+                  }
+                },
+                {
+                  "modelCallNumber": 5,
+                  "phase": "understand_intent",
+                  "toolChoice": "auto",
+                  "availableToolIds": [
+                    "canvas.add_session_note",
+                    "canvas.list_session_notes",
+                    "canvas.present_intake_form",
+                    "canvas.present_monthly_cashflow_form",
+                    "cashflow.get_monthly_overview",
+                    "cashflow.list_pending_expenses",
+                    "cashflow.open_expense_purpose_scope",
+                    "cashflow.prepare_expense_purpose_followup",
+                    "cashflow.resolve_expense_purpose_scope",
+                    "cashflow.record_monthly_budget_batch",
+                    "canvas.present_actual_observation_form",
+                    "canvas.show_chart",
+                    "household.save_member_from_conversation",
+                    "household.prepare_member_inclusion",
+                    "household.prepare_member_removal",
+                    "intake.get_session_draft",
+                    "finance.project_monthly_cashflow",
+                    "finance.analyze_property_mortgage",
+                    "finance.compare_debt_repayment",
+                    "finance.project_investment_cashflow",
+                    "finance.project_retirement_milestone",
+                    "finance.compare_financial_product_quotes",
+                    "finance.run_purchasing_power_stress_test",
+                    "evidence.explain_current_cashflow",
+                    "planning.get_scope",
+                    "planning.get_coverage",
+                    "planning.get_goals",
+                    "planning.get_goal_history",
+                    "planning.get_goal_review_history",
+                    "goals.prepare",
+                    "reviews.start",
+                    "reviews.list",
+                    "reviews.compare_plan_data",
+                    "reviews.compare_progress",
+                    "action_items.list",
+                    "reviews.link_context",
+                    "reviews.prepare_summary",
+                    "financial_items.list",
+                    "financial_items.prepare",
+                    "financial_items.prepare_batch",
+                    "financial_facts.list",
+                    "financial_facts.set_expense_total_purpose",
+                    "financial_facts.prepare",
+                    "financial_facts.prepare_batch",
+                    "financial_items.revise",
+                    "balance_observations.list",
+                    "balance_observations.prepare",
+                    "balance_observations.prepare_batch",
+                    "projection.list",
+                    "projection.prepare",
+                    "plan.get_summary",
+                    "plan.get_assets_liabilities",
+                    "plan.get_revision",
+                    "evidence.trace_item",
+                    "evidence.list_assumptions",
+                    "intake.get_form_schema",
+                    "finance.project_scenario",
+                    "finance.compare_scenarios",
+                    "comparison.review",
+                    "canvas.show_note",
+                    "canvas.show_receipt",
+                    "actuals.record_observation"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 4,
+                    "historyMessages": 0,
+                    "historyBytes": 0,
+                    "currentMessageBytes": 121,
+                    "systemInstructionBytes": 64036,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 4245,
+                    "toolDirectoryBytes": 3856,
+                    "toolSchemaBytes": 84777,
+                    "directoryEntryCount": 62,
+                    "visibleToolCount": 62,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 158459
+                  }
+                }
+              ],
+              "forcedContinuations": [
+                {
+                  "phase": "capture_current_state_monthly_expenses",
+                  "reason": "unrecorded_ambiguous_monthly_expenses",
+                  "capabilityId": "cashflow.capture_pending_expenses"
+                },
+                {
+                  "phase": "open_expense_purpose_clarification_scope",
+                  "reason": "new_pending_expense_capture_requires_scope",
+                  "capabilityId": "cashflow.open_expense_purpose_scope"
+                },
+                {
+                  "phase": "open_expense_purpose_clarification_scope",
+                  "reason": "new_pending_expense_capture_requires_scope",
+                  "capabilityId": "cashflow.open_expense_purpose_scope"
+                },
+                {
+                  "phase": "prepare_expense_clarification_question",
+                  "reason": "new_open_scope_requires_model_authored_question",
+                  "capabilityId": "cashflow.prepare_expense_purpose_followup"
+                }
+              ],
+              "toolSubmissions": [
+                {
+                  "capabilityId": "cashflow.capture_pending_expenses",
+                  "step": 1,
+                  "toolCallId": "call-20905161-ca35-4891-ac4a-88f32cb3dd7c",
+                  "dataVersionBefore": null,
+                  "arguments": {
+                    "items": [
+                      {
+                        "label": "租樓",
+                        "sourceExcerpt": "租樓 HKD 27,400"
+                      },
+                      {
+                        "label": "家用",
+                        "sourceExcerpt": "家用 HKD 8,260"
+                      },
+                      {
+                        "label": "交通",
+                        "sourceExcerpt": "交通 HKD 3,180"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.list_pending_expenses",
+                  "step": 2,
+                  "toolCallId": "call-faa19b1f-3b30-4a5f-ab3a-006e5f512e54",
+                  "dataVersionBefore": null,
+                  "arguments": {}
+                },
+                {
+                  "capabilityId": "cashflow.open_expense_purpose_scope",
+                  "step": 3,
+                  "toolCallId": "call-1d92807e-882f-46a5-b1ff-7c7ddf16576f",
+                  "dataVersionBefore": null,
+                  "arguments": {
+                    "captureIds": [
+                      "monthly-cashflow-capture-39105885ab0663b939d7e15d52a9de09d8ddf7e4",
+                      "monthly-cashflow-capture-cdac03c66b4d38b95c946fa899c77e964414cc37",
+                      "monthly-cashflow-capture-9296d300667400bbf8e844342e3fba0f81a76ba8"
+                    ]
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.prepare_expense_purpose_followup",
+                  "step": 4,
+                  "toolCallId": "call-b7f57682-0182-42b3-9fe6-75dbded030a0",
+                  "dataVersionBefore": null,
+                  "arguments": {
+                    "scopeId": "monthly-expense-purpose-scope:4e0c2216e17e16e31cb694b28a2f8c1479f96592",
+                    "questionText": "你列出的每項每月支出，分別是預算還是已發生的實際開支？"
+                  }
+                }
+              ],
+              "toolResults": [
+                {
+                  "capabilityId": "cashflow.capture_pending_expenses",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": null,
+                  "result": {
+                    "type": "pending-monthly-cashflow-captures",
+                    "status": "saved",
+                    "savedCount": 3,
+                    "persisted": true,
+                    "readbackVerified": true,
+                    "receipt": null,
+                    "captures": [
+                      {
+                        "captureId": "monthly-cashflow-capture-39105885ab0663b939d7e15d52a9de09d8ddf7e4",
+                        "label": "租樓",
+                        "amountMinor": "2740000",
+                        "currency": "HKD",
+                        "cadence": "monthly",
+                        "sourceExcerpt": "租樓 HKD 27,400",
+                        "version": 1,
+                        "sourceMessageId": "message-cef3b33a-7d08-42aa-9174-13c2adf31244",
+                        "status": "pending"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-cdac03c66b4d38b95c946fa899c77e964414cc37",
+                        "label": "家用",
+                        "amountMinor": "826000",
+                        "currency": "HKD",
+                        "cadence": "monthly",
+                        "sourceExcerpt": "家用 HKD 8,260",
+                        "version": 1,
+                        "sourceMessageId": "message-cef3b33a-7d08-42aa-9174-13c2adf31244",
+                        "status": "pending"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-9296d300667400bbf8e844342e3fba0f81a76ba8",
+                        "label": "交通",
+                        "amountMinor": "318000",
+                        "currency": "HKD",
+                        "cadence": "monthly",
+                        "sourceExcerpt": "交通 HKD 3,180",
+                        "version": 1,
+                        "sourceMessageId": "message-cef3b33a-7d08-42aa-9174-13c2adf31244",
+                        "status": "pending"
+                      }
+                    ],
+                    "excludedFromCalculations": true,
+                    "replayed": false
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.list_pending_expenses",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": null,
+                  "result": {
+                    "type": "pending-monthly-cashflow-captures",
+                    "captures": [
+                      {
+                        "captureId": "monthly-cashflow-capture-39105885ab0663b939d7e15d52a9de09d8ddf7e4",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-2b536548-072f-49e2-8a57-9d6b5bf6d883",
+                        "label": "租樓",
+                        "amountMinor": "2740000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "租樓 HKD 27,400",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-cef3b33a-7d08-42aa-9174-13c2adf31244",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:04.507Z",
+                        "updatedAt": "2026-12-18T18:38:04.507Z"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-cdac03c66b4d38b95c946fa899c77e964414cc37",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-2b536548-072f-49e2-8a57-9d6b5bf6d883",
+                        "label": "家用",
+                        "amountMinor": "826000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "家用 HKD 8,260",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-cef3b33a-7d08-42aa-9174-13c2adf31244",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:04.507Z",
+                        "updatedAt": "2026-12-18T18:38:04.507Z"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-9296d300667400bbf8e844342e3fba0f81a76ba8",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-2b536548-072f-49e2-8a57-9d6b5bf6d883",
+                        "label": "交通",
+                        "amountMinor": "318000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "交通 HKD 3,180",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-cef3b33a-7d08-42aa-9174-13c2adf31244",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:04.507Z",
+                        "updatedAt": "2026-12-18T18:38:04.507Z"
+                      }
+                    ],
+                    "scopes": [],
+                    "count": 3,
+                    "excludedFromCalculations": true,
+                    "readOnly": true
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.open_expense_purpose_scope",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": null,
+                  "result": {
+                    "type": "expense-purpose-scope",
+                    "status": "open",
+                    "scopeId": "monthly-expense-purpose-scope:4e0c2216e17e16e31cb694b28a2f8c1479f96592",
+                    "captureRefs": [
+                      {
+                        "captureId": "monthly-cashflow-capture-39105885ab0663b939d7e15d52a9de09d8ddf7e4",
+                        "expectedVersion": 1,
+                        "status": "open",
+                        "purpose": null,
+                        "priorRecordId": null,
+                        "recordId": null,
+                        "receiptId": null,
+                        "answerMessageId": null
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-9296d300667400bbf8e844342e3fba0f81a76ba8",
+                        "expectedVersion": 1,
+                        "status": "open",
+                        "purpose": null,
+                        "priorRecordId": null,
+                        "recordId": null,
+                        "receiptId": null,
+                        "answerMessageId": null
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-cdac03c66b4d38b95c946fa899c77e964414cc37",
+                        "expectedVersion": 1,
+                        "status": "open",
+                        "purpose": null,
+                        "priorRecordId": null,
+                        "recordId": null,
+                        "receiptId": null,
+                        "answerMessageId": null
+                      }
+                    ],
+                    "questionMessageIds": [],
+                    "persisted": true,
+                    "replayed": false
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.prepare_expense_purpose_followup",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": null,
+                  "result": {
+                    "type": "expense-purpose-scope",
+                    "status": "question_prepared",
+                    "scopeId": "monthly-expense-purpose-scope:4e0c2216e17e16e31cb694b28a2f8c1479f96592",
+                    "questionText": "你列出的每項每月支出，分別是預算還是已發生的實際開支？",
+                    "persisted": true
+                  }
+                }
+              ],
+              "scopeQuestionLinkage": [
+                {
+                  "event": "scope_question_linked",
+                  "assistantMessageId": "message-9b606a56-bba3-4bbe-b40c-d2611ae32573",
+                  "scopeIds": [
+                    "monthly-expense-purpose-scope:4e0c2216e17e16e31cb694b28a2f8c1479f96592"
+                  ],
+                  "linkedScopeIds": [
+                    "monthly-expense-purpose-scope:4e0c2216e17e16e31cb694b28a2f8c1479f96592"
+                  ],
+                  "storeReadback": true,
+                  "attachmentStatus": "ok"
+                }
+              ]
+            },
+            "followup": {
+              "modelCalls": [
+                {
+                  "modelCallNumber": 1,
+                  "phase": "understand_intent",
+                  "toolChoice": "auto",
+                  "availableToolIds": [
+                    "canvas.add_session_note",
+                    "canvas.list_session_notes",
+                    "canvas.present_intake_form",
+                    "canvas.present_monthly_cashflow_form",
+                    "cashflow.get_monthly_overview",
+                    "cashflow.capture_pending_expenses",
+                    "cashflow.list_pending_expenses",
+                    "cashflow.open_expense_purpose_scope",
+                    "cashflow.prepare_expense_purpose_followup",
+                    "cashflow.resolve_expense_purpose_scope",
+                    "cashflow.record_monthly_budget_batch",
+                    "canvas.present_actual_observation_form",
+                    "canvas.show_chart",
+                    "household.save_member_from_conversation",
+                    "household.prepare_member_inclusion",
+                    "household.prepare_member_removal",
+                    "intake.get_session_draft",
+                    "finance.project_monthly_cashflow",
+                    "finance.analyze_property_mortgage",
+                    "finance.compare_debt_repayment",
+                    "finance.project_investment_cashflow",
+                    "finance.project_retirement_milestone",
+                    "finance.compare_financial_product_quotes",
+                    "finance.run_purchasing_power_stress_test",
+                    "evidence.explain_current_cashflow",
+                    "planning.get_scope",
+                    "planning.get_coverage",
+                    "planning.get_goals",
+                    "planning.get_goal_history",
+                    "planning.get_goal_review_history",
+                    "goals.prepare",
+                    "reviews.start",
+                    "reviews.list",
+                    "reviews.compare_plan_data",
+                    "reviews.compare_progress",
+                    "action_items.list",
+                    "reviews.link_context",
+                    "reviews.prepare_summary",
+                    "financial_items.list",
+                    "financial_items.prepare",
+                    "financial_items.prepare_batch",
+                    "financial_facts.list",
+                    "financial_facts.set_expense_total_purpose",
+                    "financial_facts.prepare",
+                    "financial_facts.prepare_batch",
+                    "financial_items.revise",
+                    "balance_observations.list",
+                    "balance_observations.prepare",
+                    "balance_observations.prepare_batch",
+                    "projection.list",
+                    "projection.prepare",
+                    "plan.get_summary",
+                    "plan.get_assets_liabilities",
+                    "plan.get_revision",
+                    "evidence.trace_item",
+                    "evidence.list_assumptions",
+                    "intake.get_form_schema",
+                    "finance.project_scenario",
+                    "finance.compare_scenarios",
+                    "comparison.review",
+                    "canvas.show_note",
+                    "canvas.show_receipt",
+                    "actuals.record_observation"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 5,
+                    "historyMessages": 2,
+                    "historyBytes": 488,
+                    "currentMessageBytes": 51,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 0,
+                    "toolDirectoryBytes": 3925,
+                    "toolSchemaBytes": 86480,
+                    "directoryEntryCount": 63,
+                    "visibleToolCount": 63,
+                    "toolResultCount": 0,
+                    "serializedRequestBytes": 153979
+                  }
+                },
+                {
+                  "modelCallNumber": 2,
+                  "phase": "understand_intent",
+                  "toolChoice": "auto",
+                  "availableToolIds": [
+                    "canvas.add_session_note",
+                    "canvas.list_session_notes",
+                    "canvas.present_intake_form",
+                    "canvas.present_monthly_cashflow_form",
+                    "cashflow.get_monthly_overview",
+                    "cashflow.capture_pending_expenses",
+                    "cashflow.list_pending_expenses",
+                    "cashflow.open_expense_purpose_scope",
+                    "cashflow.prepare_expense_purpose_followup",
+                    "cashflow.resolve_expense_purpose_scope",
+                    "cashflow.record_monthly_budget_batch",
+                    "canvas.present_actual_observation_form",
+                    "canvas.show_chart",
+                    "household.save_member_from_conversation",
+                    "household.prepare_member_inclusion",
+                    "household.prepare_member_removal",
+                    "intake.get_session_draft",
+                    "finance.project_monthly_cashflow",
+                    "finance.analyze_property_mortgage",
+                    "finance.compare_debt_repayment",
+                    "finance.project_investment_cashflow",
+                    "finance.project_retirement_milestone",
+                    "finance.compare_financial_product_quotes",
+                    "finance.run_purchasing_power_stress_test",
+                    "evidence.explain_current_cashflow",
+                    "planning.get_scope",
+                    "planning.get_coverage",
+                    "planning.get_goals",
+                    "planning.get_goal_history",
+                    "planning.get_goal_review_history",
+                    "goals.prepare",
+                    "reviews.start",
+                    "reviews.list",
+                    "reviews.compare_plan_data",
+                    "reviews.compare_progress",
+                    "action_items.list",
+                    "reviews.link_context",
+                    "reviews.prepare_summary",
+                    "financial_items.list",
+                    "financial_items.prepare",
+                    "financial_items.prepare_batch",
+                    "financial_facts.list",
+                    "financial_facts.set_expense_total_purpose",
+                    "financial_facts.prepare",
+                    "financial_facts.prepare_batch",
+                    "financial_items.revise",
+                    "balance_observations.list",
+                    "balance_observations.prepare",
+                    "balance_observations.prepare_batch",
+                    "projection.list",
+                    "projection.prepare",
+                    "plan.get_summary",
+                    "plan.get_assets_liabilities",
+                    "plan.get_revision",
+                    "evidence.trace_item",
+                    "evidence.list_assumptions",
+                    "intake.get_form_schema",
+                    "finance.project_scenario",
+                    "finance.compare_scenarios",
+                    "comparison.review",
+                    "canvas.show_note",
+                    "canvas.show_receipt",
+                    "actuals.record_observation"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 6,
+                    "historyMessages": 2,
+                    "historyBytes": 488,
+                    "currentMessageBytes": 51,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 2991,
+                    "toolDirectoryBytes": 3925,
+                    "toolSchemaBytes": 86480,
+                    "directoryEntryCount": 63,
+                    "visibleToolCount": 63,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 157297
+                  }
+                },
+                {
+                  "modelCallNumber": 3,
+                  "phase": "understand_intent",
+                  "toolChoice": "auto",
+                  "availableToolIds": [
+                    "canvas.add_session_note",
+                    "canvas.list_session_notes",
+                    "canvas.present_intake_form",
+                    "canvas.present_monthly_cashflow_form",
+                    "cashflow.get_monthly_overview",
+                    "cashflow.capture_pending_expenses",
+                    "cashflow.list_pending_expenses",
+                    "cashflow.open_expense_purpose_scope",
+                    "cashflow.prepare_expense_purpose_followup",
+                    "cashflow.resolve_expense_purpose_scope",
+                    "cashflow.record_monthly_budget_batch",
+                    "canvas.present_actual_observation_form",
+                    "canvas.show_chart",
+                    "household.save_member_from_conversation",
+                    "household.prepare_member_inclusion",
+                    "household.prepare_member_removal",
+                    "intake.get_session_draft",
+                    "finance.project_monthly_cashflow",
+                    "finance.analyze_property_mortgage",
+                    "finance.compare_debt_repayment",
+                    "finance.project_investment_cashflow",
+                    "finance.project_retirement_milestone",
+                    "finance.compare_financial_product_quotes",
+                    "finance.run_purchasing_power_stress_test",
+                    "evidence.explain_current_cashflow",
+                    "planning.get_scope",
+                    "planning.get_coverage",
+                    "planning.get_goals",
+                    "planning.get_goal_history",
+                    "planning.get_goal_review_history",
+                    "goals.prepare",
+                    "reviews.start",
+                    "reviews.list",
+                    "reviews.compare_plan_data",
+                    "reviews.compare_progress",
+                    "action_items.list",
+                    "reviews.link_context",
+                    "reviews.prepare_summary",
+                    "financial_items.list",
+                    "financial_items.prepare",
+                    "financial_items.prepare_batch",
+                    "financial_facts.list",
+                    "financial_facts.set_expense_total_purpose",
+                    "financial_facts.prepare",
+                    "financial_facts.prepare_batch",
+                    "financial_items.revise",
+                    "balance_observations.list",
+                    "balance_observations.prepare",
+                    "balance_observations.prepare_batch",
+                    "projection.list",
+                    "projection.prepare",
+                    "plan.get_summary",
+                    "plan.get_assets_liabilities",
+                    "plan.get_revision",
+                    "evidence.trace_item",
+                    "evidence.list_assumptions",
+                    "intake.get_form_schema",
+                    "finance.project_scenario",
+                    "finance.compare_scenarios",
+                    "comparison.review",
+                    "canvas.show_note",
+                    "canvas.show_receipt",
+                    "actuals.record_observation"
+                  ],
+                  "context": {
+                    "unit": "utf8_bytes",
+                    "providerTokenizerTokens": "unavailable",
+                    "providerMessages": 6,
+                    "historyMessages": 2,
+                    "historyBytes": 488,
+                    "currentMessageBytes": 51,
+                    "systemInstructionBytes": 62022,
+                    "planMemoryBytes": 0,
+                    "toolResultContextBytes": 5166,
+                    "toolDirectoryBytes": 3925,
+                    "toolSchemaBytes": 86480,
+                    "directoryEntryCount": 63,
+                    "visibleToolCount": 63,
+                    "toolResultCount": 1,
+                    "serializedRequestBytes": 159678
+                  }
+                }
+              ],
+              "forcedContinuations": [],
+              "toolSubmissions": [
+                {
+                  "capabilityId": "cashflow.list_pending_expenses",
+                  "step": 1,
+                  "toolCallId": "call-51beaef4-5193-4aac-a416-33d8f79efc1e",
+                  "dataVersionBefore": null,
+                  "arguments": {}
+                },
+                {
+                  "capabilityId": "cashflow.resolve_expense_purpose_scope",
+                  "step": 2,
+                  "toolCallId": "call-b325d0ed-2af9-448f-80f2-d3ef88d4a4a4",
+                  "dataVersionBefore": null,
+                  "arguments": {
+                    "scopeId": "monthly-expense-purpose-scope:4e0c2216e17e16e31cb694b28a2f8c1479f96592",
+                    "items": [
+                      {
+                        "captureId": "monthly-cashflow-capture-39105885ab0663b939d7e15d52a9de09d8ddf7e4",
+                        "purpose": "budget",
+                        "categoryId": "housing",
+                        "currencyExcerpt": null
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-9296d300667400bbf8e844342e3fba0f81a76ba8",
+                        "purpose": "budget",
+                        "categoryId": "transport",
+                        "currencyExcerpt": null
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-cdac03c66b4d38b95c946fa899c77e964414cc37",
+                        "purpose": "budget",
+                        "categoryId": "household",
+                        "currencyExcerpt": null
+                      }
+                    ]
+                  }
+                }
+              ],
+              "toolResults": [
+                {
+                  "capabilityId": "cashflow.list_pending_expenses",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": null,
+                  "result": {
+                    "type": "pending-monthly-cashflow-captures",
+                    "captures": [
+                      {
+                        "captureId": "monthly-cashflow-capture-39105885ab0663b939d7e15d52a9de09d8ddf7e4",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-2b536548-072f-49e2-8a57-9d6b5bf6d883",
+                        "label": "租樓",
+                        "amountMinor": "2740000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "租樓 HKD 27,400",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-cef3b33a-7d08-42aa-9174-13c2adf31244",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:04.507Z",
+                        "updatedAt": "2026-12-18T18:38:04.507Z"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-cdac03c66b4d38b95c946fa899c77e964414cc37",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-2b536548-072f-49e2-8a57-9d6b5bf6d883",
+                        "label": "家用",
+                        "amountMinor": "826000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "家用 HKD 8,260",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-cef3b33a-7d08-42aa-9174-13c2adf31244",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:04.507Z",
+                        "updatedAt": "2026-12-18T18:38:04.507Z"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-9296d300667400bbf8e844342e3fba0f81a76ba8",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-2b536548-072f-49e2-8a57-9d6b5bf6d883",
+                        "label": "交通",
+                        "amountMinor": "318000",
+                        "currency": "HKD",
+                        "sourceExcerpt": "交通 HKD 3,180",
+                        "cadence": "monthly",
+                        "sourceMessageId": "message-cef3b33a-7d08-42aa-9174-13c2adf31244",
+                        "version": 1,
+                        "sourceType": "conversation",
+                        "status": "pending",
+                        "resolvedRecordIds": [],
+                        "createdAt": "2026-12-18T18:38:04.507Z",
+                        "updatedAt": "2026-12-18T18:38:04.507Z"
+                      }
+                    ],
+                    "scopes": [
+                      {
+                        "scopeId": "monthly-expense-purpose-scope:4e0c2216e17e16e31cb694b28a2f8c1479f96592",
+                        "planId": "plan-local-default",
+                        "conversationId": "conversation-2b536548-072f-49e2-8a57-9d6b5bf6d883",
+                        "fieldId": "monthly_cashflow_record.recordKind",
+                        "openingMessageId": "message-cef3b33a-7d08-42aa-9174-13c2adf31244",
+                        "questionMessageIds": [
+                          "message-9b606a56-bba3-4bbe-b40c-d2611ae32573"
+                        ],
+                        "questionPromptMessageId": null,
+                        "receiptId": null,
+                        "status": "open",
+                        "captureRefs": [
+                          {
+                            "captureId": "monthly-cashflow-capture-39105885ab0663b939d7e15d52a9de09d8ddf7e4",
+                            "expectedVersion": 1,
+                            "status": "open",
+                            "purpose": null,
+                            "priorRecordId": null,
+                            "recordId": null,
+                            "receiptId": null,
+                            "answerMessageId": null
+                          },
+                          {
+                            "captureId": "monthly-cashflow-capture-9296d300667400bbf8e844342e3fba0f81a76ba8",
+                            "expectedVersion": 1,
+                            "status": "open",
+                            "purpose": null,
+                            "priorRecordId": null,
+                            "recordId": null,
+                            "receiptId": null,
+                            "answerMessageId": null
+                          },
+                          {
+                            "captureId": "monthly-cashflow-capture-cdac03c66b4d38b95c946fa899c77e964414cc37",
+                            "expectedVersion": 1,
+                            "status": "open",
+                            "purpose": null,
+                            "priorRecordId": null,
+                            "recordId": null,
+                            "receiptId": null,
+                            "answerMessageId": null
+                          }
+                        ],
+                        "createdAt": "2026-12-18T18:38:04.533Z",
+                        "updatedAt": "2026-12-18T18:38:04.564Z"
+                      }
+                    ],
+                    "count": 3,
+                    "excludedFromCalculations": true,
+                    "readOnly": true
+                  }
+                },
+                {
+                  "capabilityId": "cashflow.resolve_expense_purpose_scope",
+                  "dataVersionBefore": null,
+                  "dataVersionAfter": "rev-0001-9c39bd6c",
+                  "result": {
+                    "type": "expense-purpose-scope-resolution",
+                    "status": "ok",
+                    "scopeId": "monthly-expense-purpose-scope:4e0c2216e17e16e31cb694b28a2f8c1479f96592",
+                    "outcomes": [
+                      {
+                        "captureId": "monthly-cashflow-capture-39105885ab0663b939d7e15d52a9de09d8ddf7e4",
+                        "status": "saved",
+                        "recordId": "monthly-cashflow-cca4eb22-ce15-4012-8c77-ab809c3c2179",
+                        "receiptId": "planning-receipt-53b22da7-fcec-4113-9525-14907cf07ecf"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-9296d300667400bbf8e844342e3fba0f81a76ba8",
+                        "status": "saved",
+                        "recordId": "monthly-cashflow-8293dc8f-e7d5-4f02-9582-4d6dc9ada19a",
+                        "receiptId": "planning-receipt-30a47048-18e8-4d2b-8100-5e12185cce36"
+                      },
+                      {
+                        "captureId": "monthly-cashflow-capture-cdac03c66b4d38b95c946fa899c77e964414cc37",
+                        "status": "saved",
+                        "recordId": "monthly-cashflow-0f9a8107-9060-4913-84a3-73433744440f",
+                        "receiptId": "planning-receipt-06c5ab64-0cb2-44d2-b8de-0e7d709ea2df"
+                      }
+                    ],
+                    "savedCount": 3,
+                    "unchangedCount": 0,
+                    "needsCurrency": [],
+                    "rejected": [],
+                    "needsFollowup": false,
+                    "unresolvedCaptureIds": [],
+                    "scopeReceiptId": "planning-receipt-fa7de3a5-e87f-4532-9355-b5f954d4cd7a",
+                    "recordReceipts": [
+                      {
+                        "recordId": "monthly-cashflow-cca4eb22-ce15-4012-8c77-ab809c3c2179",
+                        "receiptId": "planning-receipt-53b22da7-fcec-4113-9525-14907cf07ecf"
+                      },
+                      {
+                        "recordId": "monthly-cashflow-8293dc8f-e7d5-4f02-9582-4d6dc9ada19a",
+                        "receiptId": "planning-receipt-30a47048-18e8-4d2b-8100-5e12185cce36"
+                      },
+                      {
+                        "recordId": "monthly-cashflow-0f9a8107-9060-4913-84a3-73433744440f",
+                        "receiptId": "planning-receipt-06c5ab64-0cb2-44d2-b8de-0e7d709ea2df"
+                      }
+                    ],
+                    "records": [
+                      {
+                        "recordId": "monthly-cashflow-cca4eb22-ce15-4012-8c77-ab809c3c2179",
+                        "recordKind": "budget",
+                        "categoryId": "housing",
+                        "label": "租樓",
+                        "amountMinor": "2740000",
+                        "currency": "HKD",
+                        "month": "2026-12"
+                      },
+                      {
+                        "recordId": "monthly-cashflow-8293dc8f-e7d5-4f02-9582-4d6dc9ada19a",
+                        "recordKind": "budget",
+                        "categoryId": "transport",
+                        "label": "交通",
+                        "amountMinor": "318000",
+                        "currency": "HKD",
+                        "month": "2026-12"
+                      },
+                      {
+                        "recordId": "monthly-cashflow-0f9a8107-9060-4913-84a3-73433744440f",
+                        "recordKind": "budget",
+                        "categoryId": "household",
+                        "label": "家用",
+                        "amountMinor": "826000",
+                        "currency": "HKD",
+                        "month": "2026-12"
+                      }
+                    ],
+                    "persisted": true,
+                    "replayed": false
+                  }
+                }
+              ],
+              "scopeQuestionLinkage": []
+            }
+          },
+          "initialReply": "【平台整理狀態】已把 3 項保留在待整理清單；尚未正式保存為預算或實際開支，也不納入收支計算。請回答下方的用途問題後再分類。\n\n你列出的每項每月支出，分別是預算還是已發生的實際開支？\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+          "answerReply": "【平台保存核對】Store 讀回及保存回條已核實 3 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+          "initialAssistantMessage": "【平台整理狀態】已把 3 項保留在待整理清單；尚未正式保存為預算或實際開支，也不納入收支計算。請回答下方的用途問題後再分類。\n\n你列出的每項每月支出，分別是預算還是已發生的實際開支？\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+          "lastAssistantMessage": "【平台保存核對】Store 讀回及保存回條已核實 3 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+          "captureCountAfterIntake": 3,
+          "scope": {
+            "scopeId": "monthly-expense-purpose-scope:4e0c2216e17e16e31cb694b28a2f8c1479f96592",
+            "questionMessageId": "message-9b606a56-bba3-4bbe-b40c-d2611ae32573",
+            "questionReadbackLinked": true
+          },
+          "durableRecords": [
+            {
+              "recordId": "monthly-cashflow-cca4eb22-ce15-4012-8c77-ab809c3c2179",
+              "recordKind": "budget",
+              "categoryId": "housing",
+              "amountMinor": "2740000",
+              "currency": "HKD",
+              "month": "2026-12"
+            },
+            {
+              "recordId": "monthly-cashflow-8293dc8f-e7d5-4f02-9582-4d6dc9ada19a",
+              "recordKind": "budget",
+              "categoryId": "transport",
+              "amountMinor": "318000",
+              "currency": "HKD",
+              "month": "2026-12"
+            },
+            {
+              "recordId": "monthly-cashflow-0f9a8107-9060-4913-84a3-73433744440f",
+              "recordKind": "budget",
+              "categoryId": "household",
+              "amountMinor": "826000",
+              "currency": "HKD",
+              "month": "2026-12"
+            }
+          ],
+          "matchingReceipts": [
+            {
+              "receiptId": "planning-receipt-53b22da7-fcec-4113-9525-14907cf07ecf",
+              "idempotencyKey": "monthly-cashflow-purpose:expense-purpose:370e74ac248636ea23da8e0d3108530cf19d610f:00",
+              "payloadHash": "28e74fcdbe77c98f5604039e1f24bf5077a6df6190b2b1a13895cfbabbc15eb6",
+              "command": "resolve-monthly-cashflow-purpose",
+              "entityType": "monthly_cashflow_record",
+              "entityId": "monthly-cashflow-cca4eb22-ce15-4012-8c77-ab809c3c2179",
+              "committedAt": "2026-12-18T18:38:04.726Z"
+            },
+            {
+              "receiptId": "planning-receipt-30a47048-18e8-4d2b-8100-5e12185cce36",
+              "idempotencyKey": "monthly-cashflow-purpose:expense-purpose:370e74ac248636ea23da8e0d3108530cf19d610f:01",
+              "payloadHash": "28e74fcdbe77c98f5604039e1f24bf5077a6df6190b2b1a13895cfbabbc15eb6",
+              "command": "resolve-monthly-cashflow-purpose",
+              "entityType": "monthly_cashflow_record",
+              "entityId": "monthly-cashflow-8293dc8f-e7d5-4f02-9582-4d6dc9ada19a",
+              "committedAt": "2026-12-18T18:38:04.726Z"
+            },
+            {
+              "receiptId": "planning-receipt-06c5ab64-0cb2-44d2-b8de-0e7d709ea2df",
+              "idempotencyKey": "monthly-cashflow-purpose:expense-purpose:370e74ac248636ea23da8e0d3108530cf19d610f:02",
+              "payloadHash": "28e74fcdbe77c98f5604039e1f24bf5077a6df6190b2b1a13895cfbabbc15eb6",
+              "command": "resolve-monthly-cashflow-purpose",
+              "entityType": "monthly_cashflow_record",
+              "entityId": "monthly-cashflow-0f9a8107-9060-4913-84a3-73433744440f",
+              "committedAt": "2026-12-18T18:38:04.726Z"
+            }
+          ],
+          "storeReloadMatchedHttp": true,
+          "modelReplyIncludesHousingGuidance": false,
+          "multiIntentAdvisorReplySuppressed": true,
+          "finalAssistantMessage": "【平台保存核對】Store 讀回及保存回條已核實 3 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+          "scriptedFixtureOnly": true
+        },
+        "toolSubmissionsEqual": true,
+        "durableWritesEqual": true,
+        "housingCapabilityPreserved": true,
+        "promptBytesReduced": true
+      }
+    },
+    {
+      "id": "H1-REPEATED-SOURCE-DOES-NOT-DUPLICATE",
+      "lineageReuse": {
+        "status": "lineage_reused",
+        "reusedCount": 3,
+        "captures": [
+          {
+            "captureId": "monthly-cashflow-capture-ff4284d9e984bf45701871d8a362ef6d7a3993d5",
+            "sourceMessageId": "message-8138426f-a5aa-4a2e-895a-c9966946eae4",
+            "version": 1,
+            "status": "pending"
+          },
+          {
+            "captureId": "monthly-cashflow-capture-62d93d6fcf626017288a3e25337ef8cb272754f7",
+            "sourceMessageId": "message-8138426f-a5aa-4a2e-895a-c9966946eae4",
+            "version": 1,
+            "status": "pending"
+          },
+          {
+            "captureId": "monthly-cashflow-capture-d9b55b44b95d54c60861f41ece445e5c992aa8be",
+            "sourceMessageId": "message-8138426f-a5aa-4a2e-895a-c9966946eae4",
+            "version": 1,
+            "status": "pending"
+          }
+        ],
+        "readbackVerified": true,
+        "recordsAfterReuse": 3,
+        "matchingRecordReceipts": 3
+      },
+      "fullSourceResubmission": {
+        "status": "ambiguous_repeat",
+        "candidateIds": [
+          "monthly-cashflow-capture-ff4284d9e984bf45701871d8a362ef6d7a3993d5",
+          "monthly-cashflow-capture-62d93d6fcf626017288a3e25337ef8cb272754f7",
+          "monthly-cashflow-capture-d9b55b44b95d54c60861f41ece445e5c992aa8be"
+        ],
+        "capturesBefore": 3,
+        "capturesAfter": 3,
+        "newIdsAdded": false,
+        "recordsAfter": 3
+      },
+      "finalReply": "【平台整理狀態】1 項被平台拒絕，未能完成。請以 Canvas 中逐項狀態為準。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "storeReadbackMatched": true,
+      "scriptedFixtureOnly": true
+    },
+    {
+      "id": "H1-UNAPPENDED-QUESTION-CANNOT-AUTHORIZE-RESOLVE",
+      "prepareSucceeded": false,
+      "assistantQuestionAppended": false,
+      "assistantReply": "【平台整理狀態】3 項仍只是待整理資料，不納入收支計算；AI 回覆未能完成。請以 Canvas 中逐項狀態為準。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "questionMessageIds": [],
+      "resolutionToolResult": {
+        "envelopeStatus": "conflict",
+        "resultType": "capability-error",
+        "resultStatus": "conflict",
+        "recordIds": {},
+        "recordCount": null,
+        "fieldIds": [],
+        "categoryIds": [],
+        "errorKind": "conflict"
+      },
+      "savedRecords": 0,
+      "unauthorizedResolutionPrevented": true,
+      "scriptedFixtureOnly": true
+    },
+    {
+      "id": "H1-PARAPHRASED-QUESTION-LINKS-ACTUAL-APPENDED-MESSAGE",
+      "modelFinalBeforeAppend": "你列出的開支，打算當作每月預算，還是已經發生的實際支出？",
+      "appendedAssistantMessageId": "message-086b940d-81f7-4405-ba55-019145237bae",
+      "assistantMessage": "【平台整理狀態】已把 3 項保留在待整理清單；尚未正式保存為預算或實際開支，也不納入收支計算。請回答下方的用途問題後再分類。\n\n你列出的每項每月支出，分別是預算還是已發生的實際開支？\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "scopeId": "monthly-expense-purpose-scope:479acfa5e182fab5c324420c842090a65d9273d8",
+      "questionMessageIds": [
+        "message-086b940d-81f7-4405-ba55-019145237bae"
+      ],
+      "linkageReadbackVerified": true,
+      "captureCount": 3,
+      "behavior": "The linked Message ID points to the persisted response; the paraphrase is suppressed and the prepared question is displayed once.",
+      "trace": {
+        "modelCalls": [
+          {
+            "modelCallNumber": 1,
+            "phase": "capture_current_state_monthly_expenses",
+            "toolChoice": {
+              "type": "function",
+              "function": {
+                "name": "cashflow_capture_pending_expenses"
+              }
+            },
+            "availableToolIds": [
+              "cashflow.capture_pending_expenses"
+            ],
+            "context": {
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 3,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 79,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 0,
+              "toolDirectoryBytes": 70,
+              "toolSchemaBytes": 1704,
+              "directoryEntryCount": 1,
+              "visibleToolCount": 1,
+              "toolResultCount": 0,
+              "serializedRequestBytes": 64449
+            }
+          },
+          {
+            "modelCallNumber": 2,
+            "phase": "open_expense_purpose_clarification_scope",
+            "toolChoice": {
+              "type": "function",
+              "function": {
+                "name": "cashflow_open_expense_purpose_scope"
+              }
+            },
+            "availableToolIds": [
+              "cashflow.open_expense_purpose_scope"
+            ],
+            "context": {
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 79,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 1223,
+              "toolDirectoryBytes": 72,
+              "toolSchemaBytes": 903,
+              "directoryEntryCount": 1,
+              "visibleToolCount": 1,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 65040
+            }
+          },
+          {
+            "modelCallNumber": 3,
+            "phase": "open_expense_purpose_clarification_scope",
+            "toolChoice": {
+              "type": "function",
+              "function": {
+                "name": "cashflow_open_expense_purpose_scope"
+              }
+            },
+            "availableToolIds": [
+              "cashflow.open_expense_purpose_scope"
+            ],
+            "context": {
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 79,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 2982,
+              "toolDirectoryBytes": 72,
+              "toolSchemaBytes": 903,
+              "directoryEntryCount": 1,
+              "visibleToolCount": 1,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 66993
+            }
+          },
+          {
+            "modelCallNumber": 4,
+            "phase": "prepare_expense_clarification_question",
+            "toolChoice": {
+              "type": "function",
+              "function": {
+                "name": "cashflow_prepare_expense_purpose_followup"
+              }
+            },
+            "availableToolIds": [
+              "cashflow.prepare_expense_purpose_followup"
+            ],
+            "context": {
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 79,
+              "systemInstructionBytes": 62022,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 3898,
+              "toolDirectoryBytes": 78,
+              "toolSchemaBytes": 771,
+              "directoryEntryCount": 1,
+              "visibleToolCount": 1,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 67875
+            }
+          },
+          {
+            "modelCallNumber": 5,
+            "phase": "understand_intent",
+            "toolChoice": "auto",
+            "availableToolIds": [
+              "canvas.add_session_note",
+              "canvas.list_session_notes",
+              "canvas.present_intake_form",
+              "canvas.present_monthly_cashflow_form",
+              "cashflow.get_monthly_overview",
+              "cashflow.list_pending_expenses",
+              "cashflow.open_expense_purpose_scope",
+              "cashflow.prepare_expense_purpose_followup",
+              "cashflow.resolve_expense_purpose_scope",
+              "cashflow.record_monthly_budget_batch",
+              "canvas.present_actual_observation_form",
+              "canvas.show_chart",
+              "household.save_member_from_conversation",
+              "household.prepare_member_inclusion",
+              "household.prepare_member_removal",
+              "intake.get_session_draft",
+              "finance.project_monthly_cashflow",
+              "finance.analyze_property_mortgage",
+              "finance.compare_debt_repayment",
+              "finance.project_investment_cashflow",
+              "finance.project_retirement_milestone",
+              "finance.compare_financial_product_quotes",
+              "finance.run_purchasing_power_stress_test",
+              "evidence.explain_current_cashflow",
+              "planning.get_scope",
+              "planning.get_coverage",
+              "planning.get_goals",
+              "planning.get_goal_history",
+              "planning.get_goal_review_history",
+              "goals.prepare",
+              "reviews.start",
+              "reviews.list",
+              "reviews.compare_plan_data",
+              "reviews.compare_progress",
+              "action_items.list",
+              "reviews.link_context",
+              "reviews.prepare_summary",
+              "financial_items.list",
+              "financial_items.prepare",
+              "financial_items.prepare_batch",
+              "financial_facts.list",
+              "financial_facts.set_expense_total_purpose",
+              "financial_facts.prepare",
+              "financial_facts.prepare_batch",
+              "financial_items.revise",
+              "balance_observations.list",
+              "balance_observations.prepare",
+              "balance_observations.prepare_batch",
+              "projection.list",
+              "projection.prepare",
+              "plan.get_summary",
+              "plan.get_assets_liabilities",
+              "plan.get_revision",
+              "evidence.trace_item",
+              "evidence.list_assumptions",
+              "intake.get_form_schema",
+              "finance.project_scenario",
+              "finance.compare_scenarios",
+              "comparison.review",
+              "canvas.show_note",
+              "canvas.show_receipt",
+              "actuals.record_observation"
+            ],
+            "context": {
+              "unit": "utf8_bytes",
+              "providerTokenizerTokens": "unavailable",
+              "providerMessages": 4,
+              "historyMessages": 0,
+              "historyBytes": 0,
+              "currentMessageBytes": 79,
+              "systemInstructionBytes": 64036,
+              "planMemoryBytes": 0,
+              "toolResultContextBytes": 4245,
+              "toolDirectoryBytes": 3856,
+              "toolSchemaBytes": 84777,
+              "directoryEntryCount": 62,
+              "visibleToolCount": 62,
+              "toolResultCount": 1,
+              "serializedRequestBytes": 158417
+            }
+          }
+        ],
+        "forcedContinuations": [
+          {
+            "phase": "capture_current_state_monthly_expenses",
+            "reason": "unrecorded_ambiguous_monthly_expenses",
+            "capabilityId": "cashflow.capture_pending_expenses"
+          },
+          {
+            "phase": "open_expense_purpose_clarification_scope",
+            "reason": "new_pending_expense_capture_requires_scope",
+            "capabilityId": "cashflow.open_expense_purpose_scope"
+          },
+          {
+            "phase": "open_expense_purpose_clarification_scope",
+            "reason": "new_pending_expense_capture_requires_scope",
+            "capabilityId": "cashflow.open_expense_purpose_scope"
+          },
+          {
+            "phase": "prepare_expense_clarification_question",
+            "reason": "new_open_scope_requires_model_authored_question",
+            "capabilityId": "cashflow.prepare_expense_purpose_followup"
+          }
+        ],
+        "toolSubmissions": [
+          {
+            "capabilityId": "cashflow.capture_pending_expenses",
+            "step": 1,
+            "toolCallId": "call-87ef45fc-c2fb-4c96-92bd-588ab20b32fa",
+            "dataVersionBefore": null,
+            "arguments": {
+              "items": [
+                {
+                  "label": "租樓",
+                  "sourceExcerpt": "租樓 HKD 27,400"
+                },
+                {
+                  "label": "家用",
+                  "sourceExcerpt": "家用 HKD 8,260"
+                },
+                {
+                  "label": "交通",
+                  "sourceExcerpt": "交通 HKD 3,180"
+                }
+              ]
+            }
+          },
+          {
+            "capabilityId": "cashflow.list_pending_expenses",
+            "step": 2,
+            "toolCallId": "call-cdb93a14-abc3-4cd0-b748-22de82f48b25",
+            "dataVersionBefore": null,
+            "arguments": {}
+          },
+          {
+            "capabilityId": "cashflow.open_expense_purpose_scope",
+            "step": 3,
+            "toolCallId": "call-37a398f1-507d-4149-855a-50d9786bfdad",
+            "dataVersionBefore": null,
+            "arguments": {
+              "captureIds": [
+                "monthly-cashflow-capture-4920b4fd66321a3b9f6fa93517176bbc62f0fc87",
+                "monthly-cashflow-capture-cb183256c7a9b16b64273040d2db8c55c4b9fed0",
+                "monthly-cashflow-capture-0914b1a1cd0d587a2988a54b408b437b199ec26f"
+              ]
+            }
+          },
+          {
+            "capabilityId": "cashflow.prepare_expense_purpose_followup",
+            "step": 4,
+            "toolCallId": "call-0e6dd2fe-0dae-483a-b70c-d40e7db30391",
+            "dataVersionBefore": null,
+            "arguments": {
+              "scopeId": "monthly-expense-purpose-scope:479acfa5e182fab5c324420c842090a65d9273d8",
+              "questionText": "你列出的每項每月支出，分別是預算還是已發生的實際開支？"
+            }
+          }
+        ],
+        "toolResults": [
+          {
+            "capabilityId": "cashflow.capture_pending_expenses",
+            "dataVersionBefore": null,
+            "dataVersionAfter": null,
+            "result": {
+              "type": "pending-monthly-cashflow-captures",
+              "status": "saved",
+              "savedCount": 3,
+              "persisted": true,
+              "readbackVerified": true,
+              "receipt": null,
+              "captures": [
+                {
+                  "captureId": "monthly-cashflow-capture-4920b4fd66321a3b9f6fa93517176bbc62f0fc87",
+                  "label": "租樓",
+                  "amountMinor": "2740000",
+                  "currency": "HKD",
+                  "cadence": "monthly",
+                  "sourceExcerpt": "租樓 HKD 27,400",
+                  "version": 1,
+                  "sourceMessageId": "message-8f1228a3-8ef3-47d5-8b75-9afa37795dc4",
+                  "status": "pending"
+                },
+                {
+                  "captureId": "monthly-cashflow-capture-cb183256c7a9b16b64273040d2db8c55c4b9fed0",
+                  "label": "家用",
+                  "amountMinor": "826000",
+                  "currency": "HKD",
+                  "cadence": "monthly",
+                  "sourceExcerpt": "家用 HKD 8,260",
+                  "version": 1,
+                  "sourceMessageId": "message-8f1228a3-8ef3-47d5-8b75-9afa37795dc4",
+                  "status": "pending"
+                },
+                {
+                  "captureId": "monthly-cashflow-capture-0914b1a1cd0d587a2988a54b408b437b199ec26f",
+                  "label": "交通",
+                  "amountMinor": "318000",
+                  "currency": "HKD",
+                  "cadence": "monthly",
+                  "sourceExcerpt": "交通 HKD 3,180",
+                  "version": 1,
+                  "sourceMessageId": "message-8f1228a3-8ef3-47d5-8b75-9afa37795dc4",
+                  "status": "pending"
+                }
+              ],
+              "excludedFromCalculations": true,
+              "replayed": false
+            }
+          },
+          {
+            "capabilityId": "cashflow.list_pending_expenses",
+            "dataVersionBefore": null,
+            "dataVersionAfter": null,
+            "result": {
+              "type": "pending-monthly-cashflow-captures",
+              "captures": [
+                {
+                  "captureId": "monthly-cashflow-capture-4920b4fd66321a3b9f6fa93517176bbc62f0fc87",
+                  "planId": "plan-local-default",
+                  "conversationId": "conversation-02110e22-426b-4d56-9920-0859280830a3",
+                  "label": "租樓",
+                  "amountMinor": "2740000",
+                  "currency": "HKD",
+                  "sourceExcerpt": "租樓 HKD 27,400",
+                  "cadence": "monthly",
+                  "sourceMessageId": "message-8f1228a3-8ef3-47d5-8b75-9afa37795dc4",
+                  "version": 1,
+                  "sourceType": "conversation",
+                  "status": "pending",
+                  "resolvedRecordIds": [],
+                  "createdAt": "2026-12-18T18:38:15.391Z",
+                  "updatedAt": "2026-12-18T18:38:15.391Z"
+                },
+                {
+                  "captureId": "monthly-cashflow-capture-cb183256c7a9b16b64273040d2db8c55c4b9fed0",
+                  "planId": "plan-local-default",
+                  "conversationId": "conversation-02110e22-426b-4d56-9920-0859280830a3",
+                  "label": "家用",
+                  "amountMinor": "826000",
+                  "currency": "HKD",
+                  "sourceExcerpt": "家用 HKD 8,260",
+                  "cadence": "monthly",
+                  "sourceMessageId": "message-8f1228a3-8ef3-47d5-8b75-9afa37795dc4",
+                  "version": 1,
+                  "sourceType": "conversation",
+                  "status": "pending",
+                  "resolvedRecordIds": [],
+                  "createdAt": "2026-12-18T18:38:15.391Z",
+                  "updatedAt": "2026-12-18T18:38:15.391Z"
+                },
+                {
+                  "captureId": "monthly-cashflow-capture-0914b1a1cd0d587a2988a54b408b437b199ec26f",
+                  "planId": "plan-local-default",
+                  "conversationId": "conversation-02110e22-426b-4d56-9920-0859280830a3",
+                  "label": "交通",
+                  "amountMinor": "318000",
+                  "currency": "HKD",
+                  "sourceExcerpt": "交通 HKD 3,180",
+                  "cadence": "monthly",
+                  "sourceMessageId": "message-8f1228a3-8ef3-47d5-8b75-9afa37795dc4",
+                  "version": 1,
+                  "sourceType": "conversation",
+                  "status": "pending",
+                  "resolvedRecordIds": [],
+                  "createdAt": "2026-12-18T18:38:15.391Z",
+                  "updatedAt": "2026-12-18T18:38:15.391Z"
+                }
+              ],
+              "scopes": [],
+              "count": 3,
+              "excludedFromCalculations": true,
+              "readOnly": true
+            }
+          },
+          {
+            "capabilityId": "cashflow.open_expense_purpose_scope",
+            "dataVersionBefore": null,
+            "dataVersionAfter": null,
+            "result": {
+              "type": "expense-purpose-scope",
+              "status": "open",
+              "scopeId": "monthly-expense-purpose-scope:479acfa5e182fab5c324420c842090a65d9273d8",
+              "captureRefs": [
+                {
+                  "captureId": "monthly-cashflow-capture-0914b1a1cd0d587a2988a54b408b437b199ec26f",
+                  "expectedVersion": 1,
+                  "status": "open",
+                  "purpose": null,
+                  "priorRecordId": null,
+                  "recordId": null,
+                  "receiptId": null,
+                  "answerMessageId": null
+                },
+                {
+                  "captureId": "monthly-cashflow-capture-4920b4fd66321a3b9f6fa93517176bbc62f0fc87",
+                  "expectedVersion": 1,
+                  "status": "open",
+                  "purpose": null,
+                  "priorRecordId": null,
+                  "recordId": null,
+                  "receiptId": null,
+                  "answerMessageId": null
+                },
+                {
+                  "captureId": "monthly-cashflow-capture-cb183256c7a9b16b64273040d2db8c55c4b9fed0",
+                  "expectedVersion": 1,
+                  "status": "open",
+                  "purpose": null,
+                  "priorRecordId": null,
+                  "recordId": null,
+                  "receiptId": null,
+                  "answerMessageId": null
+                }
+              ],
+              "questionMessageIds": [],
+              "persisted": true,
+              "replayed": false
+            }
+          },
+          {
+            "capabilityId": "cashflow.prepare_expense_purpose_followup",
+            "dataVersionBefore": null,
+            "dataVersionAfter": null,
+            "result": {
+              "type": "expense-purpose-scope",
+              "status": "question_prepared",
+              "scopeId": "monthly-expense-purpose-scope:479acfa5e182fab5c324420c842090a65d9273d8",
+              "questionText": "你列出的每項每月支出，分別是預算還是已發生的實際開支？",
+              "persisted": true
+            }
+          }
+        ],
+        "scopeQuestionLinkage": [
+          {
+            "event": "scope_question_linked",
+            "assistantMessageId": "message-086b940d-81f7-4405-ba55-019145237bae",
+            "scopeIds": [
+              "monthly-expense-purpose-scope:479acfa5e182fab5c324420c842090a65d9273d8"
+            ],
+            "linkedScopeIds": [
+              "monthly-expense-purpose-scope:479acfa5e182fab5c324420c842090a65d9273d8"
+            ],
+            "storeReadback": true,
+            "attachmentStatus": "ok"
+          }
+        ]
+      },
+      "scriptedFixtureOnly": true
+    },
+    {
+      "id": "H1-FALSE-SAVED-CLAIM-LIMIT",
+      "toolResult": {
+        "type": "capability-error",
+        "status": "invalid",
+        "message": "每項待整理開支要有一個清楚金額；沒有保存資料。 "
+      },
+      "captures": 0,
+      "records": 0,
+      "modelReply": "【平台整理狀態】1 項被平台拒絕，未能完成。請以 Canvas 中逐項狀態為準。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "turnOutcome": {
+        "schemaVersion": "northstar-verified-expense-turn-outcome@1.0.0",
+        "planId": "plan-local-default",
+        "conversationId": "conversation-56f754d3-b045-4735-adf8-c4ecfadcf0c0",
+        "messageId": "message-eac26b0c-5287-421c-821e-3e3323f173eb",
+        "status": "rejected",
+        "complete": false,
+        "providerIncomplete": false,
+        "readbackVerified": true,
+        "counts": {
+          "pending-captured": 0,
+          "classified-saved": 0,
+          "unchanged": 0,
+          "rejected": 1,
+          "conflict": 0,
+          "unresolved": 0,
+          "not-attempted": 0
+        },
+        "items": [
+          {
+            "capabilityId": "cashflow.capture_pending_expenses",
+            "status": "rejected",
+            "captureId": null,
+            "recordId": null,
+            "sourceMessageId": "message-eac26b0c-5287-421c-821e-3e3323f173eb",
+            "sourceVersion": null,
+            "recordVersion": null,
+            "receiptId": null,
+            "revisionId": null,
+            "readbackVerified": true,
+            "label": null,
+            "amountMinor": null,
+            "currency": null,
+            "recordKind": null,
+            "month": null,
+            "reason": "每項待整理開支要有一個清楚金額；沒有保存資料。 ",
+            "toolCallId": null
+          }
+        ]
+      },
+      "responseSafety": {
+        "modelTextSuppressed": true,
+        "source": "verified-platform-outcome",
+        "persistenceStatus": "verified",
+        "assistantMessageId": "message-9869027f-dcf5-4950-85ae-0d2ab89d2615",
+        "terminalStatus": "completed"
+      },
+      "responseQuality": "FAIL-CLOSED: all free prose is suppressed for financial-write turns; Store-backed rejection is displayed. No phrase classifier or extra model call was introduced.",
+      "scriptedAdversarialFixtureOnly": true
+    }
+  ]
+}

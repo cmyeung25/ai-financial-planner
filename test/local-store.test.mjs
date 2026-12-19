@@ -690,7 +690,7 @@ test("schema 7 store and backup migrate to the current planning aggregate", asyn
     const snapshot = await migrated.getSnapshot();
     assert.equal(snapshot.schemaVersion, STORE_SCHEMA);
     assert.equal(snapshot.plan.goalDiscoveryState, "unrecorded");
-    assert.equal(snapshot.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.3.0");
+    assert.equal(snapshot.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.6.0");
     assert.deepEqual(snapshot.planning.financialFacts, []);
 
     const restore = await createLocalStore(restoreDirectory);
@@ -752,6 +752,9 @@ test("schema 9 store and backup migrate confirmed review next steps into open Ac
     v9Payload.schemaVersion = "northstar-local-store-9";
     v9Payload.planning.domainSchemaVersion = "northstar-financial-planning-domain-1.1.0";
     delete v9Payload.planning.actionItems;
+    delete v9Payload.planning.monthlyCashflowRecords;
+    delete v9Payload.planning.pendingMonthlyCashflowCaptures;
+    delete v9Payload.planning.pendingMonthlyCashflowClarificationScopes;
     for (const review of v9Payload.planning.reviewSessions) {
       if (review.summary) delete review.summary.actionItemIds;
     }
@@ -760,7 +763,7 @@ test("schema 9 store and backup migrate confirmed review next steps into open Ac
     const migrated = await createLocalStore(sourceDirectory);
     const snapshot = await migrated.getSnapshot();
     assert.equal(snapshot.schemaVersion, STORE_SCHEMA);
-    assert.equal(snapshot.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.3.0");
+    assert.equal(snapshot.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.6.0");
     assert.equal(snapshot.planning.actionItems.length, 2);
     const migratedReview = snapshot.planning.reviewSessions.find((review) => review.reviewSessionId === withActions.reviewSession.reviewSessionId);
     const emptyReview = snapshot.planning.reviewSessions.find((review) => review.reviewSessionId === withoutActions.reviewSession.reviewSessionId);
@@ -816,6 +819,9 @@ test("schema 8 store and backup add generic financial facts and revision referen
     v8Payload.planning.domainSchemaVersion = "northstar-financial-planning-domain-1.0.0";
     delete v8Payload.planning.financialFacts;
     delete v8Payload.planning.actionItems;
+    delete v8Payload.planning.monthlyCashflowRecords;
+    delete v8Payload.planning.pendingMonthlyCashflowCaptures;
+    delete v8Payload.planning.pendingMonthlyCashflowClarificationScopes;
     for (const review of v8Payload.planning.reviewSessions) {
       if (review.summary) delete review.summary.actionItemIds;
     }
@@ -825,7 +831,7 @@ test("schema 8 store and backup add generic financial facts and revision referen
     const migrated = await createLocalStore(sourceDirectory);
     const snapshot = await migrated.getSnapshot();
     assert.equal(snapshot.schemaVersion, STORE_SCHEMA);
-    assert.equal(snapshot.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.3.0");
+    assert.equal(snapshot.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.6.0");
     assert.deepEqual(snapshot.planning.financialFacts, []);
     assert.equal(snapshot.facts.monthly_income.amountCents, "8000000");
     assert.deepEqual((await migrated.getActiveRevision()).financialFactIds, []);
@@ -880,6 +886,9 @@ test("schema 10 store and backup preserve financial records but mark unreconstru
     const v10Payload = structuredClone(currentBackup.payload);
     v10Payload.schemaVersion = "northstar-local-store-10";
     v10Payload.planning.domainSchemaVersion = "northstar-financial-planning-domain-1.2.0";
+    delete v10Payload.planning.monthlyCashflowRecords;
+    delete v10Payload.planning.pendingMonthlyCashflowCaptures;
+    delete v10Payload.planning.pendingMonthlyCashflowClarificationScopes;
     for (const planRevision of v10Payload.revisions) {
       delete planRevision.financialItemRevisionRefs;
       delete planRevision.balanceObservationIds;
@@ -889,7 +898,7 @@ test("schema 10 store and backup preserve financial records but mark unreconstru
     const migrated = await createLocalStore(sourceDirectory);
     const migratedSnapshot = await migrated.getSnapshot();
     assert.equal(migratedSnapshot.schemaVersion, STORE_SCHEMA);
-    assert.equal(migratedSnapshot.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.3.0");
+    assert.equal(migratedSnapshot.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.6.0");
     assert.equal(migratedSnapshot.planning.financialItems.length, 1);
     assert.equal(migratedSnapshot.planning.balanceObservations.length, 1);
     const migratedPersisted = JSON.parse(await readFile(source.filePath, "utf8"));
@@ -909,6 +918,70 @@ test("schema 10 store and backup preserve financial records but mark unreconstru
       const resolvedDirectory = path.resolve(directory);
       if (resolvedDirectory.startsWith(resolvedRoot)) await rm(resolvedDirectory, { recursive: true, force: true });
     }
+  }
+});
+
+test("schema 12 stores migrate directly to the current schema", async () => {
+  await mkdir(temporaryRoot, { recursive: true });
+  const sourceDirectory = await mkdtemp(path.join(temporaryRoot, "local-store-v12-migration-"));
+  try {
+    const source = await createLocalStore(sourceDirectory);
+    const currentBackup = await source.createBackup();
+    const v12Payload = structuredClone(currentBackup.payload);
+    v12Payload.schemaVersion = "northstar-local-store-12";
+    v12Payload.planning.domainSchemaVersion = "northstar-financial-planning-domain-1.4.0";
+    delete v12Payload.planning.pendingMonthlyCashflowCaptures;
+    delete v12Payload.planning.pendingMonthlyCashflowClarificationScopes;
+    await writeFile(source.filePath, JSON.stringify(v12Payload, null, 2) + "\n", "utf8");
+
+    const migrated = await createLocalStore(sourceDirectory);
+    const snapshot = await migrated.getSnapshot();
+    assert.equal(snapshot.schemaVersion, STORE_SCHEMA);
+    assert.equal(snapshot.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.6.0");
+    assert.deepEqual(snapshot.planning.pendingMonthlyCashflowCaptures, []);
+    const persisted = JSON.parse(await readFile(source.filePath, "utf8"));
+    assert.equal(persisted.schemaVersion, STORE_SCHEMA);
+    assert.equal(persisted.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.6.0");
+  } finally {
+    const resolvedRoot = path.resolve(temporaryRoot) + path.sep;
+    const resolvedDirectory = path.resolve(sourceDirectory);
+    if (resolvedDirectory.startsWith(resolvedRoot)) await rm(resolvedDirectory, { recursive: true, force: true });
+  }
+});
+
+test("schema 13 pending expense captures gain safe versions while migrating to clarification scopes", async () => {
+  await mkdir(temporaryRoot, { recursive: true });
+  const directory = await mkdtemp(path.join(temporaryRoot, "local-store-v13-expense-scope-migration-"));
+  try {
+    const source = await createLocalStore(directory);
+    const captured = await source.capturePendingMonthlyCashflowBatch({
+      captures: [{ label: "Synthetic rent", amountMinor: "1950000", currency: "HKD", sourceExcerpt: "rent HKD 19,500" }],
+      planId: "plan-local-default", conversationId: "conversation-v13-synthetic", sourceMessageId: null,
+      batchId: "v13-pending-expense", payloadHash: "a".repeat(64)
+    });
+    assert.equal(captured.status, "ok");
+    const currentBackup = await source.createBackup();
+    const v13Payload = structuredClone(currentBackup.payload);
+    v13Payload.schemaVersion = "northstar-local-store-13";
+    v13Payload.planning.domainSchemaVersion = "northstar-financial-planning-domain-1.5.0";
+    delete v13Payload.planning.pendingMonthlyCashflowClarificationScopes;
+    v13Payload.planning.pendingMonthlyCashflowCaptures = v13Payload.planning.pendingMonthlyCashflowCaptures.map((capture) => {
+      const { sourceMessageId, version, ...legacyCapture } = capture;
+      return legacyCapture;
+    });
+    await writeFile(source.filePath, JSON.stringify(v13Payload, null, 2) + "\n", "utf8");
+
+    const migrated = await createLocalStore(directory);
+    const snapshot = await migrated.getSnapshot();
+    assert.equal(snapshot.schemaVersion, STORE_SCHEMA);
+    assert.equal(snapshot.planning.domainSchemaVersion, "northstar-financial-planning-domain-1.6.0");
+    assert.deepEqual(snapshot.planning.pendingMonthlyCashflowClarificationScopes, []);
+    assert.deepEqual(snapshot.planning.pendingMonthlyCashflowCaptures.map(({ sourceMessageId, version }) => ({ sourceMessageId, version })),
+      [{ sourceMessageId: null, version: 1 }]);
+  } finally {
+    const resolvedRoot = path.resolve(temporaryRoot) + path.sep;
+    const resolvedDirectory = path.resolve(directory);
+    if (resolvedDirectory.startsWith(resolvedRoot)) await rm(resolvedDirectory, { recursive: true, force: true });
   }
 });
 

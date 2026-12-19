@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="zh-HK" class="toolkits-document">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="ns-token" content="__NORTHSTAR_SESSION_TOKEN__">
+    <meta name="ns-plan" content="__NORTHSTAR_ACTIVE_PLAN_ID__">
+    <meta name="theme-color" content="#F4F7FA">
+    <title>North Star｜工具包與開發進度</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/design-tokens.css">
+    <link rel="stylesheet" href="/design-library.css">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body class="toolkits-page-body">
+    <div class="app-shell toolkits-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="North Star 工作區">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span class="brand-copy">
+            <span class="brand-name">North Star</span>
+            <span class="brand-caption">家庭理財助手</span>
+          </span>
+        </a>
+        <div class="topbar-controls">
+          <div class="topbar-status"><span class="status-indicator" aria-hidden="true"></span><span>資料只存在這部電腦</span></div>
+          <a class="ns-button ns-button--quiet toolkit-nav-link" href="/plans">我的計劃</a>
+          <a class="ns-button ns-button--secondary toolkit-top-link" href="/">返回工作區</a>
+        </div>
+      </header>
+
+      <main class="toolkits-main">
+        <section class="toolkits-hero" aria-labelledby="toolkits-title">
+          <div class="toolkits-hero-copy">
+            <p class="toolkits-eyebrow"><span aria-hidden="true">✳</span> PLATFORM CAPABILITY DIRECTORY</p>
+            <h1 id="toolkits-title">工具包與開發進度</h1>
+            <p>這份目錄整理平台目前有哪些能力、LLM 可按甚麼條件使用，以及哪些金融工具仍在規劃或審批中。</p>
+          </div>
+          <div class="toolkits-hero-mark" aria-hidden="true"><span>NS</span><i></i></div>
+        </section>
+
+        <section class="toolkits-metrics" aria-label="工具目錄摘要" aria-live="polite">
+          <article class="toolkit-metric toolkit-metric--primary"><strong id="metric-capabilities">—</strong><span>平台 catalog 能力</span></article>
+          <article class="toolkit-metric"><strong id="metric-model-schemas">—</strong><span>有模型輸入規格</span></article>
+          <article class="toolkit-metric"><strong id="metric-standard-turn">—</strong><span>一般輪次可選</span></article>
+          <article class="toolkit-metric"><strong id="metric-conditional">—</strong><span>需情境條件</span></article>
+          <article class="toolkit-metric"><strong id="metric-roadmap">—</strong><span>尚未開放的規劃包</span></article>
+        </section>
+
+        <aside class="toolkits-explainer" aria-label="如何理解此目錄">
+          <span class="toolkits-explainer-mark" aria-hidden="true">↗</span>
+          <p><strong>工具覆蓋面決定顧問能處理哪些任務。</strong>平台 catalog 會列出已登記的能力，但 LLM 每輪只會收到符合當前資料狀態和授權的工具；計算結果仍由平台的確定性財務邏輯提供。目錄數量不等於完成度或金融審批。</p>
+        </aside>
+
+        <section class="toolkits-browser" aria-labelledby="catalog-heading">
+          <header class="toolkits-section-heading">
+            <div>
+              <p class="toolkits-section-kicker">CURRENT PLATFORM CATALOG</p>
+              <h2 id="catalog-heading">現有工具包</h2>
+            </div>
+            <div class="toolkits-display-actions">
+              <button class="ns-button ns-button--quiet ns-button--compact" id="toolkits-expand-all" type="button">全部展開</button>
+              <button class="ns-button ns-button--quiet ns-button--compact" id="toolkits-collapse-all" type="button">全部收起</button>
+            </div>
+          </header>
+          <div class="toolkits-filters">
+            <label class="toolkits-search-wrap" for="toolkit-search">
+              <span aria-hidden="true">⌕</span>
+              <input id="toolkit-search" type="search" autocomplete="off" placeholder="搜尋工具名稱、能力或用途">
+            </label>
+            <label class="toolkits-filter-wrap" for="toolkit-filter">
+              <span>顯示</span>
+              <select id="toolkit-filter">
+                <option value="all">全部工具包</option>
+                <option value="model">一般 LLM 工具</option>
+                <option value="conditional">條件式 LLM 工具</option>
+                <option value="protected">平台流程／確認操作</option>
+                <option value="proposal">規劃中</option>
+                <option value="deferred">延後</option>
+              </select>
+            </label>
+          </div>
+          <p class="toolkits-result-note" id="toolkit-result-note" aria-live="polite">正在載入工具目錄…</p>
+          <div class="toolkit-package-list" id="toolkit-package-list" aria-live="polite"></div>
+          <p class="toolkits-error" id="toolkits-error" role="alert" hidden></p>
+        </section>
+
+        <section class="toolkits-roadmap" aria-labelledby="roadmap-heading">
+          <header class="toolkits-section-heading">
+            <div>
+              <p class="toolkits-section-kicker">CAPABILITY ROADMAP</p>
+              <h2 id="roadmap-heading">尚未開放的工具包</h2>
+            </div>
+            <span class="toolkits-roadmap-note">不計入可供 LLM 使用的工具數</span>
+          </header>
+          <div class="toolkit-roadmap-list" id="toolkit-roadmap-list"></div>
+        </section>
+
+        <footer class="toolkits-footer">
+          <span>North Star · 本機工具目錄</span>
+          <span id="toolkits-updated">進度來源：項目 handoff 與能力追溯記錄</span>
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="/toolkits.js"></script>
+  </body>
+</html>

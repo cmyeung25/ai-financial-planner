@@ -1,0 +1,75 @@
+{
+  "goal": "G03-S2",
+  "evidenceType": "synthetic Runtime/HTTP regression; not Live model evidence",
+  "createdAt": "2026-11-29",
+  "source": "另一組合成月度開支（新增項目，不要更改先前已保存資料）：會所費 HKD 900、學校雜費 HKD 4,600、交通費 HKD 2,100。",
+  "liveReplayCountBeforeAndAfter": {
+    "authorizedMaximum": 2,
+    "completedBeforeDiagnosis": 2,
+    "additionalLiveCalls": 0
+  },
+  "beforeFix": {
+    "fixture": "isolated scripted adapter, NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2=1",
+    "observedRuntimePhase": "capture_current_state_monthly_expenses",
+    "capability": "cashflow.capture_pending_expenses",
+    "capabilityResult": {
+      "type": "capability-error",
+      "status": "invalid",
+      "message": "每月開支項目必須來自用戶原句中的每月資料；沒有保存資料。"
+    },
+    "storeReadback": {
+      "schemaVersion": "northstar-local-store-14",
+      "pendingCaptures": 0,
+      "monthlyCashflowRecords": 0,
+      "expensePurposeScopes": 0
+    },
+    "traceArtifact": "../../../../.test-data/g03-s2-browser-BGHzeL/g03-s2-scripted-model-observations.jsonl"
+  },
+  "codeChange": {
+    "file": "src/platform/capabilities.mjs",
+    "symbol": "MONTHLY_BASIS",
+    "before": "月度 was not accepted by the generic monthly-cadence validator",
+    "after": "月度 added as a generic cadence alias",
+    "scope": "No expense-label-specific keyword rule, finance behavior, or schema change"
+  },
+  "afterFix": {
+    "fixture": "scripts/verify-expense-purpose-runtime.mjs via isolated Portless Runtime/HTTP/SSE; NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2=1",
+    "runId": "run-4a467fb3-8421-4e11-8320-e2a67ecfc355",
+    "runtimeCalls": 5,
+    "providerCalls": 0,
+    "forcedContinuations": 1,
+    "toolSubmission": {
+      "capability": "cashflow.capture_pending_expenses",
+      "items": [
+        { "label": "會所費", "sourceExcerpt": "會所費 HKD 900" },
+        { "label": "學校雜費", "sourceExcerpt": "學校雜費 HKD 4,600" },
+        { "label": "交通費", "sourceExcerpt": "交通費 HKD 2,100" }
+      ]
+    },
+    "captureReadback": [
+      { "captureId": "monthly-cashflow-capture-fba2f30038b44521441a8d845b4b8833f075e24e", "label": "會所費", "amountMinor": "90000", "currency": "HKD", "cadence": "monthly", "version": 1, "status": "pending" },
+      { "captureId": "monthly-cashflow-capture-355f0604c87bbe2631f6e30c043645094b63de82", "label": "學校雜費", "amountMinor": "460000", "currency": "HKD", "cadence": "monthly", "version": 1, "status": "pending" },
+      { "captureId": "monthly-cashflow-capture-9413fec31c0db24dc55b43eb8a35e7891bc500df", "label": "交通費", "amountMinor": "210000", "currency": "HKD", "cadence": "monthly", "version": 1, "status": "pending" }
+    ],
+    "scope": {
+      "scopeId": "monthly-expense-purpose-scope:7ba6dcd46ffe2c179c7acd4a0a8f424122efacc4",
+      "status": "open",
+      "questionMessageId": "message-eb684896-0f95-4003-9643-96bb5ace87a2",
+      "questionText": "你列出的每項每月支出，分別是預算還是已發生的實際開支？"
+    },
+    "storeReadback": {
+      "schemaVersion": "northstar-local-store-14",
+      "pendingCaptures": 3,
+      "monthlyCashflowRecords": 0,
+      "financialRecordReceipts": 0,
+      "duplicateActiveRecords": 0
+    },
+    "finalReply": "已把你列出的每月開支保留在待整理清單。你列出的每項每月支出，分別是預算還是已發生的實際開支？"
+  },
+  "interpretation": {
+    "syntheticFinding": "The current platform validator rejected a source that its Runtime entered the monthly-expense capture phase for; adding the generic 月度 alias resolves this synthetic capture case.",
+    "liveAttribution": "Unverified. The 1377 served source fingerprint and model/tool trace are unavailable; this does not prove the Live request used this exact code path or that this was the only cause.",
+    "semanticModelScore": "Not applicable. Tool arguments were supplied by the scripted test adapter."
+  },
+  "relatedFullTrace": "runtime-http-scripted-cases.json#G03-S2-RUNTIME-MONTHLY-CADENCE-ALIAS"
+}

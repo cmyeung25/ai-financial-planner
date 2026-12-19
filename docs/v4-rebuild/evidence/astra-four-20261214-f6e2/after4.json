@@ -1,0 +1,130 @@
+{
+  "z": {
+    "i": 4,
+    "ms": 7555,
+    "total": 95842,
+    "input": 12851,
+    "output": 173,
+    "calls": 2,
+    "fetches": 2,
+    "terminal": "completed",
+    "tools": [
+      "financial_facts.prepare_batch"
+    ],
+    "revision": 1,
+    "records": [],
+    "pending": [],
+    "same": true
+  },
+  "msg": [
+    {
+      "messageId": "message-bc9ba874-4985-4cfb-8930-5437dba03999",
+      "turnId": "conversation-turn-f065410f-36de-434e-9d9a-c96381569d92",
+      "role": "user",
+      "content": "我哋有按揭，家庭每月收入 HKD 58700，想整理供樓後嘅生活費，仲需要咩資料？",
+      "createdAt": "2026-12-14T12:12:24.793Z",
+      "contextIncluded": true,
+      "terminalStatus": null
+    },
+    {
+      "messageId": "message-cb7acde5-082c-403a-b018-d06b127e3b49",
+      "turnId": "conversation-turn-f065410f-36de-434e-9d9a-c96381569d92",
+      "role": "assistant",
+      "content": "已記錄以下資料。\n\n家庭每月收入 HKD 58,700。\n\n你們每月通常有哪些固定開支？可以先由住屋和家用講起。",
+      "createdAt": "2026-12-14T12:12:32.332Z",
+      "contextIncluded": true,
+      "terminalStatus": "completed"
+    }
+  ],
+  "planning": {
+    "domainSchemaVersion": "northstar-financial-planning-domain-1.6.0",
+    "goals": [],
+    "goalRevisions": [],
+    "reviewSessions": [
+      {
+        "reviewSessionId": "review-dacf6dd8-196e-472f-be8b-389d3936c47d",
+        "planId": "plan-0c81da23-3d68-47d9-80a6-ea167b19d695",
+        "kind": "initial_planning",
+        "status": "open",
+        "startedAt": "2026-12-14T12:12:24.723Z",
+        "completedAt": null,
+        "focus": null,
+        "startRevisionId": null,
+        "endRevisionId": null,
+        "goalDiscoveryStateAtStart": "not_discussed",
+        "goalDiscoveryStateAtEnd": "not_discussed",
+        "goalRevisionRefs": [],
+        "conversationIds": [
+          "conversation-be30cef5-695e-49f6-8685-a0dd686e88db"
+        ],
+        "projectionRunIds": [],
+        "summary": null
+      }
+    ],
+    "actionItems": [],
+    "financialFacts": [
+      {
+        "factId": "financial-fact-84d252ca-dc66-485c-a32d-1ef25e7da3f5",
+        "fieldId": "as_is_monthly_income_household",
+        "subjectId": null,
+        "financialItemId": null,
+        "value": "58700",
+        "unit": "currency_amount",
+        "currency": "HKD",
+        "cadence": "monthly",
+        "temporalBasis": "current-state",
+        "validFrom": "2026-12-14",
+        "validTo": null,
+        "ownerId": null,
+        "payerId": null,
+        "certainty": "estimate",
+        "source": "user_statement",
+        "sourceRef": "conversation-be30cef5-695e-49f6-8685-a0dd686e88db",
+        "sourceLabel": "你在對話中提供",
+        "status": "saved",
+        "reviewedAt": "2026-12-14T12:12:28.456Z",
+        "createdAt": "2026-12-14T12:12:28.456Z"
+      }
+    ],
+    "monthlyCashflowRecords": [],
+    "pendingMonthlyCashflowCaptures": [],
+    "pendingMonthlyCashflowClarificationScopes": [],
+    "financialItems": [],
+    "financialItemRevisions": [],
+    "balanceObservations": [],
+    "projectionRuns": [],
+    "receipts": [
+      {
+        "receiptId": "planning-receipt-c75dac00-cd33-4d39-b436-0915603bbb1d",
+        "idempotencyKey": "system:initial-planning:plan-0c81da23-3d68-47d9-80a6-ea167b19d695",
+        "payloadHash": "d8596267f09aa0392fd411c22e501a54370153f23ee8a167bc3cf58654c59236",
+        "command": "start-review-session",
+        "entityType": "review_session",
+        "entityId": "review-dacf6dd8-196e-472f-be8b-389d3936c47d",
+        "committedAt": "2026-12-14T12:12:24.723Z"
+      },
+      {
+        "receiptId": "planning-receipt-9928520b-5114-4b2c-8cd3-e595c9c797f3",
+        "idempotencyKey": "financial-fact-batch:financial-fact-tool-batch:run-464d3ba4-9118-46b8-9f84-4e5e25f9b6e8:00",
+        "payloadHash": "0448c041919ab76ad0bbf33c5f27f808cc278463534f4893a411f22473c349b1",
+        "command": "confirm-financial-fact-batch",
+        "entityType": "financial_fact",
+        "entityId": "financial-fact-84d252ca-dc66-485c-a32d-1ef25e7da3f5",
+        "committedAt": "2026-12-14T12:12:28.456Z"
+      }
+    ]
+  },
+  "receipts": [],
+  "ledger": {
+    "type": "diagnostic-trace",
+    "schemaVersion": "northstar-provider-request-budget@1.0.0",
+    "event": "provider_request_budget_closed",
+    "reason": "terminal_completed",
+    "adapterRequestAttempts": 2,
+    "reservedRequestSlots": 2,
+    "dispatchInvocations": 2,
+    "providerResponsesObserved": 2,
+    "usageUnknownResponses": 0,
+    "runId": "run-464d3ba4-9118-46b8-9f84-4e5e25f9b6e8"
+  }
+}

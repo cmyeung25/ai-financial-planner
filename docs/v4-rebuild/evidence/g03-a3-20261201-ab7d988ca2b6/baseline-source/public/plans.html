@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-HK" class="plans-document">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="ns-token" content="__NORTHSTAR_SESSION_TOKEN__">
+    <meta name="ns-plan" content="__NORTHSTAR_ACTIVE_PLAN_ID__">
+    <meta name="theme-color" content="#F4F7FA">
+    <title>North Star｜我的計劃</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="/design-tokens.css">
+    <link rel="stylesheet" href="/design-library.css">
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body class="plans-page-body">
+    <div class="app-shell plans-shell">
+      <header class="topbar">
+        <a class="brand" href="/plans" aria-label="North Star 計劃頁面">
+          <span class="brand-mark" aria-hidden="true"><span></span></span>
+          <span class="brand-copy">
+            <span class="brand-name">North Star</span>
+            <span class="brand-caption">家庭理財助手</span>
+          </span>
+        </a>
+        <div class="topbar-controls">
+          <div class="topbar-status"><span class="status-indicator" aria-hidden="true"></span><span>資料只存在這部電腦</span></div>
+          <a class="ns-button ns-button--quiet toolkit-nav-link" href="/toolkits">工具包</a>
+          <a class="ns-button ns-button--quiet plans-top-link" href="/">返回目前計劃</a>
+        </div>
+      </header>
+
+      <main class="plans-main">
+        <section class="plans-intro" aria-labelledby="plans-title">
+          <div>
+            <p class="plans-eyebrow"><span aria-hidden="true">✳</span> 長期財務工作區</p>
+            <h1 id="plans-title">所有計劃</h1>
+            <p class="plans-intro-copy">每份計劃分開保存財務資料、目標和多段對話。你可以建立、改名或刪除計劃；刪除會清除該計劃的所有資料。</p>
+          </div>
+          <div class="plans-count-block" aria-live="polite">
+            <strong id="plans-count">—</strong>
+            <span>份計劃</span>
+          </div>
+        </section>
+
+        <section class="plan-create-panel" aria-labelledby="plan-create-title">
+          <div class="plan-create-copy">
+            <p class="plans-eyebrow">建立計劃</p>
+            <h2 id="plan-create-title">新增計劃</h2>
+            <p>計劃是持續整理的空間，不需要先有目標。建立後，策劃師會陪你選擇今次想先了解的事。</p>
+          </div>
+          <form class="plan-create-form" id="plan-create-form">
+            <label for="plan-name">計劃名稱</label>
+            <div class="plan-create-fields">
+              <input id="plan-name" name="displayName" type="text" maxlength="80" autocomplete="off" placeholder="輸入計劃名稱" required>
+              <button class="ns-button ns-button--primary" id="plan-create-submit" type="submit"><span aria-hidden="true">＋</span>建立計劃</button>
+            </div>
+            <p class="plan-create-status" id="plan-create-status" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+
+        <section class="plan-list-section" aria-labelledby="plan-list-title">
+          <div class="plan-list-heading">
+            <div>
+              <p class="plans-eyebrow">切換工作區</p>
+              <h2 id="plan-list-title">計劃清單</h2>
+            </div>
+            <div class="plan-list-controls">
+              <label class="plans-search"><span aria-hidden="true">⌕</span><input id="plans-search" type="search" placeholder="搜尋計劃" aria-label="搜尋計劃"></label>
+              <button class="ns-button ns-button--quiet" id="plans-refresh" type="button">重新整理</button>
+            </div>
+          </div>
+          <div class="plan-list" id="plan-list" aria-live="polite" aria-busy="true">
+            <div class="plans-loading"><span class="plans-loading-mark" aria-hidden="true">✳</span><span>正在讀取計劃…</span></div>
+          </div>
+          <p class="plan-list-footnote">每份計劃都可有多個目標、回訪和獨立對話；目前沒有已保存目標，不等於你沒有想法。</p>
+        </section>
+      </main>
+
+      <dialog class="plan-admin-dialog" id="plan-rename-dialog" aria-labelledby="plan-rename-title">
+        <div class="plan-admin-dialog-inner">
+          <div class="plan-admin-dialog-header">
+            <div>
+              <p class="plans-eyebrow">計劃設定</p>
+              <h2 id="plan-rename-title">更改計劃名稱</h2>
+            </div>
+            <button class="plan-admin-close" type="button" data-close-plan-dialog aria-label="關閉改名視窗">×</button>
+          </div>
+          <form class="plan-admin-form" id="plan-rename-form">
+            <label for="plan-rename-name">計劃名稱</label>
+            <input id="plan-rename-name" type="text" maxlength="80" autocomplete="off" required>
+            <p class="plan-admin-status" id="plan-rename-status" role="status" aria-live="polite"></p>
+            <div class="plan-admin-actions">
+              <button class="ns-button ns-button--quiet" type="button" data-close-plan-dialog>取消</button>
+              <button class="ns-button ns-button--primary" type="submit">儲存名稱</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+
+      <dialog class="plan-admin-dialog plan-admin-dialog--danger" id="plan-delete-dialog" aria-labelledby="plan-delete-title">
+        <div class="plan-admin-dialog-inner">
+          <div class="plan-admin-dialog-header">
+            <div>
+              <p class="plans-eyebrow">永久操作</p>
+              <h2 id="plan-delete-title">永久刪除計劃？</h2>
+            </div>
+            <button class="plan-admin-close" type="button" data-close-plan-dialog aria-label="關閉刪除視窗">×</button>
+          </div>
+          <div class="plan-delete-notice">
+            <p id="plan-delete-summary"></p>
+            <p>為避免誤刪，請輸入完整計劃名稱。至少要保留一份計劃。</p>
+          </div>
+          <form class="plan-admin-form" id="plan-delete-form">
+            <label for="plan-delete-name">計劃名稱</label>
+            <input id="plan-delete-name" type="text" autocomplete="off" required>
+            <p class="plan-admin-status" id="plan-delete-status" role="status" aria-live="polite"></p>
+            <div class="plan-admin-actions">
+              <button class="ns-button ns-button--quiet" type="button" data-close-plan-dialog>保留計劃</button>
+              <button class="ns-button ns-button--danger" id="plan-delete-submit" type="submit" disabled>永久刪除</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+
+      <footer class="app-footer">
+        <span>NORTH STAR <i>·</i> 我的計劃</span>
+        <span>每份計劃各自記錄 <b>／</b> 不是真實家庭資料</span>
+      </footer>
+    </div>
+    <script type="module" src="/plans.js"></script>
+  </body>
+</html>

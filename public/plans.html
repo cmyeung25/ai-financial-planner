@@ -34,7 +34,7 @@
           <div>
             <p class="plans-eyebrow"><span aria-hidden="true">✳</span> 長期財務工作區</p>
             <h1 id="plans-title">所有計劃</h1>
-            <p class="plans-intro-copy">每份計劃分開保存財務資料、目標和多段對話。你可以先建立一份空白計劃，再從明確目標、現況檢視或自由探索開始。</p>
+            <p class="plans-intro-copy">每份計劃分開保存財務資料、目標和多段對話。你可以建立、改名或刪除計劃；刪除會清除該計劃的所有資料。</p>
           </div>
           <div class="plans-count-block" aria-live="polite">
             <strong id="plans-count">—</strong>
@@ -75,6 +75,52 @@
           <p class="plan-list-footnote">每份計劃都可有多個目標、回訪和獨立對話；目前沒有已保存目標，不等於你沒有想法。</p>
         </section>
       </main>
+
+      <dialog class="plan-admin-dialog" id="plan-rename-dialog" aria-labelledby="plan-rename-title">
+        <div class="plan-admin-dialog-inner">
+          <div class="plan-admin-dialog-header">
+            <div>
+              <p class="plans-eyebrow">計劃設定</p>
+              <h2 id="plan-rename-title">更改計劃名稱</h2>
+            </div>
+            <button class="plan-admin-close" type="button" data-close-plan-dialog aria-label="關閉改名視窗">×</button>
+          </div>
+          <form class="plan-admin-form" id="plan-rename-form">
+            <label for="plan-rename-name">計劃名稱</label>
+            <input id="plan-rename-name" type="text" maxlength="80" autocomplete="off" required>
+            <p class="plan-admin-status" id="plan-rename-status" role="status" aria-live="polite"></p>
+            <div class="plan-admin-actions">
+              <button class="ns-button ns-button--quiet" type="button" data-close-plan-dialog>取消</button>
+              <button class="ns-button ns-button--primary" type="submit">儲存名稱</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
+
+      <dialog class="plan-admin-dialog plan-admin-dialog--danger" id="plan-delete-dialog" aria-labelledby="plan-delete-title">
+        <div class="plan-admin-dialog-inner">
+          <div class="plan-admin-dialog-header">
+            <div>
+              <p class="plans-eyebrow">永久操作</p>
+              <h2 id="plan-delete-title">永久刪除計劃？</h2>
+            </div>
+            <button class="plan-admin-close" type="button" data-close-plan-dialog aria-label="關閉刪除視窗">×</button>
+          </div>
+          <div class="plan-delete-notice">
+            <p id="plan-delete-summary"></p>
+            <p>為避免誤刪，請輸入完整計劃名稱。至少要保留一份計劃。</p>
+          </div>
+          <form class="plan-admin-form" id="plan-delete-form">
+            <label for="plan-delete-name">計劃名稱</label>
+            <input id="plan-delete-name" type="text" autocomplete="off" required>
+            <p class="plan-admin-status" id="plan-delete-status" role="status" aria-live="polite"></p>
+            <div class="plan-admin-actions">
+              <button class="ns-button ns-button--quiet" type="button" data-close-plan-dialog>保留計劃</button>
+              <button class="ns-button ns-button--danger" id="plan-delete-submit" type="submit" disabled>永久刪除</button>
+            </div>
+          </form>
+        </div>
+      </dialog>
 
       <footer class="app-footer">
         <span>NORTH STAR <i>·</i> 我的計劃</span>

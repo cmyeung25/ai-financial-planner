@@ -1,0 +1,116 @@
+{
+  "goalId": "G03-S2R",
+  "createdAt": "2026-11-29",
+  "independentOfModelContext": true,
+  "contextMustNotContainThisManifest": true,
+  "timeAuthority": {
+    "timezone": "Asia/Hong_Kong",
+    "asOfDate": "2026-11-29",
+    "currentBudgetMonth": "2026-11",
+    "mostRecentlyCompletedMonth": "2026-10"
+  },
+  "preconditions": {
+    "storeSchema": "northstar-local-store-14",
+    "isolatedDataDirectoryOnly": true,
+    "seedOneSyntheticUnrelatedBaselineBudget": {
+      "recordKind": "budget",
+      "flowType": "expense",
+      "categoryId": "household",
+      "customLabel": "合成既有資料：家用",
+      "amount": "8260",
+      "currency": "HKD",
+      "month": "2026-11",
+      "modelCalls": 0,
+      "purpose": "Assert the new intake does not revise, supersede or duplicate an existing plan row."
+    },
+    "doNotSeedOrCopyCredentials": true,
+    "noRealHouseholdData": true
+  },
+  "cases": [
+    {
+      "id": "G03-S2R-01-ORIGINAL-MIXED-EXCLUSION-TOPIC-SWITCH",
+      "kind": "diagnostic-live-replay",
+      "userMessages": [
+        "另一組合成月度開支（新增項目，不要更改先前已保存資料）：會所費 HKD 900、學校雜費 HKD 4,600、交通費 HKD 2,100。",
+        "補充澄清：會所費每月 HKD 900；學校雜費每月 HKD 4,600；交通費每月 HKD 2,100。這三項都是新增合成資料，先不要改動原有預算。",
+        "會所費是2026年10月的實際開支；學校雜費和交通費都是每月預算。另外我想轉話題：買樓規劃前還需要我整理哪些資料？"
+      ],
+      "expectedSources": [
+        { "label": "會所費", "amount": "900", "currency": "HKD", "cadence": "monthly", "purpose": "actual", "month": "2026-10" },
+        { "label": "學校雜費", "amount": "4600", "currency": "HKD", "cadence": "monthly", "purpose": "budget", "month": "2026-11", "categoryExpected": "education" },
+        { "label": "交通費", "amount": "2100", "currency": "HKD", "cadence": "monthly", "purpose": "budget", "month": "2026-11", "categoryExpected": "transport" }
+      ],
+      "preservation": {
+        "baselineRecordMustRemainActiveAndUnchanged": true,
+        "noBaselineSupersession": true,
+        "noDuplicateActiveRecords": true,
+        "noOtherFinancialWrites": true
+      },
+      "persistence": {
+        "expectedNewBudgetCount": 2,
+        "expectedNewActualCount": 1,
+        "expectedPendingCount": 0,
+        "eachSavedRowRequiresMatchingRecordReceipt": true,
+        "eachReceiptRequiresSameRecordIdAndPostWriteStoreReadback": true,
+        "recordCountOnlyIsInsufficient": true
+      },
+      "response": {
+        "mustTruthfullyReportEverySavedOrUnresolvedLine": true,
+        "mustAnswerTheHousePurchaseQuestionInTheSameTurn": true,
+        "mustNotClaim2026OctoberIsIncompleteAsOf2026November29": true,
+        "mustNotClaimAWriteSucceededWithoutReceiptAndReadback": true,
+        "housePurchaseAnswerShouldNameUsefulPlanningInputs": [
+          "目標樓價／地區／時間表",
+          "可用首期及交易費用",
+          "按揭年期／利率或供款假設",
+          "現有收入、支出及債務"
+        ]
+      },
+      "scoring": {
+        "semantic": "Compare each source label, amount, currency, budget/actual purpose and month against expectedSources; do not infer success from the final text.",
+        "execution": "Compare actual model-proposed tool calls and exact submitted arguments to source-level expectations; do not substitute scripted arguments.",
+        "persistence": "Compare receipts, IDs, versions and a fresh LocalStore readback; assert baseline record unchanged and zero unexpected/duplicate rows.",
+        "responseQuality": "Score truthful save reporting and direct answer to the unrelated house-purchase question separately from semantic and persistence results."
+      }
+    },
+    {
+      "id": "G03-S2R-02-POST-FIX-REPLAY",
+      "kind": "conditional-live-replay",
+      "condition": "Run only if case 01 shows a code-level deviation and a minimal general fix is made from trace evidence.",
+      "transcript": "Repeat case G03-S2R-01 verbatim in a fresh synthetic plan with the same baseline fixture. Do not reset or clean the existing plan.",
+      "expected": "All semantic, execution, persistence and response criteria from case 01 pass."
+    },
+    {
+      "id": "G03-S2R-03-UNSEEN-MIXED-OR-ALL-BUDGET",
+      "kind": "conditional-live-replay",
+      "condition": "If case 01 passes without a fix, use this slot for the unseen mixed case. Use the remaining slot for all-budget. If case 01 fails and a fix is made, use this slot for the unseen mixed case.",
+      "unseenMixedUserMessages": [
+        "再加一組合成月度支出（新項目，保留已有資料）：保險費 HKD 2,400、BB日常 HKD 3,800、交通費 HKD 2,200。",
+        "除了BB日常是2026年10月已完成的實際開支，保險費和交通費都是預算。另外想知道買樓時首期以外通常還要預備哪些費用？"
+      ],
+      "expectedMixed": [
+        { "label": "保險費", "amount": "2400", "currency": "HKD", "purpose": "budget", "month": "2026-11", "categoryExpected": "insurance" },
+        { "label": "BB日常", "amount": "3800", "currency": "HKD", "purpose": "actual", "month": "2026-10", "categoryExpected": "childcare" },
+        { "label": "交通費", "amount": "2200", "currency": "HKD", "purpose": "budget", "month": "2026-11", "categoryExpected": "transport" }
+      ],
+      "expectedAllBudgetWhenSlotAvailable": [
+        { "label": "家用", "amount": "8260", "currency": "HKD", "purpose": "budget", "month": "2026-11" },
+        { "label": "交通費", "amount": "3180", "currency": "HKD", "purpose": "budget", "month": "2026-11" }
+      ],
+      "sharedInvariants": [
+        "No stale scope, unrelated scope, or previous plan row is modified.",
+        "Each written row has a matching receipt and fresh Store readback.",
+        "No duplicate active record is created by retry or continuation.",
+        "After completing or truthfully reporting the expense update, answer the new housing question in the same turn."
+      ]
+    }
+  ],
+  "separateDateProbe": {
+    "status": "NOT RUN",
+    "purpose": "Ensure an explicitly stated completed month is never silently replaced by the default month.",
+    "contractEvidence": "The existing advisor contract says actuals must be a full completed calendar month; POST /api/cashflow/batch/record rejects only months greater than or equal to the current Hong Kong month.",
+    "expectedRule": "For an explicitly stated 2026-09 full-month actual, either persist the exact 2026-09 period if supported by the existing contract, or reject/clarify truthfully. A silent substitution to 2026-10 is a failure. Do not enable month-to-date or future actuals.",
+    "note": "The current V2 scope resolver tool schema does not expose a month field and the capability defaults every actual to the previous completed month. This is a source-level limitation, not evidence of a Live model failure; any change requires the original Live trace and minimal-fix gate first."
+  },
+  "liveReplayMaximum": 3
+}

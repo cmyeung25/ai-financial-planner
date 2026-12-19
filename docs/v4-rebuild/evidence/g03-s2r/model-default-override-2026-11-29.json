@@ -1,0 +1,73 @@
+{
+  "goalId": "G03-S2R",
+  "recordedAt": "2026-11-29",
+  "source": "Explicit user direction during G03-S2R",
+  "userRequest": "改用 luna max 做核心預設model",
+  "supersedes": {
+    "originalGoalConstraint": "gpt-6.1-terra with low reasoning effort",
+    "reason": "The product owner explicitly changed the requested core default model while the Live failure diagnosis was in progress."
+  },
+  "appliedDefault": {
+    "modelId": "gpt-6-luna",
+    "reasoningEffort": "max"
+  },
+  "changedFiles": [
+    "src/advisor/chatgpt-plan.mjs",
+    "src/server.mjs",
+    "test/chatgpt-plan.test.mjs"
+  ],
+  "offlineVerification": {
+    "command": "node --check docs/v4-rebuild/evidence/g03-s2r/run-live-luna-max-case-02.mjs && node --test test/chatgpt-plan.test.mjs",
+    "status": "PASS",
+    "passed": 11,
+    "failed": 0
+  },
+  "fullVerification": {
+    "command": "NORTHSTAR_E2E_PORTLESS_PORT=1458 npm run verify",
+    "status": "PASS",
+    "portlessE2EPort": 1458,
+    "port1457Conflict": {
+      "pid": 1940,
+      "owner": "node.exe running a Portless proxy started at 2026-11-29 09:02:43",
+      "ownerTask": "unverified; left untouched",
+      "portKiller": "not present in Windows app inventory; read-only process owner inspection used"
+    },
+    "typecheck": "PASS; 116 files, no static TypeScript checker configured",
+    "unitTests": { "passed": 355, "failed": 0 },
+    "scriptedRuntimeHttp": "PASS; 10 cases, no provider calls",
+    "actuals": "PASS",
+    "consent": "PASS",
+    "chatgptPlanAdapter": "PASS",
+    "builtE2E": "PASS",
+    "providerDialogue": "none"
+  },
+  "liveVerification": {
+    "status": "BLOCKED_BEFORE_DIALOGUE",
+    "route": "http://northstar-v4-g03-s2r.localhost:1387",
+    "modelConnected": true,
+    "usageEnabled": true,
+    "consentGranted": false,
+    "modelAvailabilityCheck": "NOT RUN",
+    "syntheticDialogueSent": false,
+    "evidence": "live-case-02-luna-max-preflight-blocked-consent-2026-11-29.json",
+    "note": "First runner preflight attempt only; a later preflight is recorded below and supersedes these connection booleans as the latest state."
+  },
+  "latestLivePreflight": {
+    "status": "BLOCKED_BEFORE_DIALOGUE",
+    "route": "http://northstar-v4-g03-s2r.localhost:1387",
+    "evidence": "live-case-02-luna-max-2026-11-29.json",
+    "modelConnected": false,
+    "usageEnabled": false,
+    "consentRequired": true,
+    "consentGranted": false,
+    "modelAvailabilityCheck": "NOT RUN",
+    "syntheticDialogueSent": false,
+    "runtimeCalls": 0,
+    "providerPromptCalls": 0,
+    "tokenUsage": "unavailable; no prompt sent"
+  },
+  "limitations": [
+    "The offline adapter test proves that the runtime constructs Requests for gpt-6-luna/max; it does not prove the connected ChatGPT account exposes that model.",
+    "A fresh server process starts with the platform's OpenAI transmission consent disabled. No consent flag was changed by script or API."
+  ]
+}

@@ -1,0 +1,44 @@
+COMMAND: node scripts/verify-expense-purpose-runtime.mjs
+EXIT_CODE: 1
+
+STDOUT
+
+STDERR
+file:///Z:/northstar-v4/test-support/portless-e2e.mjs:445
+      throw new AggregateError([error, ...cleanupFailures], "E2E startup failed and owned-service cleanup needs inspection.");
+            ^
+
+AggregateError: E2E startup failed and owned-service cleanup needs inspection.
+    at startPortlessE2EDemo (file:///Z:/northstar-v4/test-support/portless-e2e.mjs:445:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async runMonthlyCadenceAliasRuntimeCase (file:///Z:/northstar-v4/scripts/verify-expense-purpose-runtime.mjs:514:16)
+    at async file:///Z:/northstar-v4/scripts/verify-expense-purpose-runtime.mjs:554:1 {
+  [errors]: [
+    Error: Portless proxy did not listen on 127.0.0.1:1457. 
+    portless proxy
+    
+    
+    Proxy is running. Press Ctrl+C to stop.
+    
+    Routes file: Z:\northstar-v4\.test-data\g03-s2-monthly-cadence-alias-fHhMbJ\.portless-state\routes.json
+    HTTP proxy listening on [::1]:1457
+    HTTP proxy listening on 127.0.0.1:1457
+    
+        at waitForListener (file:///Z:/northstar-v4/test-support/portless-e2e.mjs:195:9)
+        at async startPortlessE2EDemo (file:///Z:/northstar-v4/test-support/portless-e2e.mjs:322:5)
+        at async runMonthlyCadenceAliasRuntimeCase (file:///Z:/northstar-v4/scripts/verify-expense-purpose-runtime.mjs:514:16)
+        at async file:///Z:/northstar-v4/scripts/verify-expense-purpose-runtime.mjs:554:1,
+    Error: The task-owned Portless process tree remained after targeted cleanup.
+        at stopOwnedProcessTree (file:///Z:/northstar-v4/test-support/portless-e2e.mjs:154:13)
+        at async startPortlessE2EDemo (file:///Z:/northstar-v4/test-support/portless-e2e.mjs:432:13)
+        at async runMonthlyCadenceAliasRuntimeCase (file:///Z:/northstar-v4/scripts/verify-expense-purpose-runtime.mjs:514:16)
+        at async file:///Z:/northstar-v4/scripts/verify-expense-purpose-runtime.mjs:554:1,
+    Error: A listener remains on the E2E proxy port after the owned proxy stopped; it was left untouched.
+        at startPortlessE2EDemo (file:///Z:/northstar-v4/test-support/portless-e2e.mjs:436:54)
+        at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+        at async runMonthlyCadenceAliasRuntimeCase (file:///Z:/northstar-v4/scripts/verify-expense-purpose-runtime.mjs:514:16)
+        at async file:///Z:/northstar-v4/scripts/verify-expense-purpose-runtime.mjs:554:1
+  ]
+}
+
+Node.js v22.17.1

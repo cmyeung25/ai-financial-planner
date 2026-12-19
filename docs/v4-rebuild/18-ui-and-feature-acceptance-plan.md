@@ -21,9 +21,20 @@
 
 本次 UI 的 3 區布局是當前產品負責人要求的前端方向。驗收其導覽和 Canvas 是否清楚，並確保不改變上述資料與金融語義。工具目錄是平台內部能力，不應變成一般用戶必須理解的功能導航。
 
+### 2026-11-21 Canvas 現況表單方向（產品負責人決定）
+
+- 單項明確財務資料由對話直接記錄；表格只在用戶要求完整檢視、一次整理多項相關資料或更新分類預算／某月實際時出現。
+- 平台不為用戶提供的財務數字分配通用信心等級；表格不設估算／確認欄、unknown checkbox 或逐項確認按鈕。空白是未輸入，不是零；來源和 actual／budget／scenario 用途仍需可追溯。
+- 表格僅需一次「記錄已填資料」操作；保存後回到完整現況檢視。新建、修正和移除均更新目前有效資料，歷史 revision 不被覆寫。
+- 完整現況檢視涵蓋已記錄的收入、預算、實際、資產／負債和餘額；每列可修正或移除。移除有短暫復原，且不改寫歷史分析。
+- 沒有用戶原句支持的金額、分類、月份、幣別或家庭歸屬不預填；需要時只問一個聚焦問題。空白分類可留白，沒有類別總額必須湊平的要求。
+- 以上是產品目標；2026-11-21 source update 已把目前財務資料改為平台驗證後直接保存、表格一次提交，並從模型輸入和 Canvas 表單移除信心分類欄。Store／domain 還保留舊 `certainty` 欄作相容和現有計算輸入；不得要求用戶填寫、不得把它當成用戶核實狀態或在財務資料 UI 顯示。G3/G6 驗收仍需覆蓋直接記錄、完整檢視、單列修正、移除／復原及舊 revision 引用；本次 source-only 更新未經 browser/live-model 驗收。
+
 **需在 UI sign-off 留意的文件差異：** [03 UX 規格](03-ux-specification.md) 描述 Canvas 依當前 intent 動態出現，避免常駐空卡片；目前 3 區 UI 則保留右側 Canvas 導覽。這份計劃按最新用戶方向驗收 3 區 shell，但要求內容仍依當前任務顯示：無資料時只給有用入口／限制，不展示空洞 dashboard 或捏造資料。產品負責人簽核 UI 前，要明確接受這個差異或修正行為；不在本計劃中靜默改寫 03 UX 契約。
 
 ## 2. 驗收分層與執行順序
+
+本計劃分階段執行，避免把資料收集、分析與回訪混成一次驗收。第一階段「了解客戶現況」的詳細 LLM 擷取、澄清、保存和 Canvas 驗收，見[第一階段驗收計劃](20-understanding-stage-acceptance-plan.md)；本階段未通過前，不宣稱現況收集旅程已接受。分析／比較、長期資產投影及定期檢視沿用本文件其他 gate，列作後續階段，不是第一階段的隱性前置條件。
 
 | Gate | 範圍 | 驗收方式 | Gate 通過條件 |
 | --- | --- | --- | --- |
@@ -72,7 +83,7 @@
 | ID / 優先度 | 旅程 | 驗收步驟及預期結果 |
 | --- | --- | --- |
 | J01 / P0 | 首次使用，未有目標 | 從 S0 開始。開場說明全面規劃會先了解 as-is 現況；首個入口是整理目前財務現況，另可說出目標或當前關注。提示會區分實際狀況和預算、說明逐步整理；空 Goal 不被標成「已確認暫時沒有目標」，不強迫填完整資料表。 |
-| J02 / P0 | 未定方向 → 分段財務整理 | 用戶選擇迷茫／先了解現況。LLM 先查看已保存資料，解釋現況盤點目的，再逐步收集收入、主要實際開支及其他相關現況；預算與實際分開，資料可估算、未知或略過。一次性全面檢視保存為 ReviewSession focus，不自動建立 Goal 或健康分數。 |
+| J02 / P0 | 未定方向 → 了解客戶現況 | 用戶選擇先了解現況。LLM 先讀取已保存資料，把新訊息中的金額、幣別、週期、家庭成員、預算／實際和資產／負債語義分開；清楚數值直接保存，缺項只問必要澄清，不要求重抄或勾選信心。先建立分類預算基線，月底／更新時再記實際；未知不當作零，不自動分析或建立 Goal。詳細矩陣見第一階段計劃。 |
 | J03 / P0 | 明確目標 → 現況 → 分析 | 用戶自然語句提出目標；Goal candidate 先顯示文字、時間／金額的未知狀態和分類，只有用戶確認後建立 GoalRevision。個人化分析前，先查閱已保存資料並詢問與該 Goal 有關的必要 as-is 資料；政策缺失時不報可行性。 |
 | J04 / P0 | 多目標並行 | S2 中用戶選擇本次關注其中一個或多個 Goal。保留各自 ID／歷程；不把其他 Goal 當成本次焦點，也不假設多目標可以同時完成。一次 ReviewSession 可以不連 Goal。 |
 | J05 / P0 | 定期回訪 | 重開已有 Plan，開一個新的 `periodic_review`，顯示可追溯的上次確認摘要／已接受行動，問近況是否有變。用戶可回覆「沒有變」或稍後處理，不強迫補 Goal、不重問已有資料；舊資料 freshness 若未評估須照實說。 |
@@ -90,9 +101,9 @@
 | UI02 / P0 | Plan 清單與搜尋 | 建立、重新整理、搜尋、開啟 Plan；無結果與空清單可辨別並能清除搜尋。按鈕文字和 API 成功狀態一致；新 Plan 建立後不暗示已成為 active，除非已實際切換。 |
 | UI03 / P0 | 對話 | 開始、切換、改名、重開及上下文延續可辨認。LLM 回答、工具進度、錯誤、取消、user draft 和 transcript 不互相覆蓋。 |
 | UI04 / P0 | 右側 Canvas | 可在摘要、目標、財務資料、回訪與行動、Projection 之間切換；載入、空狀態、讀取失敗、無記錄、未知和已保存清楚分開。Canvas 有固定 heading、回到對話和收合／開啟方式。 |
-| UI05 / P0 | Canvas quick actions | 「查看或更改資料／比較安排／記錄現金餘額／歷史／scope」沿用既有 allowlisted 表格、情境或讀取工具；寫入前預覽／確認符合該 capability contract。 |
+| UI05 / P0 | Canvas quick actions | 「查看或更改資料／比較安排／記錄現金餘額／歷史／scope」沿用既有 allowlisted 表格、情境或讀取工具；財務資料一筆提交即可記錄，目標採用、情境採用、家庭範圍等選擇仍按其 capability contract 處理。 |
 | UI06 / P0 | 目標清單 | 顯示多目標、狀態、日期／未設定和已確認 revision。空清單說明「未有已確認目標」，只在用戶已明確選暫不保存時才說「目前沒有需要保存的目標」。 |
-| UI07 / P0 | 財務資料 | 展示已記錄項目及資料日期／來源狀態；缺記錄不顯示為零；unknown、estimate、assumption、declined 有文字狀態，不只用顏色。不得把 FinancialItem 數量當作家庭財務完整度。 |
+| UI07 / P0 | 財務資料 | 展示已記錄項目、資料用途、日期和來源；缺記錄不顯示為零。財務數字不顯示通用信心狀態；不得把 FinancialItem 數量當作家庭財務完整度。 |
 | UI08 / P0 | Review／ActionItem | 分清歷史 review、summary、下一步和當前保存狀態。用戶確認後才更新狀態；取消後不能重開；狀態更新前說明改動並在成功後重載。 |
 | UI09 / P0 | Projection／分析 | 顯示期間、政策／限制、coverage 和日期。資料或政策不足時是明確狀態；不顯示權威資本數值，不用模糊色階或圖表暗示「健康」。 |
 | UI10 / P1 | Memory／設定 | 兩者與財務資料分開。Memory 明確是跨同一 Plan 對話的偏好／背景，可新增、修改、刪除；設定明確顯示 AI 連接和資料外送 consent。 |
@@ -122,11 +133,11 @@ UI 驗收需附至少一套桌面和窄視窗截圖，覆蓋空白、已保存�
 
 | ID | 檢查 | 通過條件 |
 | --- | --- | --- |
-| FIN01 | 對話保存已知事實 | 每個寫入欄位有當前／近期用戶原句支持，幣別、單位、週期、日期和家庭範圍不過度推斷；狹窄自動保存範圍以外進 candidate／核對流程。 |
-| FIN02 | unknown／零／拒答 | 對同一欄位分別測試 `0`、`null + unknown`、留白、declined、estimate。UI、API 和 calculation input 不得混為一談。 |
-| FIN03 | FinancialItem identity | 單筆／batch prepare 顯示 label、kind、category、currency 和未知分類；確認後才保存；不自動建立餘額或 current-flow amount。 |
-| FIN04 | BalanceObservation | 每項保留日期、幣別、precision、certainty、來源及 item revision；correction append-only 並引用被更正記錄；不同幣別／不同項目不自動合計。 |
-| FIN05 | Fact provenance | 保存／替代／封存都保留 field dictionary、來源引用、certainty、validity、revision；未知資料不偽裝成已驗證；`calculationStatus:not_mapped` 不投入未授權計算。 |
+| FIN01 | 對話保存已知事實 | 清楚提供的財務資料經格式、來源及範圍檢查後直接保存；幣別、單位、週期、日期和家庭範圍不過度推斷，未說明的可選細節留空；不要求第二次確認或信心標記。 |
+| FIN02 | 空白、零、未提供 | 測試 `0`、未提供／留白和明確刪除。留白不會覆蓋已保存值或變成零；不要求用戶以 checkbox 確認未知。 |
+| FIN03 | FinancialItem identity | 單筆／batch 直接保存已清楚提供的 label、kind 和 category；分類確實含糊時才針對該欄追問；不因記錄身份而自動建立餘額或 current-flow amount。 |
+| FIN04 | BalanceObservation | 每項保留日期、幣別、來源及 item revision；模型不要求用戶選 certainty／precision；correction append-only 並引用被更正記錄；不同幣別／不同項目不自動合計。 |
+| FIN05 | Fact provenance | 保存／替代／封存保留 field dictionary、來源引用、有效期及 revision。舊 schema 仍有 certainty 欄時，只作內部相容資料，不顯示、不要求或宣稱用戶已核實；`calculationStatus:not_mapped` 不投入未授權計算。 |
 | FIN06 | Coverage 說明 | 月度預算五欄 coverage 與 holistic／Goal readiness 分開；inventory 不代表 checklist；無已批政策時呈 `not_assessed`；freshness 不能由日期推定。 |
 | FIN07 | Cashflow／scenario | 以同一版本輸入重算結果可重現；A baseline 不變，B 僅含 typed changes；衝突／不完整輸入顯示阻礙；未批准 affordability 等結論不輸出。 |
 | FIN08 | Charts | 只接受 typed chart spec 和本機 evidence；檢查期間、單位、Current/A/B/Actual 標籤、coverage、calc version、生成時間、未知和 source link；圖表與文字摘要／資料表一致。 |

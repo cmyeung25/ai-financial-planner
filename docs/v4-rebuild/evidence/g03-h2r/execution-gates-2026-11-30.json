@@ -1,0 +1,78 @@
+{
+  "goalId": "G03-H2R",
+  "generatedAt": "2026-11-30",
+  "gates": [
+    {
+      "command": "node --test test/verified-turn-outcome.test.mjs",
+      "status": "PASS",
+      "pass": 10,
+      "fail": 0
+    },
+    {
+      "command": "node --test --test-name-pattern=\"distinct source month|identical same-message|same label and amount|rephrased same-label\" test/expense-purpose-scope.test.mjs",
+      "status": "PASS",
+      "pass": 4,
+      "fail": 0
+    },
+    {
+      "command": "node --check src/advisor/runtime.mjs; node --check src/server.mjs; node --check src/platform/verified-turn-outcome.mjs; node -e \"import(./src/advisor/runtime.mjs)\"",
+      "status": "PASS",
+      "result": "syntax and dynamic import smoke"
+    },
+    {
+      "command": "npm run test:g03-h2r",
+      "status": "PASS",
+      "pass": 5,
+      "fail": 0,
+      "portlessProxyPort": 1478,
+      "note": "initial non-escalated attempt was blocked by local loopback EACCES; same suite passed when allowed to access loopback"
+    },
+    {
+      "command": "npm run test:g03-h2",
+      "status": "PASS",
+      "pass": 2,
+      "fail": 0,
+      "portlessProxyPort": 1479
+    },
+    {
+      "command": "npm run test:harness-reliability",
+      "status": "PASS",
+      "portlessProxyPort": 1480,
+      "note": "H1 cases re-evaluated under H2 fail-closed contract"
+    },
+    {
+      "command": "npm run verify",
+      "status": "PASS",
+      "exitCode": 0,
+      "portlessProxyPort": 1481,
+      "subresults": [
+        "typecheck 124 modules",
+        "npm test 375 pass / 0 fail",
+        "test:e2e scripted Runtime/HTTP scope cases 10; H1 synthetic harness; demo/conversation facts/expense-purpose all passed",
+        "actuals passed",
+        "consent passed",
+        "ChatGPT plan passed",
+        "build and built checks passed"
+      ]
+    },
+    {
+      "command": "native browser CUA",
+      "status": "PASS",
+      "details": "Canvas refresh, edit, delete, reload/reopen verified via UI; isolated false-saved scripted case verified the rejected response persisted after reload and Canvas showed zero saved financial records",
+      "artifacts": [
+        "browser-canvas-refresh-edit-delete-2026-11-30.json",
+        "browser-false-saved-2026-11-30.json"
+      ]
+    },
+    {
+      "command": "Live model replay",
+      "status": "NOT RUN",
+      "providerCalls": 0,
+      "reason": "preflight blocked: served fingerprint and Harness flags unavailable; active plan is not isolated/empty"
+    }
+  ],
+  "providerTokenUsage": "unavailable",
+  "providerLatency": "unavailable",
+  "providerCost": "unavailable",
+  "liveAttempts": 0
+}

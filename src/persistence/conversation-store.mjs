@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, unlink, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { createQuestionSession, validQuestionSession, applyQuestionSubmission } from "../platform/question-session.mjs";
 
-const CONVERSATION_SCHEMA = "northstar-plan-conversations-2";
-const PREVIOUS_CONVERSATION_SCHEMA = "northstar-plan-conversations-1";
+const CONVERSATION_SCHEMA = "northstar-plan-conversations-3";
+const PREVIOUS_CONVERSATION_SCHEMA = "northstar-plan-conversations-2";
+const LEGACY_COLLECTION_SCHEMA = "northstar-plan-conversations-1";
 const MAX_ACTIVE_CONVERSATIONS = 500;
 const MAX_CONVERSATION_RECORDS = 5_500;
 const DELETED_CONVERSATION_TITLE = "已刪除的對話";
@@ -11,6 +13,7 @@ const CONVERSATION_FILE = "northstar-conversations.json";
 const LEGACY_CONVERSATION_FILE = "northstar-conversation.json";
 const CONVERSATION_ID_PATTERN = /^conversation-[0-9a-f-]{36}$/u;
 const TURN_ID_PATTERN = /^conversation-turn-[0-9a-f-]{36}$/u;
+let testAssistantAppendFailureInjected = false;
 
 function validIso(value) {
   return typeof value === "string" && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value;
@@ -31,17 +34,29 @@ function defaultTitleFor(text) {
   return title ? Array.from(title).slice(0, 32).join("") : "新對話";
 }
 
-function validateMessages(messages) {
+const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled", "incomplete"]);
+
+function validateMessages(messages, { hasTerminalStatus = false, planId, conversationId } = {}) {
   if (!Array.isArray(messages)) throw new Error("本機對話紀錄無法安全讀取；現有紀錄未被改動。");
   const ids = new Set();
   const userByTurn = new Map();
   const assistantByTurn = new Set();
   for (const message of messages) {
+    const messageKeys = hasTerminalStatus
+      ? "content,contextIncluded,createdAt,messageId,role,terminalStatus,turnId"
+      : "content,contextIncluded,createdAt,messageId,role,turnId";
     if (!message || typeof message !== "object" || Array.isArray(message) ||
-        Object.keys(message).sort().join(",") !== "content,contextIncluded,createdAt,messageId,role,turnId" ||
+        (Object.keys(message).filter(key => key !== "questionSession").sort().join(",") !== messageKeys) ||
+        (Object.hasOwn(message, "questionSession") && (!hasTerminalStatus || message.role !== "assistant" ||
+          message.terminalStatus !== "completed" || !validQuestionSession(message.questionSession, {
+            planId, conversationId,
+            assistantMessageId: message.messageId
+          }))) ||
         typeof message.messageId !== "string" || !/^message-[0-9a-f-]{36}$/u.test(message.messageId) || ids.has(message.messageId) ||
         !["user", "assistant"].includes(message.role) || !validContent(message.content, 120_000) || !validIso(message.createdAt) ||
         typeof message.contextIncluded !== "boolean" ||
+        (hasTerminalStatus && !(message.terminalStatus === null || TERMINAL_STATUSES.has(message.terminalStatus))) ||
+        (hasTerminalStatus && message.terminalStatus !== null && (message.role !== "assistant" || message.turnId === null)) ||
         (message.turnId !== null && (typeof message.turnId !== "string" || !TURN_ID_PATTERN.test(message.turnId))) ||
         (message.contextIncluded && (message.turnId === null || !["user", "assistant"].includes(message.role))) ||
         (message.role === "user" && message.turnId === null)) {
@@ -66,7 +81,7 @@ function validateMessages(messages) {
 function validateConversationCollectionV1(collection, planId) {
   if (!collection || typeof collection !== "object" || Array.isArray(collection) ||
       Object.keys(collection).sort().join(",") !== "activeConversationId,conversations,planId,schemaVersion,updatedAt" ||
-      collection.schemaVersion !== PREVIOUS_CONVERSATION_SCHEMA || collection.planId !== planId ||
+      collection.schemaVersion !== LEGACY_COLLECTION_SCHEMA || collection.planId !== planId ||
       !Array.isArray(collection.conversations) || collection.conversations.length === 0 ||
       collection.conversations.length > 500 || !validIso(collection.updatedAt)) {
     throw new Error("本機對話列表無法安全讀取；現有紀錄未被改動。");
@@ -85,10 +100,10 @@ function validateConversationCollectionV1(collection, planId) {
   if (!ids.has(collection.activeConversationId)) throw new Error("本機目前對話無法安全讀取；現有紀錄未被改動。");
 }
 
-function validateConversationCollection(collection, planId) {
+function validateConversationCollectionV2(collection, planId) {
   if (!collection || typeof collection !== "object" || Array.isArray(collection) ||
       Object.keys(collection).sort().join(",") !== "activeConversationId,conversations,planId,schemaVersion,updatedAt" ||
-      collection.schemaVersion !== CONVERSATION_SCHEMA || collection.planId !== planId ||
+      collection.schemaVersion !== PREVIOUS_CONVERSATION_SCHEMA || collection.planId !== planId ||
       !Array.isArray(collection.conversations) || collection.conversations.length === 0 ||
       collection.conversations.length > MAX_CONVERSATION_RECORDS || !validIso(collection.updatedAt)) {
     throw new Error("本機對話列表無法安全讀取；現有紀錄未被改動。");
@@ -120,6 +135,47 @@ function validateConversationCollection(collection, planId) {
   if (!active || active.archivedAt !== null || active.deletedAt !== null) {
     throw new Error("本機目前對話無法安全讀取；現有紀錄未被改動。");
   }
+}
+
+function validateConversationCollection(collection, planId) {
+  if (!collection || typeof collection !== "object" || Array.isArray(collection) ||
+      Object.keys(collection).sort().join(",") !== "activeConversationId,conversations,planId,schemaVersion,updatedAt" ||
+      collection.schemaVersion !== CONVERSATION_SCHEMA || collection.planId !== planId ||
+      !Array.isArray(collection.conversations) || collection.conversations.length === 0 ||
+      collection.conversations.length > MAX_CONVERSATION_RECORDS || !validIso(collection.updatedAt)) {
+    throw new Error("本機對話列表無法安全讀取；現有紀錄未被改動。");
+  }
+  const ids = new Set();
+  let activeCount = 0;
+  for (const conversation of collection.conversations) {
+    if (!conversation || typeof conversation !== "object" || Array.isArray(conversation) ||
+        Object.keys(conversation).sort().join(",") !== "archivedAt,conversationId,createdAt,deletedAt,messages,title,updatedAt" ||
+        typeof conversation.conversationId !== "string" || !CONVERSATION_ID_PATTERN.test(conversation.conversationId) || ids.has(conversation.conversationId) ||
+        !conversationTitle(conversation.title) || !validIso(conversation.createdAt) || !validIso(conversation.updatedAt) ||
+        !(conversation.archivedAt === null || validIso(conversation.archivedAt)) ||
+        !(conversation.deletedAt === null || validIso(conversation.deletedAt)) ||
+        (conversation.archivedAt !== null && conversation.deletedAt !== null)) {
+      throw new Error("本機對話資料無法安全讀取；現有紀錄未被改動。");
+    }
+    validateMessages(conversation.messages, { hasTerminalStatus: true, planId, conversationId: conversation.conversationId });
+    if (conversation.deletedAt !== null) {
+      if (conversation.title !== DELETED_CONVERSATION_TITLE || conversation.messages.length !== 0 || conversation.archivedAt !== null) {
+        throw new Error("已刪除對話的遮蔽資料無法安全讀取；現有紀錄未被改動。");
+      }
+    } else if (conversation.archivedAt === null) {
+      activeCount += 1;
+    }
+    ids.add(conversation.conversationId);
+  }
+  if (activeCount > MAX_ACTIVE_CONVERSATIONS) throw new Error("本機有效對話數量超出安全上限；現有紀錄未被改動。");
+  const active = collection.conversations.find((item) => item.conversationId === collection.activeConversationId);
+  if (!active || active.archivedAt !== null || active.deletedAt !== null) {
+    throw new Error("本機目前對話無法安全讀取；現有紀錄未被改動。");
+  }
+}
+
+function withTerminalStatus(message) {
+  return { ...message, terminalStatus: null };
 }
 
 function validateLegacyConversation(conversation, planId) {
@@ -165,12 +221,23 @@ export async function createConversationStore(directory, planId) {
   let collection;
   try {
     const stored = JSON.parse(await readFile(filePath, "utf8"));
-    if (stored?.schemaVersion === PREVIOUS_CONVERSATION_SCHEMA) {
+    if (stored?.schemaVersion === LEGACY_COLLECTION_SCHEMA) {
       validateConversationCollectionV1(stored, planId);
       collection = {
         ...stored,
         schemaVersion: CONVERSATION_SCHEMA,
-        conversations: stored.conversations.map((conversation) => ({ ...conversation, archivedAt: null, deletedAt: null }))
+        conversations: stored.conversations.map((conversation) => ({ ...conversation, archivedAt: null, deletedAt: null,
+          messages: conversation.messages.map(withTerminalStatus) }))
+      };
+      validateConversationCollection(collection, planId);
+      await atomicWrite(filePath, collection);
+    } else if (stored?.schemaVersion === PREVIOUS_CONVERSATION_SCHEMA) {
+      validateConversationCollectionV2(stored, planId);
+      collection = {
+        ...stored,
+        schemaVersion: CONVERSATION_SCHEMA,
+        conversations: stored.conversations.map((conversation) => ({ ...conversation,
+          messages: conversation.messages.map(withTerminalStatus) }))
       };
       validateConversationCollection(collection, planId);
       await atomicWrite(filePath, collection);
@@ -192,7 +259,7 @@ export async function createConversationStore(directory, planId) {
     const firstUserMessage = legacy?.messages.find((message) => message.role === "user");
     const migrated = newConversation(firstUserMessage ? defaultTitleFor(firstUserMessage.content) : "新對話", legacy?.messages[0]?.createdAt ?? now);
     migrated.updatedAt = legacy?.updatedAt ?? now;
-    migrated.messages = legacy?.messages ?? [];
+    migrated.messages = (legacy?.messages ?? []).map(withTerminalStatus);
     collection = {
       schemaVersion: CONVERSATION_SCHEMA,
       planId,
@@ -367,6 +434,7 @@ export async function createConversationStore(directory, planId) {
       }
       const turnId = "conversation-turn-" + randomUUID();
       let conversationId;
+      let messageId;
       await enqueueMutation((next) => {
         const conversation = activeConversation(next);
         if (conversation.archivedAt !== null || conversation.deletedAt !== null) throw new TypeError("目前對話不可使用，請先選擇另一段對話。");
@@ -375,22 +443,34 @@ export async function createConversationStore(directory, planId) {
         if (conversation.messages.length === 0 && conversation.title === "新對話") {
           conversation.title = defaultTitleFor(userText);
         }
+        messageId = "message-" + randomUUID();
         conversation.messages.push({
-          messageId: "message-" + randomUUID(),
+          messageId,
           turnId,
           role: "user",
           content: userText,
           createdAt: now,
-          contextIncluded: false
+          contextIncluded: false,
+          terminalStatus: null
         });
         conversation.updatedAt = now;
       });
-      return { turnId, conversationId };
+      return { turnId, conversationId, messageId };
     },
-    async appendAssistant(content, { turnId = null, contextIncluded = false } = {}) {
+    async appendAssistant(content, { turnId = null, contextIncluded = false, terminalStatus = null, questionSession, financialRevision = null } = {}) {
       if (!validContent(content, 120_000) || (turnId !== null && (typeof turnId !== "string" || !TURN_ID_PATTERN.test(turnId))) ||
-          typeof contextIncluded !== "boolean" || (contextIncluded && turnId === null)) {
+          typeof contextIncluded !== "boolean" || (contextIncluded && turnId === null) ||
+          !(terminalStatus === null || TERMINAL_STATUSES.has(terminalStatus)) || (terminalStatus !== null && turnId === null)) {
         throw new TypeError("對話回覆格式不正確。");
+      }
+      const failAssistantAppend = process.env.NODE_ENV === "test" &&
+        (process.env.NORTHSTAR_TEST_FAIL_ASSISTANT_APPEND_ALWAYS === "1" ||
+          process.env.NORTHSTAR_TEST_FAIL_ASSISTANT_APPEND_ONCE === "1" && !testAssistantAppendFailureInjected);
+      if (failAssistantAppend) {
+        testAssistantAppendFailureInjected = true;
+        const error = new Error("Synthetic one-shot Conversation append failure before persistence.");
+        error.code = "NORTHSTAR_TEST_ASSISTANT_APPEND_FAILURE";
+        throw error;
       }
       return enqueueMutation((next) => {
         const conversation = activeConversation(next);
@@ -400,7 +480,7 @@ export async function createConversationStore(directory, planId) {
           if (!userMessage) throw new TypeError("找不到這則對話所屬的計劃。");
           const existing = conversation.messages.find((message) => message.turnId === turnId && message.role === "assistant");
           if (existing) {
-            if (existing.content !== content) throw new Error("這則對話已有不同回覆，沒有覆寫紀錄。");
+            if (existing.content !== content || existing.terminalStatus !== terminalStatus) throw new Error("這則對話已有不同回覆，沒有覆寫紀錄。");
             return { persist: false, value: { message: structuredClone(existing), replayed: true } };
           }
           userMessage.contextIncluded = contextIncluded;
@@ -412,11 +492,41 @@ export async function createConversationStore(directory, planId) {
           role: "assistant",
           content,
           createdAt: now,
-          contextIncluded
+          contextIncluded,
+          terminalStatus
         };
+        if (questionSession !== undefined) {
+          if (terminalStatus !== "completed" || !turnId) throw new TypeError("Invalid question session");
+          message.questionSession = createQuestionSession(questionSession, {
+            planId, conversationId: conversation.conversationId, assistantMessageId: message.messageId, financialRevision
+          });
+        }
         conversation.messages.push(message);
         conversation.updatedAt = now;
         return { value: { message: structuredClone(message), replayed: false } };
+      });
+    },
+    async respondToQuestions(input, { financialRevision } = {}) {
+      if (!input || input.planId !== planId) throw new Error("Question plan mismatch");
+      return enqueueMutation(next => {
+        const conversation = activeConversation(next);
+        if (conversation.conversationId !== input.conversationId || conversation.archivedAt !== null || conversation.deletedAt !== null)
+          throw new Error("Question conversation is stale");
+        const message = conversation.messages.find(m => m.messageId === input.assistantMessageId && m.role === "assistant");
+        const session = message?.questionSession;
+        if (!session || session.sessionId !== input.sessionId) throw new Error("Question session not found");
+        if (input.action !== "cancel" && financialRevision !== undefined && session.financialRevision !== financialRevision &&
+            !Object.hasOwn(session.submissions, input.submissionId)) throw new Error("Question financial revision changed");
+        const result = applyQuestionSubmission(session, input);
+        if (!result.replayed && result.turnId) {
+          conversation.messages.push({
+            messageId: "message-" + randomUUID(), turnId: result.turnId, role: "user", content: result.userText,
+            createdAt: new Date().toISOString(), contextIncluded: false, terminalStatus: null
+          });
+        }
+        if (result.replayed) return { persist: false, value: { ...result, session: structuredClone(session) } };
+        conversation.updatedAt = new Date().toISOString();
+        return { value: { ...result, session: structuredClone(session) } };
       });
     }
   };

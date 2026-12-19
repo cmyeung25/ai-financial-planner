@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { startPortlessE2EDemo } from "../test-support/portless-e2e.mjs";
+import { BACKUP_FORMAT, STORE_SCHEMA } from "../src/persistence/local-store.mjs";
 
 const rootDirectory = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const builtMode = process.argv.includes("--built");
@@ -11,7 +12,8 @@ const serverPath = path.join(rootDirectory, builtMode ? "dist" : ".", "src", "se
 const demo = await startPortlessE2EDemo({
   routeName: "northstar-v4-verify-demo",
   serverPath,
-  dataPrefix: "northstar-v4-verify-"
+  dataPrefix: "northstar-v4-verify-",
+  envOverrides: { NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2: "1" }
 });
 const { dataDirectory, baseUrl } = demo;
 const fetchThroughPortless = demo.fetch;
@@ -121,7 +123,7 @@ async function run() {
   assert.equal(canvasScriptResponse.status, 200);
   assert.match(canvasScriptResponse.headers.get("content-type") ?? "", /^text\/javascript(?:;|$)/u);
   const canvasScript = await canvasScriptResponse.text();
-  for (const lifecycleLabel of ["來源：", "已記錄在目前計劃", "你提到：", "等你確認後記錄"]) {
+  for (const lifecycleLabel of ["來源：", "已記錄在目前計劃", "每年家庭旅遊預算", "幣別未提供"]) {
     assert.ok(canvasScript.includes(lifecycleLabel), "Canvas bundle must render concise user-facing field information: " + lifecycleLabel);
   }
   assert.equal(canvasScript.includes("CANVAS CARD"), false, "Canvas cards must not expose internal component labels");
@@ -191,19 +193,6 @@ async function run() {
   assert.match(noteConversion.body.final.text, /不會新增資料/u);
   const afterNoteConversion = await request(baseUrl + "/api/state", { headers: authHeaders });
   assert.equal(afterNoteConversion.body.plan.revisionNumber, 0, "converting a non-financial note does not write plan data");
-
-  const intakeCandidate = await post("/api/forms/submit", token, origin, {
-    formId: "family-budget-v2",
-    values: {
-      monthly_income: { amount: "80000", certainty: "estimate" },
-      monthly_commitments: { amount: "24000", certainty: "estimate" }
-    }
-  });
-  assert.equal(intakeCandidate.response.status, 200, JSON.stringify(intakeCandidate.body));
-  assert.equal(intakeCandidate.body.status, "validated_pending_confirmation");
-  const afterIntakeCandidate = await request(baseUrl + "/api/state", { headers: authHeaders });
-  assert.equal(afterIntakeCandidate.body.plan.revisionNumber, 0, "an unconfirmed Canvas intake candidate stays session-only");
-  assert.equal(afterIntakeCandidate.body.lastReceipt, null);
 
   const annualNoteText = "家庭收入每年 HK$960,000";
   const annualNoteRun = await runIntent(token, origin, "請記低：" + annualNoteText);
@@ -424,7 +413,7 @@ async function run() {
   });
   assert.equal(unknownParticipantAttribution.response.status, 400, "attribution cannot invent participants outside the current local plan");
 
-  const candidateRun = await runOperation(token, origin, {
+  const submissionRun = await runOperation(token, origin, {
     action: "submit-form",
     formId: "family-budget-v2",
     values: {
@@ -435,23 +424,14 @@ async function run() {
       care_education: { amount: "12000", certainty: "estimate", effectiveMonth: "2026-10" }
     }
   });
-  assert.equal(candidateRun.body.cancellable, false, "short form validation runs cannot be cancelled after submit");
-  assert.equal(candidateRun.body.status, "validated_pending_confirmation");
-  assert.ok(candidateRun.body.events.some((event) => event.type === "form-candidate"), "validated form candidate is observable in the run event stream");
-  const candidate = candidateRun.body.candidate;
-  const stillEmpty = await request(baseUrl + "/api/state", { headers: authHeaders });
-  assert.equal(stillEmpty.body.lastReceipt, null, "validated candidates must stay session-only");
-
-  const confirmationPayload = {
-    candidateId: candidate.candidateId,
-    confirmationToken: candidate.confirmationToken
-  };
-  const confirmationRun = await runOperation(token, origin, { action: "confirm-form", ...confirmationPayload });
-  const confirmed = { response: confirmationRun.response, body: confirmationRun.body };
-  assert.equal(confirmationRun.body.cancellable, false, "confirmed save and analysis run cannot be cancelled after the user authorizes the write");
+  assert.equal(submissionRun.body.cancellable, false, "a single deliberate form submission completes its save and analysis run");
+  assert.equal(submissionRun.body.receipt.status, "saved");
+  assert.equal(submissionRun.body.events.some((event) => event.type === "form-candidate"), false,
+    "a submitted form does not create a second review step");
+  assert.equal(submissionRun.body.events.filter((event) => ["receipt", "analysis", "final"].includes(event.type)).map((event) => event.type).join(","), "receipt,analysis,final",
+    "one submission streams its save receipt, deterministic analysis and final response in order");
+  const confirmed = { response: submissionRun.response, body: submissionRun.body };
   assert.equal(confirmed.body.receipt.status, "saved");
-  assert.equal(confirmationRun.body.events.filter((event) => ["receipt", "analysis", "final"].includes(event.type)).map((event) => event.type).join(","), "receipt,analysis,final",
-    "confirmation run streams receipt, deterministic analysis and final response in order");
   assert.equal(confirmed.body.evidence.revisionId, confirmed.body.receipt.revisionId);
   const historicalFactReceipt = confirmed.body.receipt.changedFields.filter((field) => field.fieldId !== "planning_scope");
   assert.equal(historicalFactReceipt.length, 5);
@@ -466,7 +446,8 @@ async function run() {
   assert.equal(confirmed.body.evidence.coverage, "complete_for_metric");
   assert.equal(confirmed.body.evidence.valueCents, "1900000");
   assert.equal(confirmed.body.evidence.current.valueCents, "2400000");
-  assert.equal(confirmed.body.evidence.containsEstimates, true);
+  assert.equal(Object.hasOwn(confirmed.body.evidence, "containsEstimates"), false,
+    "saved projection evidence does not classify the user's figures by confidence");
   assert.equal(confirmed.body.evidence.calcPolicyId, "hk-monthly-cashflow-demo-0.1.0");
   assert.equal(confirmed.body.evidence.calcPolicyReviewStatus, "pending-finance-review");
   assert.equal(confirmed.body.evidence.period.start, "2026-10");
@@ -480,11 +461,6 @@ async function run() {
   assert.equal(confirmed.body.evidence.flowEvents.find((event) => event.series === "proposed" && event.fieldId === "care_education").ownerId, null);
   assert.ok(confirmed.body.evidence.limitations.some((item) => item.includes("最多可記一位負責人和一位付款人")));
   process.stdout.write("PASS: canonical events reconcile, carry explicit one-person attribution, and preserve unknown assignments\n");
-
-  const replayed = await runOperation(token, origin, { action: "confirm-form", ...confirmationPayload });
-  assert.equal(replayed.response.status, 200);
-  assert.equal(replayed.body.replayed, true, "repeat confirmation should return the original receipt");
-  assert.equal(replayed.body.receipt.receiptId, confirmed.body.receipt.receiptId);
 
   const persistedState = await request(baseUrl + "/api/state", { headers: authHeaders });
   assert.equal(persistedState.body.plan.revisionNumber, 1);
@@ -694,8 +670,8 @@ async function run() {
   const backupResponse = await request(baseUrl + "/api/backup", { headers: authHeaders, rawText: true });
   assert.equal(backupResponse.response.status, 200);
   const backup = JSON.parse(backupResponse.body);
-  assert.equal(backup.format, "northstar-v4-backup");
-  assert.equal(backup.payload.schemaVersion, "northstar-local-store-11");
+  assert.equal(backup.format, BACKUP_FORMAT);
+  assert.equal(backup.payload.schemaVersion, STORE_SCHEMA);
   assert.equal(backup.payload.transcript, undefined);
   assert.equal(backup.payload.revisions.find((revision) => revision.revisionId === memberRevisionId).members.length, 1,
     "the earlier confirmed relationship remains in backup history");
@@ -713,23 +689,22 @@ async function run() {
   assert.equal(unclear.response.status, 200);
   assert.equal(unclear.body.form, null, "unsupported scope should ask a clarifying question");
 
-  const partialCandidate = await post("/api/forms/submit", token, origin, {
+  const partialSubmission = await post("/api/forms/submit", token, origin, {
     formId: "family-budget-v2",
     values: {
-      monthly_income: { status: "unknown" },
-      target_rent: { amount: "25000", certainty: "estimate" }
+      target_rent: { amount: "25000" }
     }
   });
-  assert.equal(partialCandidate.response.status, 200);
-  const partialResult = await post("/api/forms/confirm", token, origin, {
-    candidateId: partialCandidate.body.candidateId,
-    confirmationToken: partialCandidate.body.confirmationToken
-  });
-  assert.equal(partialResult.response.status, 200);
-  assert.equal(partialResult.body.evidence.coverage, "insufficient");
-  assert.equal(Object.hasOwn(partialResult.body.evidence, "valueCents"), false, "incomplete inputs must not produce a zero or numeric result");
-  assert.ok(partialResult.body.evidence.missingFields.some((field) => field.fieldId === "monthly_income"));
-  assert.equal(partialResult.body.revisionNumber, 6);
+  assert.equal(partialSubmission.response.status, 200);
+  assert.ok(partialSubmission.body.receipt, "a single form submission records the explicitly provided value");
+  assert.equal(partialSubmission.body.evidence.coverage, "insufficient");
+  assert.equal(Object.hasOwn(partialSubmission.body.evidence, "valueCents"), false, "incomplete inputs must not produce a zero or numeric result");
+  assert.ok(
+    (Array.isArray(partialSubmission.body.evidence.missingFields) && partialSubmission.body.evidence.missingFields.length > 0) ||
+    (partialSubmission.body.evidence.periodConflict === true && /開始月份不一致/u.test(partialSubmission.body.evidence.period?.label ?? "")),
+    "an insufficient projection must identify its missing fields or conflicting periods: " + JSON.stringify(partialSubmission.body.evidence)
+  );
+  assert.equal(partialSubmission.body.revisionNumber, 6);
 
   const conflictedRestore = await post("/api/backup/confirm", token, origin, {
     candidateId: staleRestore.body.candidateId,
@@ -851,41 +826,34 @@ async function run() {
     "the saved relation is structured data without its source sentence");
 
   const partnerPersonId = partnerRevision.members.find((member) => member.relationship === "partner").personId;
-  const unassignedCandidateRun = await runOperation(token, origin, {
+  const unassignedSave = await runOperation(token, origin, {
     action: "submit-form",
     formId: "family-budget-v2",
     values: {
-      target_rent: { amount: "25000", certainty: "estimate", effectiveMonth: "2026-10" }
+      target_rent: { amount: "25000", effectiveMonth: "2026-10" }
     }
-  });
-  assert.equal(unassignedCandidateRun.body.candidate.fields[0].ownerId, null);
-  assert.equal(unassignedCandidateRun.body.candidate.fields[0].payerId, null);
-  const unassignedSave = await runOperation(token, origin, {
-    action: "confirm-form",
-    candidateId: unassignedCandidateRun.body.candidate.candidateId,
-    confirmationToken: unassignedCandidateRun.body.candidate.confirmationToken
   });
   assert.equal(unassignedSave.response.status, 200, JSON.stringify(unassignedSave.body));
+  assert.equal(unassignedSave.body.receipt.status, "saved");
+  assert.equal(unassignedSave.body.events.some((event) => event.type === "form-candidate"), false,
+    "a single form submission saves without an extra candidate confirmation step");
   assert.equal(unassignedSave.body.evidence.valueCents, "1900000",
     "the synthetic 25000 target rent produces the expected deterministic total with unknown attribution");
+  const unassignedStore = await readSyntheticStore();
+  const unassignedRevision = activeSyntheticRevision(unassignedStore);
+  assert.equal(unassignedRevision.facts.target_rent.ownerId, null);
+  assert.equal(unassignedRevision.facts.target_rent.payerId, null);
 
-  const assignedCandidateRun = await runOperation(token, origin, {
+  const assignedSave = await runOperation(token, origin, {
     action: "submit-form",
     formId: "family-budget-v2",
     values: {
-      target_rent: { amount: "25000", certainty: "estimate", effectiveMonth: "2026-10", ownerId: partnerPersonId, payerId: "person-self" }
+      target_rent: { amount: "25000", effectiveMonth: "2026-10", ownerId: partnerPersonId, payerId: "person-self" }
     }
   });
-  assert.equal(assignedCandidateRun.body.candidate.fields[0].ownerId, partnerPersonId);
-  assert.equal(assignedCandidateRun.body.candidate.fields[0].payerId, "person-self");
-  const pendingAssignmentStore = await readSyntheticStore();
-  assert.equal(pendingAssignmentStore.plan.revisionNumber, 9, "the ownership choice remains a candidate before confirmation");
-  const assignedSave = await runOperation(token, origin, {
-    action: "confirm-form",
-    candidateId: assignedCandidateRun.body.candidate.candidateId,
-    confirmationToken: assignedCandidateRun.body.candidate.confirmationToken
-  });
   assert.equal(assignedSave.response.status, 200, JSON.stringify(assignedSave.body));
+  assert.equal(assignedSave.body.receipt.status, "saved");
+  assert.equal(assignedSave.body.events.some((event) => event.type === "form-candidate"), false);
   assert.equal(assignedSave.body.evidence.valueCents, unassignedSave.body.evidence.valueCents,
     "adding owner and payer attribution to the same financial facts does not change the aggregate result");
   const assignedStore = await readSyntheticStore();

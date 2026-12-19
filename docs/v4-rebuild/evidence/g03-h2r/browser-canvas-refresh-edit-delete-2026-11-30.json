@@ -1,0 +1,38 @@
+{
+  "goalId": "G03-H2R",
+  "kind": "native-browser-ui-evidence",
+  "checkedAt": "2026-11-30",
+  "url": "http://ns-h2r-browser.localhost:1477/",
+  "adapter": "scripted offline demo; providerCalls=0",
+  "data": "isolated synthetic case; local test data removed when task-owned server stopped",
+  "observations": [
+    {
+      "step": "initial conversation",
+      "user": "每月家庭開支：租樓 HKD 27,400，家用 HKD 8,260，交通 HKD 3,180。",
+      "assistant": "【平台整理狀態】已把 3 項保留在待整理清單；尚未正式保存為預算或實際開支，也不納入收支計算。請回答下方的用途問題後再分類。",
+      "canvas": "3 budget records: 租樓 HK$27,400; 交通 HK$3,180; 家用 HK$8,260"
+    },
+    {
+      "step": "refresh and reopen Canvas",
+      "conversation": "both user/assistant turns persisted after reload",
+      "canvas": "財務資料 tab reopened and showed the same 3 budget records"
+    },
+    {
+      "step": "edit",
+      "action": "Canvas > 租樓 > 更改或移除 > 更改預算; changed amount to 27800; saved",
+      "visibleResult": "分類預算已記錄（第 2 次更新）",
+      "canvas": "租樓預算 HK$27,800; 交通 HK$3,180; 家用 HK$8,260"
+    },
+    {
+      "step": "delete",
+      "action": "Canvas > 租樓 > 更改或移除 > 移除「租樓」的預算",
+      "visibleResult": "已從目前資料移除「租樓」；舊版本仍保留。",
+      "canvas": "count changed from 3 to 2"
+    },
+    {
+      "step": "reload and reopen after delete",
+      "canvas": "still 2 records: 交通 HK$3,180 and 家用 HK$8,260; 租樓 absent"
+    }
+  ],
+  "limitation": "AX/UI observation only; this browser case is distinct from the Runtime/HTTP artifact, so it does not claim these UI records share the other case Record IDs or Receipts."
+}

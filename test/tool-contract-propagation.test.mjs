@@ -5,6 +5,9 @@ import { createCapabilityCatalog, CapabilityError } from "../src/platform/capabi
 import { MODEL_TOOLS } from "../src/platform/tool-directory.mjs";
 import { normalizeMessage, phaseMessages } from "../src/advisor/local-model.mjs";
 
+process.env.NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2 = "1";
+process.env.NORTHSTAR_ADVISOR_ANSWER = "1";
+
 test("every model tool has one matching catalog contract, and review-only actions stay internal", () => {
   const catalog = createCapabilityCatalog({ store: {} });
   const entries = catalog.listTools();
@@ -26,6 +29,26 @@ test("every model tool has one matching catalog contract, and review-only action
   assert.equal(byId.get("intake.submit_candidate").inputSchema, null,
     "the browser form submit route remains platform-owned and is not a second LLM submission tool");
   assert.equal(modelIds.includes("intake.submit_candidate"), false);
+  assert.ok(modelIds.includes("financial_facts.prepare_batch"));
+  assert.match(byId.get("cashflow.capture_pending_expenses").description,
+    /On later turns, read cashflow\.list_pending_expenses before capturing.*continue with the existing capture and scope IDs.*leave it unresolved/iu);
+  assert.match(byId.get("cashflow.record_monthly_budget_batch").description, /exact sourceExcerpt.*omit amount.*reuse the stored amount/u);
+  assert.equal(byId.get("cashflow.record_monthly_budget_batch").inputSchema.properties.entries.items.required.includes("amount"), false);
+  assert.match(byId.get("cashflow.record_monthly_budget_batch").description, /immediately preceding currency question.*currencyClarificationExcerpt/u);
+  assert.equal(byId.get("cashflow.record_monthly_budget_batch").inputSchema.properties.currencyClarificationExcerpt.maxLength, 120);
+  assert.ok(modelIds.includes("cashflow.open_expense_purpose_scope"));
+  assert.ok(modelIds.includes("cashflow.prepare_expense_purpose_followup"));
+  assert.ok(modelIds.includes("cashflow.resolve_expense_purpose_scope"));
+  assert.equal(byId.get("cashflow.open_expense_purpose_scope").confirmation, "explicit-user-intent");
+  assert.equal(byId.get("cashflow.resolve_expense_purpose_scope").confirmation, "explicit-user-intent");
+  assert.match(byId.get("cashflow.resolve_expense_purpose_scope").description,
+    /current answer and full conversation context.*purpose=null.*only clarifies currency/iu);
+  assert.deepEqual(byId.get("cashflow.resolve_expense_purpose_scope").inputSchema.properties.items.items.required,
+    ["captureId", "purpose", "categoryId", "currencyExcerpt"]);
+  assert.equal(byId.get("financial_facts.prepare").inputSchema.properties.currencyClarificationExcerpt.maxLength, 120);
+  assert.equal(byId.get("financial_facts.prepare_batch").inputSchema.properties.currencyClarificationExcerpt.maxLength, 120);
+  assert.equal(modelIds.includes("intake.save_conversation_facts"), false,
+    "legacy budget-specific intake is not part of the current-state model tool set");
   assert.ok(modelIds.includes("plan.prepare_revision"), "the single model-facing path validates an open form for review");
   assert.equal(byId.get("plan.publish_revision").confirmation, "explicit-user-confirmation");
   assert.equal(byId.get("comparison.adopt").confirmation, "explicit-user-confirmation");
@@ -34,51 +57,45 @@ test("every model tool has one matching catalog contract, and review-only action
   assert.match(byId.get("canvas.show_chart").inputSchema.properties.scopeId.description, /only with cash_balance_history/);
   assert.match(byId.get("canvas.show_chart").description, /For every chart except cash_balance_history, pass only chartId/);
   assert.match(byId.get("canvas.present_intake_form").description, /If they ask what information is needed, explain the relevant inputs in chat first; do not open a form just to list them/);
-  assert.match(byId.get("canvas.present_intake_form").description, /If no supported amount is available.*answer in chat instead of opening an empty form/u);
-  assert.match(byId.get("intake.save_conversation_facts").description, /if it only states one person's salary, ask whether it is personal or household income and do not call this tool/);
-  assert.match(byId.get("intake.save_conversation_facts").description, /Never call this tool when the current message says not to save/u);
+  assert.match(byId.get("canvas.present_intake_form").description, /Open an empty form only when the user clearly asks to start entering data now/u);
+  assert.match(byId.get("financial_facts.prepare_batch").description, /Keep each person's amount separate/u);
+  assert.match(byId.get("financial_facts.prepare_batch").description, /Do not ask for a second review or confirmation/u);
   assert.match(byId.get("household.save_member_from_conversation").description, /Never call this tool when the current message says not to save/u);
   assert.match(byId.get("actuals.record_observation").description, /Never call this tool when the current message says not to save/u);
-  assert.match(byId.get("actuals.record_observation").description, /do not treat the words confirmed or estimate as a status when they are only mentioned as choices/u);
-  assert.match(byId.get("intake.save_conversation_facts").description, /one exact, continuous piece.*do not rewrite it or skip words/);
-  assert.match(byId.get("intake.save_conversation_facts").description, /each excerpt must contain exactly one amount/iu);
-  assert.match(byId.get("intake.save_conversation_facts").inputSchema.properties.updates.items.properties.sourceExcerpt.description,
-    /HKD currency marker.*exactly one amount/u);
+  assert.equal(byId.get("actuals.record_observation").inputSchema.properties.certainty, undefined);
   assert.match(byId.get("finance.compare_session_analysis_targets").description,
     /monthlySavingsTarget excerpt must contain 每月 or 每個月.*HKD marker/u);
   assert.match(byId.get("finance.compare_session_analysis_targets").inputSchema.properties.monthlySavingsTarget.anyOf?.[0]?.properties?.sourceExcerpt?.description ??
     byId.get("finance.compare_session_analysis_targets").inputSchema.properties.monthlySavingsTarget.properties?.sourceExcerpt?.description ?? "",
     /每月 or 每個月/iu);
-  assert.match(byId.get("intake.save_conversation_facts").description, /A proposed new monthly rent may be saved only when the user explicitly asks in the current message/);
-  assert.match(byId.get("intake.save_conversation_facts").description, /a clear number alone is not a reason to save it/iu);
-  assert.match(byId.get("intake.save_conversation_facts").description, /one-time affordability question, quote review, comparison, or temporary analysis/iu);
   assert.match(byId.get("canvas.add_session_note").description, /separate, non-financial note.*directly asks you to keep a note/u);
   assert.match(byId.get("canvas.add_session_note").description, /find missing information.*read-only/u);
-  assert.deepEqual(byId.get("intake.save_conversation_facts").inputSchema.properties.updates.items.properties.fieldId.enum,
-    ["monthly_income", "current_rent", "target_rent", "monthly_commitments", "care_education"]);
   assert.match(byId.get("planning.get_coverage").description, /Do not use for a one-time Canvas analysis/);
   assert.match(byId.get("finance.project_monthly_cashflow").description, /When this tool completes a requested comparison, explain both current and proposed balances/);
   assert.match(byId.get("evidence.explain_current_cashflow").description, /restat(?:e|ing), confirm, or explain the current-versus-proposed balances/);
-  assert.match(byId.get("plan.prepare_revision").description, /If a value came from a clear user statement in the conversation.*use intake\.save_conversation_facts/);
+  assert.match(byId.get("financial_facts.prepare_batch").description,
+    /use this to preserve clear amounts the user already gave.*do not make them repeat those amounts/u);
+  assert.match(byId.get("financial_facts.prepare_batch").description, /without asking the user to label confidence/u);
   assert.match(byId.get("canvas.present_intake_form").description, /If the user only describes a worry.*ask one short question in chat/u);
   assert.match(byId.get("canvas.show_chart").description, /if they ask whether a move will feel tight.*not automatically a chart/u);
-  assert.equal(byId.get("intake.save_conversation_facts").inputSchema.properties.updates.items.properties.amount.type, "string");
-  assert.equal(byId.get("intake.save_conversation_facts").inputSchema.properties.updates.items.properties.amountCents, undefined);
+  assert.equal(byId.get("financial_facts.prepare_batch").inputSchema.properties.facts.items.properties.certainty, undefined);
+  assert.equal(byId.get("financial_facts.prepare_batch").inputSchema.properties.facts.items.properties.sourceExcerpt.type, "string");
   assert.deepEqual(byId.get("intake.update_session_draft").inputSchema.properties.updates.items.required,
-    ["fieldId", "status", "amount", "certainty", "sourceExcerpt"]);
+    ["fieldId", "status", "amount", "sourceExcerpt"]);
   assert.deepEqual(byId.get("intake.update_session_draft").inputSchema.properties.updates.items.properties.amount.type, ["string", "null"]);
   assert.match(byId.get("intake.update_session_draft").inputSchema.properties.updates.items.properties.sourceExcerpt.description, /field and amount/u);
-  assert.match(byId.get("intake.update_session_draft").description, /Do not use this to save newly shared facts.*restate that a value is an estimate/u);
+  assert.match(byId.get("intake.update_session_draft").description, /Do not use this to save newly shared facts.*Never save the plan/u);
   const advisorInstructions = phaseMessages({ phase: "understand_intent", text: "請記下合成資料。" });
   assert.ok(advisorInstructions.some((message) => message.role === "system" && message.content.includes("copy one exact, continuous piece of the user's message")));
-  assert.ok(advisorInstructions.some((message) => message.role === "system" && message.content.includes("Accuracy and permission to keep data are separate")));
+  assert.ok(advisorInstructions.some((message) => message.role === "system" &&
+    message.content.includes("If its meaning is clear but an optional detail is absent, record what was stated and leave that detail blank")));
   assert.ok(advisorInstructions.some((message) => message.role === "system" && message.content.includes("Do not open an empty form unless the user clearly asks to start entering data now")));
   assert.ok(advisorInstructions.some((message) => message.role === "system" && message.content.includes("If the user's current message says not to save")));
   assert.ok(advisorInstructions.some((message) => message.role === "system" && message.content.includes("one person's salary cannot stand in for the whole household's income")));
   assert.ok(advisorInstructions.some((message) => message.role === "system" && message.content.includes("give one clear next step after the list")));
   assert.ok(advisorInstructions.some((message) => message.role === "system" && message.content.includes("Plan facts belong in the plan facts tool, never duplicated in a note")));
   assert.ok(advisorInstructions.some((message) => message.role === "system" && message.content.includes("what information is missing?")));
-  assert.ok(advisorInstructions.some((message) => message.role === "system" && message.content.includes("even if they mention confirmed and estimate as the choices")));
+  assert.ok(advisorInstructions.some((message) => message.role === "system" && message.content.includes("Do not ask the user to classify a number as estimated or confirmed")));
 });
 
 test("model can read saved ActionItems but cannot change their status", () => {
@@ -475,7 +492,7 @@ test("successful direct saves cannot be repeated by the model in the same turn",
     {
       capabilityId: "actuals.record_observation",
       result: { status: "ok", observation: { observationId: "observation-synthetic" } },
-      input: { scopeId: "cash_on_hand", asOfDate: "2026-11-17", amount: "8000", certainty: "confirmed", sourceExcerpt: "手頭現金港幣 8,000 元" }
+      input: { scopeId: "cash_on_hand", asOfDate: "2026-11-17", amount: "8000", sourceExcerpt: "手頭現金港幣 8,000 元" }
     }
   ]) {
     const catalog = createCapabilityCatalog({ store: {} });
@@ -682,8 +699,8 @@ test("blank intake forms give a concrete next step and keep the draft unsaved", 
   const reply = normalizeMessage({ role: "assistant", content: "資料都保存好了。" }, "explain_form", {
     toolResult: { status: "ok", result: { form: { formId: "family-budget-v2" }, prefill: {} } }
   });
-  assert.match(reply.message, /家庭每月收入、目前租金、新屋租金估算/u);
-  assert.match(reply.message, /仍是草稿，還未記錄/u);
+  assert.match(reply.message, /目前掌握的每月收入、住屋、主要開支和照顧或教育費/u);
+  assert.match(reply.message, /按一次記錄便會保存/u);
   assert.doesNotMatch(reply.message, /資料都保存好了/u);
 });
 
@@ -730,7 +747,7 @@ test("save-error replies use the platform reason and current saved coverage", ()
   assert.doesNotMatch(reply.message, /已經全部保存/u);
 });
 
-test("save confirmation states the exact amount and whether it is an estimate", () => {
+test("save confirmation states the exact amount without confidence classification", () => {
   const reply = normalizeMessage({ role: "assistant", content: "已記錄資料。" }, "explain_conversation_fact_save", {
     toolResult: { result: { type: "conversation-fact-save", status: "saved" } },
     toolResults: [{
@@ -751,7 +768,8 @@ test("save confirmation states the exact amount and whether it is an estimate", 
       }
     }]
   });
-  assert.match(reply.message, /已記錄：每月育兒及教育開支 HK\$3,200（估算）/u);
+  assert.match(reply.message, /已記錄：每月育兒及教育開支 HK\$3,200/u);
+  assert.doesNotMatch(reply.message, /估算|已核實|已確認/u);
 });
 
 test("draft update errors do not claim the form failed to open or the draft changed", () => {

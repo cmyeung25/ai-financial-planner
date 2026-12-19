@@ -6,12 +6,24 @@ const nameInput = document.querySelector("#plan-name");
 const submitButton = document.querySelector("#plan-create-submit");
 const createStatus = document.querySelector("#plan-create-status");
 const searchInput = document.querySelector("#plans-search");
+const renameDialog = document.querySelector("#plan-rename-dialog");
+const renameForm = document.querySelector("#plan-rename-form");
+const renameNameInput = document.querySelector("#plan-rename-name");
+const renameStatus = document.querySelector("#plan-rename-status");
+const deleteDialog = document.querySelector("#plan-delete-dialog");
+const deleteForm = document.querySelector("#plan-delete-form");
+const deleteNameInput = document.querySelector("#plan-delete-name");
+const deleteSummary = document.querySelector("#plan-delete-summary");
+const deleteStatus = document.querySelector("#plan-delete-status");
+const deleteSubmit = document.querySelector("#plan-delete-submit");
 let activePlanId = null;
 let planRecords = [];
+let editingPlan = null;
+let deletingPlan = null;
 
-async function api(path, body) {
+async function api(path, body, method) {
   const headers = { "X-Northstar-Session": sessionToken };
-  const options = { method: body === undefined ? "GET" : "POST", headers };
+  const options = { method: method ?? (body === undefined ? "GET" : "POST"), headers };
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(body);
@@ -97,8 +109,17 @@ function renderPlans(result) {
     const actions = element("div", "plan-card-actions");
     const openButton = element("button", plan.isActive ? "ns-button ns-button--secondary" : "ns-button ns-button--primary", plan.isActive ? "繼續使用" : "開啟計劃");
     openButton.type = "button";
+    openButton.classList.add("plan-card-open");
     openButton.addEventListener("click", () => openPlan(plan.planId, openButton));
-    actions.append(openButton);
+    const renameButton = element("button", "ns-button ns-button--quiet", "改名");
+    renameButton.type = "button";
+    renameButton.setAttribute("aria-label", "更改計劃「" + plan.displayName + "」名稱");
+    renameButton.addEventListener("click", () => openRenameDialog(plan));
+    const deleteButton = element("button", "ns-button ns-button--danger", "刪除");
+    deleteButton.type = "button";
+    deleteButton.setAttribute("aria-label", "永久刪除計劃「" + plan.displayName + "」");
+    deleteButton.addEventListener("click", () => openDeleteDialog(plan));
+    actions.append(openButton, renameButton, deleteButton);
     card.append(marker, body, actions);
     planList.append(card);
   }
@@ -127,6 +148,111 @@ async function openPlan(planId, button) {
     createStatus.textContent = error.message;
   }
 }
+
+function setDialogStatus(node, message, state = "") {
+  node.textContent = message;
+  node.dataset.state = state;
+}
+
+function normalizeTypedName(value) {
+  return value.trim().replace(/\s+/gu, " ");
+}
+
+function openRenameDialog(plan) {
+  editingPlan = plan;
+  renameNameInput.value = plan.displayName;
+  setDialogStatus(renameStatus, "");
+  renameDialog.showModal();
+  renameNameInput.focus();
+  renameNameInput.select();
+}
+
+function openDeleteDialog(plan) {
+  if (planRecords.length <= 1) {
+    createStatus.dataset.state = "error";
+    createStatus.textContent = "至少要保留一份計劃。先建立另一份，再刪除這份計劃。";
+    return;
+  }
+  deletingPlan = plan;
+  deleteNameInput.value = "";
+  deleteNameInput.setAttribute("aria-label", "輸入「" + plan.displayName + "」確認刪除");
+  const financialRecordCount = (plan.factCount ?? 0) + (plan.financialFactCount ?? 0) +
+    (plan.balanceObservationCount ?? 0) + (plan.actualObservationCount ?? 0) + (plan.monthlyCashflowRecordCount ?? 0);
+  deleteSummary.textContent = "「" + plan.displayName + "」內的所有資料會永久刪除，包括 " +
+    financialRecordCount + " 筆財務記錄、" + (plan.financialItemCount ?? 0) + " 個資產／負債項目、" +
+    (plan.goalCount ?? 0) + " 個目標、" + (plan.reviewSessionCount ?? 0) + " 次回訪、" +
+    (plan.projectionRunCount ?? 0) + " 份未來影響記錄、" + (plan.conversationCount ?? 0) + " 段對話及 " +
+    (plan.memoryCount ?? 0) + " 項計劃記憶。此操作不能復原。";
+  setDialogStatus(deleteStatus, "");
+  deleteSubmit.disabled = true;
+  deleteDialog.showModal();
+  deleteNameInput.focus();
+}
+
+deleteNameInput.addEventListener("input", () => {
+  deleteSubmit.disabled = !deletingPlan || normalizeTypedName(deleteNameInput.value) !== deletingPlan.displayName;
+});
+
+renameForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!editingPlan) return;
+  const submit = renameForm.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  renameNameInput.disabled = true;
+  setDialogStatus(renameStatus, "正在更新名稱…", "pending");
+  try {
+    const result = await api("/api/plans/" + encodeURIComponent(editingPlan.planId), {
+      displayName: renameNameInput.value
+    }, "PATCH");
+    renderPlans(result);
+    renameDialog.close();
+    editingPlan = null;
+    createStatus.dataset.state = "success";
+    createStatus.textContent = "計劃名稱已更新。";
+  } catch (error) {
+    setDialogStatus(renameStatus, error.message, "error");
+  } finally {
+    submit.disabled = false;
+    renameNameInput.disabled = false;
+  }
+});
+
+deleteForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!deletingPlan || normalizeTypedName(deleteNameInput.value) !== deletingPlan.displayName) return;
+  const wasActive = deletingPlan.planId === activePlanId;
+  deleteSubmit.disabled = true;
+  deleteNameInput.disabled = true;
+  setDialogStatus(deleteStatus, "正在刪除計劃和其中資料…", "pending");
+  try {
+    const result = await api("/api/plans/" + encodeURIComponent(deletingPlan.planId), {
+      confirmationName: deleteNameInput.value
+    }, "DELETE");
+    renderPlans(result);
+    deleteDialog.close();
+    deletingPlan = null;
+    if (wasActive) {
+      window.location.assign("/");
+      return;
+    }
+    createStatus.dataset.state = result.cleanupPending ? "error" : "success";
+    createStatus.textContent = result.cleanupPending
+      ? "計劃已從清單移除；部分本機暫存檔仍待清理。"
+      : "計劃和其中資料已永久刪除。";
+  } catch (error) {
+    setDialogStatus(deleteStatus, error.message, "error");
+  } finally {
+    deleteNameInput.disabled = false;
+    deleteSubmit.disabled = !deletingPlan || normalizeTypedName(deleteNameInput.value) !== deletingPlan.displayName;
+  }
+});
+
+document.querySelectorAll("[data-close-plan-dialog]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const dialog = button.closest("dialog");
+    dialog?.close();
+  });
+});
 
 form.addEventListener("submit", async (event) => {
   event.preventDefault();

@@ -1,21 +1,15 @@
 export function advisorDisclosure(mode) {
-  if (mode === "local-openai-compatible") {
-    return {
-      label: "這部電腦上的 AI 助手",
-      privacyText: "每份計劃的多段對話、計劃記憶和財務資料都會留在這部電腦。只有你同意後，目前這段對話的近期內容、已確認的計劃記憶和這次需要的資料才會交給這部電腦上的 AI，不會送到網上其他地方。你可以隨時取消；取消後 AI 會停止處理並清除本工作階段供模型使用的對話脈絡，已記錄的對話、記憶和計劃資料仍會留在這部電腦。",
-      composerText: "對話和已確認的計劃記憶會留在這部電腦。只有你同意後，目前這段對話的近期內容和已確認的計劃記憶才會交給這部電腦上的 AI，不會送到網上其他地方。",
-      cardText: "對話和計劃記憶會留在這部電腦；只有你同意後，AI 才會收到目前對話的近期內容和已確認的計劃記憶。"
-    };
-  }
-
-  if (mode === "chatgpt-plan") {
-    return {
-      label: "ChatGPT 助手",
-      privacyText: "每份計劃的多段對話、計劃記憶和財務資料都會留在這部電腦。你可以在設定中選擇是否把對話傳到 OpenAI。開啟後，目前這段對話的近期內容、已確認的計劃記憶和這次訊息會使用你的 ChatGPT 額度；請不要記錄你不想傳送的資料。每月收支計算和計劃資料仍由這部電腦處理。關閉設定或撤回同意時會清除本工作階段供模型使用的對話脈絡，新對話不會再傳送；原有記錄和計劃記憶仍會留在這部電腦。",
-      composerText: "對話和已確認的計劃記憶會留在這部電腦。設定開啟時，目前這段對話的近期內容和已確認的計劃記憶會傳到 OpenAI。",
-      cardText: "你可以在設定中選擇是否把對話傳到 OpenAI。"
-    };
-  }
+  const composerText = "AI 可能會出錯，請核對重要資料。";
+  if (mode === "local-openai-compatible") return {
+    label: "這部電腦上的 AI 助手", composerText,
+    privacyText: "目前這段對話的近期內容、相關計劃記憶和財務資料會交給這部電腦上的 AI 處理，不會送到網上其他地方。",
+    cardText: "由這部電腦上的 AI 處理。"
+  };
+  if (mode === "chatgpt-plan") return {
+    label: "ChatGPT 助手", composerText,
+    privacyText: "選用 ChatGPT 傳送時，訊息、近期對話及相關財務資料會傳到 OpenAI，並使用你的 ChatGPT 額度。計劃保存在這部電腦。",
+    cardText: "使用 ChatGPT 處理，計劃保存在這部電腦。"
+  };
 
   return {
     label: "離線示範助手",

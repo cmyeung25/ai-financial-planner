@@ -1,6 +1,6 @@
 # V4 Domain 與金融計算契約
 
-- 狀態：Plan／Goal／ReviewSession／財務資料／Projection 的資料語義已確認並由本文件及 JSON Schema 定義；舊計算政策是輸入證據與 golden reference，不是新公式批准。Runtime 和金融公式仍未因此視為完成。
+- 狀態：現行 Plan／Goal／ReviewSession／財務資料／Projection 資料契約由本文件及 JSON Schema 定義；2026-11-21 決定用戶提供的財務數據不設通用信心等級。2026-11-22 source update 已從模型輸入、財務資料畫面、coverage 與一般分析回應移除信心標籤；持久化 schema 保留舊 certainty 欄作相容。舊計算政策是輸入證據與 golden reference，不是新公式批准。Runtime 和金融公式仍未因此視為完成。
 - 核心要求：可重現、明確 version、domain-only、無 UI/model/database/network side effects。
 
 ## 1. Domain package 分層
@@ -8,7 +8,7 @@
 ```text
 financial-domain/
   household/       成員關係、規劃範圍及 scope completeness
-  facts/           來源、有效期、precision、certainty、確認、估算及 unknown
+  facts/           來源、用途、有效期、原始精度及資料缺漏
   plan/            Snapshot、Current revision、series/templates、commands
   projection/      canonical monthly events、balances、coverage
   scenario/        fixed A、typed B changes、comparisons、review/adopt
@@ -30,7 +30,7 @@ financial-domain/
 - Domain validation 要求 `goal_led` 至少有一個已保存 Goal；`none_for_now` 不能與 active Goal 並存；`not_discussed` 不得已有保存 Goal；`exploring` 可與既有 Goals 並存。遷移用的 `unrecorded` 只能留在舊 revision 上，首次用戶確認後寫入四個可見狀態之一。
 - Goal 探索狀態屬於 Plan 的長期上下文；本次焦點留在 `ReviewSession`，不因一次對話自動改變長期狀態。
 - `displayName` 可缺省；貨幣使用 ISO 4217 code。金額以貨幣最小單位的整數字串保存，計算不得使用浮點數累加。
-- 現行 financial local store 為 v12，保存 `planId`、`currency`、scope、revision pointer、建立時間及 `goalDiscoveryState`／更新時間。Plan `displayName` 由 `northstar-plan-workspace-1` index 保存，`planWorkspace.listPlans()` 及 `/api/state` adapter 提供給產品層；名稱不複製到財務 aggregate。新 Plan 的 Goal 狀態時間為建立時間；舊資料因沒有用戶確認時間，遷移狀態仍可為 `unrecorded`／null。Local store aggregate 與 canonical domain `Plan` 是不同層的資料形狀，不應視為欄位完全相同。
+- 現行 financial local store 為 v13，保存 `planId`、`currency`、scope、revision pointer、建立時間及 `goalDiscoveryState`／更新時間。Plan `displayName` 由 `northstar-plan-workspace-1` index 保存，`planWorkspace.listPlans()` 及 `/api/state` adapter 提供給產品層；名稱不複製到財務 aggregate。Store v13 新增 `pendingMonthlyCashflowCaptures`，舊資料遷移時初始化為空集合，不改寫既有預算／實際。新 Plan 的 Goal 狀態時間為建立時間；舊資料因沒有用戶確認時間，遷移狀態仍可為 `unrecorded`／null。Local store aggregate 與 canonical domain `Plan` 是不同層的資料形狀，不應視為欄位完全相同。
 - 本機 owner/plan context 由 backend 可信 session 解析，不由模型或 tool argument 指定。
 
 ### Goal / GoalRevision
@@ -74,6 +74,14 @@ financial-domain/
 
 ### FinancialItem / Fact / BalanceObservation
 
+#### 產品決定：不用通用信心等級描述用戶提供的財務數據（2026-11-21）
+
+- 用戶提供一個財務數字後，平台記錄的是「用戶在某個來源／時間提供的資料」，不是平台已獨立核實的客觀真相。用戶不需要為每個數字選「已確認／估算」，LLM 也不替用戶的可信度打分。
+- 保留會影響理解、追溯及計算的語義：來源、適用時間／日期、幣別、範圍，以及資料用途（例如目前實際、計劃預算、情境假設）。情境假設是另一種資料用途，不是較低的信心等級。
+- 若原話明確是「約／大概」，在來源中保留這個限定；只有在具體計算確實需要時，才用精度欄位表達其數值精度，不把它包裝成用戶對資料的信心評分。
+- 未提供的資料保持未記錄，不造零值或 unknown 財務 Fact。若「不知道／拒答」會影響本輪追問，可留在對話／檢視脈絡，不因此偽造一筆財務數字。`confirmed` 只用在需要用戶明確同意的操作或決定，不作為平台對數字真偽的背書。
+- 持久化的舊 `Fact`、`BalanceObservation` 和月度現金流 schema 仍有 `certainty` 欄位，供舊資料相容及內部計算結構使用；新模型輸入、財務資料畫面、coverage 結果和一般保存回條不再要求或輸出這個欄位，也不以它阻擋資料保存或 coverage。未記錄狀態由沒有相應記錄表示；用途、來源、期間和必要的結構欄位各自保留。
+
 `FinancialItem { financialItemId, planId, currentRevisionId, createdAt }`
 
 `FinancialItemRevision { financialItemRevisionId, financialItemId, revisionNumber, previousFinancialItemRevisionId?, kind, category, label, currency?, liquidityClass, investabilityClass, encumbranceStatus, securedByFinancialItemId?, status, confirmedAt }`
@@ -95,9 +103,10 @@ financial-domain/
 - `certainty`: `confirmed | estimate | assumption | unknown | declined`; `source`: `user_statement | imported_user_record | document | system_derived`; 持久化 Fact 的 `status` 只為 `saved | superseded`。未確認／拒絕的 fact candidate 只留在 session draft，不進 PlanRevision 或 backup；確認保存時由平台補上 fact ID、來源與保存時間。`sourceRef` stores an opaque provenance reference, never a transcript excerpt.
 - 通用 FinancialFact 的新寫入必須經 `financial_facts.prepare` 產生 session-only candidate，並由用戶在 Canvas／API confirmation flow 核對後才由 `financial_facts.confirm` 保存。`declined` 不持久化；若用戶確認目前未知，才保存 `value=null, certainty=unknown`。Fact 需保存 field/unit/temporal basis、currency/cadence、有效期、可選 FinancialItem／Person refs、opaque source reference、reviewedAt 和 createdAt。相同 `fieldId + subjectId + financialItemId` 只保留一個目前有效值；更新會 supersede 舊值，PlanRevision 固定當時有效的 fact IDs。`financial_facts.prepare_retire`／`financial_facts.confirm_retire` 可在用戶明確選取並核對後，把 Fact 從目前有效集合封存；歷史 revision 和 Projection 引用不刪除。家庭成員移除會阻止仍被有效 Fact 的 subject／owner／payer 引用的移除操作。這個通用保存層本身不授權任意欄位投入任何計算；須由已審閱的欄位字典和計算政策明確映射。
 - 現行月度預算欄位字典 `northstar-monthly-budget-fields@1.0.0` 在 domain registry 定義，再與 `family-budget-v2` 表格欄位合併：`monthly_income`、`current_rent`、`target_rent`、`monthly_commitments`、`care_education`。它只定義 HKD、每月、資料範圍和當前家庭收支／情境欄位語義；已登記欄位的 generic Fact 寫入須符合其 unit、currency、cadence、temporal basis 和 household scope。`target_rent` 是情境輸入，不能當作目前事實或視為當前租金。這份字典不代表其它財務欄位已登記。
-- 分類月度收支另由 `MonthlyCashflowRecord` 表示，不把預算和實際塞進既有五欄 `revision.facts` 或 generic Fact。記錄形狀為 `{ recordId, planId, recordKind, flowType, categoryId, month, amountMinor, currency, certainty, source, sourceRef, sourceLabel, status, supersedesRecordId, recordedAt, reviewedAt }`；`recordKind` 為 `budget | actual`，`flowType` 為 `income | expense`，類別由 `monthly-cashflow-planning.mjs` 的固定 taxonomy 提供。收入分類含薪金、業務、租金、投資、福利、其他及尚未分類；支出分類含住屋、日常必需、交通、家用、育兒照顧、教育、旅遊、保險、稅項、債務還款、醫療、訂閱、其他及尚未分類。
+- 分類月度收支另由 `MonthlyCashflowRecord` 表示，不把預算和實際塞進既有五欄 `revision.facts` 或 generic Fact。記錄形狀為 `{ recordId, planId, recordKind, flowType, categoryId, customLabel, month, amountMinor, currency, certainty, source, sourceRef, sourceLabel, status, supersedesRecordId, recordedAt, reviewedAt }`；`recordKind` 為 `budget | actual`，`flowType` 為 `income | expense`，類別由 `monthly-cashflow-planning.mjs` 的固定 taxonomy 提供。收入分類含薪金、業務、租金、投資、福利、其他及尚未分類；支出分類含住屋、日常必需、交通、家用、育兒照顧、教育、旅遊、保險、稅項、債務還款、醫療、訂閱、其他及尚未分類。非標準分類可用 `categoryId: other` 加 `customLabel` 保留獨立項目名稱。
 - 預算自所選月份起生效，之後月份沿用最近一次有效預算；更改預算以新記錄 supersede 同一分類的舊記錄。實際值只屬指定月份，不向前或向後延用，且只接受已結束月份的整月合計；月中截至目前累積不當成整月實際。每筆可為 confirmed／estimate／unknown；unknown 保存 null 金額，不等於零；留白代表本次不改動。日常表格以每個收入／支出分類為單位記錄月度合計，不是逐筆交易帳；允許只填相關分類，不要求完整填表。
-- `cashflow.get_monthly_overview` 以整數最小貨幣單位逐分類計算 actual − budget，只有雙方金額和幣別都可比時才顯示差額；不作跨幣別合計，不將分類加總成家庭現金流健康度或完整性結論。新 PlanRevision 以 `cashflowRecordIds` 固定當時有效的月度收支記錄；保存透過明確 Canvas 核對和確認，並以單一批次交易追加記錄、回條及 PlanRevision。舊五欄資料不會自動拆成新分類記錄。
+- `cashflow.get_monthly_overview` 以整數最小貨幣單位逐分類計算 actual − budget，只有雙方金額和幣別都可比時才顯示差額；不作跨幣別合計，不將分類加總成家庭現金流健康度或完整性結論。新 PlanRevision 以 `cashflowRecordIds` 固定當時有效的月度收支記錄。Canvas 手動輸入以單次提交保存；LLM 對清楚表述的月度預算可用 `cashflow.record_monthly_budget_batch` 按來源原句直接批次保存，兩者都以單一交易追加記錄、回條及 PlanRevision。舊五欄資料不會自動拆成新分類記錄。
+- 用途尚未釐清的月度開支保存為獨立 `PendingMonthlyCashflowCapture { captureId, planId, conversationId, label, amountMinor, currency?, cadence: monthly, sourceExcerpt, sourceType, status, resolvedRecordIds, createdAt, updatedAt }`。`status` 為 `pending | resolved | removed`；pending capture 是保留用戶原話的待整理資料，不能當作 FinancialFact、MonthlyCashflowRecord 或任何計算輸入。用戶澄清為預算後，預算批次需引用 capture ID 並在同一保存交易中將 capture 標成 resolved；Canvas 編輯和移除只作用於 pending capture。
 - 另有 `northstar-financial-item-fields@1.0.0` 的基礎 Fact 字典，現只登記 `current_flow_amount`：以已確認的 FinancialItem ID 指向一項收入或支出，用 Fact 的 currency／cadence 保存目前金額。只接受 `income` 或 `expense` kind 的現行項目；資產／負債餘額仍使用帶日期的 BalanceObservation。此欄位提供保存和語義解讀，不代表資料 freshness 已評估，也沒有任何計算映射。兩份 dictionary 均可被版本化資料需求政策引用；政策 registry 尚未批准任何 instance。
 - 現有 P05 `ActualObservation` 仍是窄範圍現金觀察，沒有資產負債彙總能力。新合約不會追溯性地將舊 observation 轉成資產或負債，也不宣稱任何當前 totals 已可用。
 
@@ -167,7 +176,7 @@ flowchart LR
 - Goal 是用戶確認的持續方向；ReviewSession 是本次工作。一次檢視可選零個、一個或多個 Goal，所以「全盤了解現況」不需先造一個 Goal。財務資料可供同一 Plan 的多個目標分析引用；ProjectionRun 必須記錄本次實際採用的資料與 Goal revision。
 - Conversation 保存逐字稿，Plan Memory 保存用戶確認的偏好／個人背景；兩者都不是財務事實。圖表與 Canvas evidence 只呈現資料或計算結果，不是新資料來源。工具是 LLM 和平台之間的受控接口，也不是用戶要管理的財務物件。
 - `FinancialFact.fieldId` 除上述窄範圍預算字典外仍是一般識別字，尚未有完整欄位字典、Goal 專屬資料覆蓋規則或正式計算映射。因此，Fact 能保存不等於平台知道該欄位適用於哪些分析，更不代表可以投入 Projection。
-- `planning.get_coverage` 的 `financialProfile.status` 只表示有沒有記錄；`completenessAssessment` 是整體資料完整度，未有已批准的完整 profile 政策前保持 `not_assessed`。版本化的 FinancialDataRequirementPolicy 可分別指定 `holistic_review` 或 Goal category，並由同一 evaluator 檢查 FinancialFact／FinancialItem／BalanceObservation；目前 registry 沒有任何已批准政策，所以 holistic 和 Goal 輸入 coverage 都是 `not_assessed`。Fact 規則固定所依賴的 dictionary ID／version，只有該版本中已登記且不是 scenario-only 的 field 可以滿足規則；FinancialItem 規則按現行 kind/category，BalanceObservation 規則只看該項最新、未被取代且沒有與現行分類衝突的觀察；若現行項目已指定幣別，觀察幣別亦須吻合。Fact 和 Observation requirement 會標示來源 freshness `not_assessed`；觀察日期和確定度會保留，但沒有 freshness policy 時不能由「最新」推斷新鮮。Plan 沒有明確 jurisdiction 欄位，不能從 HKD 推斷居住／稅務地區；只有獲批准為 jurisdiction-independent 的資料需求政策可不依賴這項背景，其它司法管轄區政策必須有明確 context。日後的 `required_inputs_satisfied` 只表示某個已批准政策要求的財務資料記錄數量、確定度和適用期間條件符合，不代表 Goal 可行、計算已批准或財務健康；計算 readiness 另行評估。泛用 Fact 會按 `fieldId` 列出數量和 certainty 分布；沒有登記在任一財務資料字典的欄位標示 `unregistered`。Fact 讀取和候選結果會附目前字典解讀及 `calculationStatus: not_mapped`；即使 fieldId 有字典定義，也不代表已接入計算。另有 `budgetCandidateInputCoverage` 只按五欄位表格標記 required inputs 是否齊備，並列出 calculation policy 的 finance review status；它不代表金融政策已批准或可作建議。
+- `planning.get_coverage` 的 `financialProfile.status` 只表示有沒有記錄；`completenessAssessment` 是整體資料完整度，未有已批准的完整 profile 政策前保持 `not_assessed`。版本化的 FinancialDataRequirementPolicy 可分別指定 `holistic_review` 或 Goal category，並由同一 evaluator 檢查 FinancialFact／FinancialItem／BalanceObservation；目前 registry 沒有任何已批准政策，所以 holistic 和 Goal 輸入 coverage 都是 `not_assessed`。Fact 規則固定所依賴的 dictionary ID／version，只有該版本中已登記且不是 scenario-only 的 field 可以滿足規則；FinancialItem 規則按現行 kind/category，BalanceObservation 規則只看該項最新、未被取代且沒有與現行分類衝突的觀察；若現行項目已指定幣別，觀察幣別亦須吻合。Fact 和 Observation requirement 會標示來源 freshness `not_assessed`；觀察日期會保留，但沒有 freshness policy 時不能由「最新」推斷新鮮。Plan 沒有明確 jurisdiction 欄位，不能從 HKD 推斷居住／稅務地區；只有獲批准為 jurisdiction-independent 的資料需求政策可不依賴這項背景，其它司法管轄區政策必須有明確 context。日後的 `required_inputs_satisfied` 只表示某個已批准政策要求的財務資料記錄數量和適用期間條件符合，不代表 Goal 可行、計算已批准或財務健康；計算 readiness 另行評估。泛用 Fact inventory 按 `fieldId` 列出記錄狀態，不提供信心分類數量；沒有登記在任一財務資料字典的欄位標示 `unregistered`。Fact 讀取附目前字典解讀及 `calculationStatus: not_mapped`；即使 fieldId 有字典定義，也不代表已接入計算。另有 `budgetCandidateInputCoverage` 只按五欄位表格標記 required inputs 是否齊備，並列出 calculation policy 的 finance review status；它不代表金融政策已批准或可作建議。
 - 保存資料有明確 `validFrom`／`validTo` 時，read tool 只按用戶提供期間與香港當日比較，標示 `within_declared_period`、`expired`、`not_yet_valid` 或 `no_declared_period`。沒有已批准的欄位 freshness policy 時，`freshnessStatus` 維持 `not_assessed`；不能把「仍在聲明期間」說成資料已核實或一定新鮮。
 
 另有兩種常被混淆的上下文：Conversation 是完整逐字稿，按 Plan 分開保存；Plan Memory 是用戶確認的偏好／個人背景，跨同一 Plan 的對話共享，但不是財務 Fact。ReviewSession 只引用對話 ID 和確認後的結構化摘要，不複製逐字稿。已確認的決定保留在摘要；接受的下一步另建立可跨檢視追蹤的 `ActionItem`。v1 未定義獨立 Decision lifecycle、Goal milestone、ActionItem 負責人或期限通知。LLM 取得對話或 Memory 仍受平台現有 provider consent 約束。
@@ -277,7 +286,7 @@ type NumericEvidence = {
 
 模型顯示的金額／百分比須對應 evidence ID；renderer 再以本機數值格式化。模型 prose 未綁 evidence 的數字不作圖表、事實或計算結果。若 `value` 缺失或 coverage insufficient，不顯示 0。
 
-目前月度現金流切片另外回傳 typed `flowEvents`：每個事件包含 `eventId`、`series`（`current | proposed`）、`fieldId`、`flowType`、有正負號的 HKD 仙整數、月度有效期、source fact、certainty，以及單值或未知的 `ownerId`／`payerId`。current 與 proposed 各事件的和必須與相應 evidence value 相等；歸屬標記不參與加總。必要欄位不足時不回傳部分事件序列。這只把已列明的單月收支表示為可對帳事件，不代表完整 household scope，也不代表 P02 的長期事件投影已完成。事件語義仍屬 `pending-finance-review` 候選政策。
+domain evidence 內保留 typed `flowEvents`：每個事件包含 `eventId`、`series`（`current | proposed`）、`fieldId`、`flowType`、有正負號的 HKD 仙整數、月度有效期、source fact、內部相容的 certainty，以及單值或未知的 `ownerId`／`payerId`；一般平台工具回應會省略舊 certainty 欄。current 與 proposed 各事件的和必須與相應 evidence value 相等；歸屬標記不參與加總。必要欄位不足時不回傳部分事件序列。這只把已列明的單月收支表示為可對帳事件，不代表完整 household scope，也不代表 P02 的長期事件投影已完成。事件語義仍屬 `pending-finance-review` 候選政策。
 
 ## 7. Versioning、V4 備份／復原、歷史
 
@@ -285,7 +294,7 @@ type NumericEvidence = {
 - 已保存 projection/vintage 固定其 input hash 和 calculation policy；新引擎不得重算並覆蓋舊結果。
 - 用戶已確認 V4 是全新平台，沒有舊版 North Star 家庭資料要匯入；不建立 V3→V4 legacy importer，也不因舊格式限制新 domain schema。
 - V4-native full export/restore 仍是必要的使用者資料保護能力：包含可復原的 plan、facts、revisions、Goals／GoalRevisions、FinancialItems／FinancialItemRevisions、BalanceObservations、ReviewSession structured records／confirmed summaries、ActionItems with status history、scenarios 及 ProjectionRun vintages；ReviewSession conversation IDs 可保留作引用。明確不包含 transcript、session-only draft 和 Plan Memory。
-- Local store v12 與 canonical domain schema 間有明確 adapter：既有五欄預算 `revision.facts` 保留為 legacy map；每個 local PlanRevision 另存 `financialFactIds` 固定當時的通用 Fact 集合、`financialItemRevisionRefs`／`balanceObservationIds` 固定當時符合條件的資產／負債記錄，以及 `cashflowRecordIds` 固定當時月度分類收支記錄。Plan aggregate 的 `financialFacts` 和 `monthlyCashflowRecords` collections 是相應記錄來源，並另有用戶確認 ReviewSummary next steps 產生的 ActionItems。需要 canonical PlanRevision 時按其 IDs join；不將舊 budget map 假裝成完整 profile，也不由舊五欄推造分類收支。Store v9 → v10 會為舊已確認摘要補 `actionItemIds` 並遷移其 `nextSteps`；v10 → v11 為無法重建歷史的舊 PlanRevision 設置 null 快照；v11 → v12 為舊資料新增空的分類收支集合和空的歷史快照。更早 v7／v8 migration 再串接至 v12。v8 是 V4 本地開發格式升級，不是從舊產品匯入。舊 cash observations 不自動轉成 FinancialItem／BalanceObservation。backup envelope 仍是 v2；preview／restore 會先正規化支援的 store schema，再原子提交，不接受 unknown schema。
+- Local store v13 與 canonical domain schema 間有明確 adapter：既有五欄預算 `revision.facts` 保留為 legacy map；每個 local PlanRevision 另存 `financialFactIds` 固定當時的通用 Fact 集合、`financialItemRevisionRefs`／`balanceObservationIds` 固定當時符合條件的資產／負債記錄，以及 `cashflowRecordIds` 固定當時月度分類收支記錄。Plan aggregate 的 `financialFacts`、`monthlyCashflowRecords` 和 `pendingMonthlyCashflowCaptures` collections 是相應記錄來源，並另有用戶確認 ReviewSummary next steps 產生的 ActionItems。需要 canonical PlanRevision 時按其 IDs join；pending captures 不進 PlanRevision 財務計算快照。Store v9 → v10 會為舊已確認摘要補 `actionItemIds` 並遷移其 `nextSteps`；v10 → v11 為無法重建歷史的舊 PlanRevision 設置 null 快照；v11 → v12 為舊資料新增空的分類收支集合和空的歷史快照；v12 → v13 新增空的 pending capture 集合。更早 v7／v8 migration 再串接至 v13。v8 是 V4 本地開發格式升級，不是從舊產品匯入。舊 cash observations 不自動轉成 FinancialItem／BalanceObservation。backup envelope 仍是 v2；preview／restore 會先正規化支援的 store schema，再原子提交，不接受 unknown schema。
 - Restore 先於隔離環境驗證，顯示格式版本和衝突，再以原子交易提交；不接受 unknown schema 下 silent partial restore。這是備份復原，不是 legacy migration。
 
 ## 8. 必備金融審批清單
@@ -300,3 +309,11 @@ type NumericEvidence = {
 ## 9. 機器可讀合約
 
 `docs/v4-rebuild/schemas/financial-planning.schema.json` 使用 JSON Schema Draft 2020-12，定義本文件新增／擴充的 Plan、PlanRevision、Goal／GoalRevision、ReviewSession、FinancialItem／FinancialItemRevision、FinancialFact、BalanceObservation、ProjectionRequest／ProjectionRun、各流程的 draft/confirm inputs 和規劃資料 aggregate 形狀。它描述 domain contract，不代表 runtime、local store migration、tool catalog 或金融政策已實作／批准。Domain validator 另核對 revision 鏈、Plan／Goal／FinancialItem 關聯、kind/category 對應、Observation supersedes 規則、review/conversation refs、Projection 的唯一 Goal／FinancialItem revision refs、固定來源 refs、現行未批准政策不得有事件或金額，以及固定 metric set／月序列／coverage。
+
+## 10. 2026-11-21 財務資料直接記錄更新
+
+本節優先於本文件較早版本中要求財務 Fact、FinancialItem、BalanceObservation、MonthlyCashflowRecord 先建候選、再由用戶核對／確認的記錄流程。清楚的用戶原話經平台做格式、範圍、來源和版本檢查後，直接寫入一筆記錄或一個批次；用戶不需把資料標記為估算／確認，也不需第二次確認。Canvas 結構化輸入以單次提交保存。若用戶說出一個清楚數字但沒有幣別、日期、稅前／稅後、owner 或其他可選細節，保留已說的數值，把缺少的欄位留空；只有資料含義會改變所要求的分析時才追問。
+
+完整或大致數字都可先記為用戶提供的資料。財務資料的用途／期間（現況、預算、實際、情境假設）、來源、單位和 scope 仍須分清；「需要數字才可算」是計算欄位規則，不是用戶核實門檻。用戶描述近似值時保留原話來源，不能由模型自行提升為精確測量。Projection 輸入是否可用仍由欄位字典、期間和獲批准的 deterministic policy 決定；未映射的現況事實不能自行進入計算。
+
+舊資料 schema 仍含 `certainty` 欄及歷史 revision；這是目前內部相容欄位，不代表平台已獨立核實用戶陳述，也不再是新財務紀錄的模型輸入或 Canvas 欄位。資料缺項由缺少欄位表示；空白不是零。用戶要求更正時寫入新 revision／observation 並保留來源歷史；用戶要求移除時不改寫舊 Projection／revision。Goal 建立／修訂、採用情境／Projection 等策略決定仍按各自明確意圖流程處理，與數據信心分類無關。

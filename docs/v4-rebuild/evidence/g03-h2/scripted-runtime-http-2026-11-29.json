@@ -1,0 +1,153 @@
+{
+  "goalId": "G03-H2",
+  "type": "scripted-runtime-http-reliability-evidence",
+  "generatedAt": "2026-11-30T01:53:41.204Z",
+  "modelConfiguration": {
+    "intendedModelId": "gpt-6-luna",
+    "intendedEffort": "max",
+    "adapter": "scripted-expense-purpose-model",
+    "providerCalls": 0
+  },
+  "cases": [
+    {
+      "id": "H2-REJECTED-WRITE-FALSE-SAVED",
+      "expected": "only Store-backed rejected status is displayed",
+      "actual": {
+        "displayed": "【平台整理狀態】1 項被平台拒絕，未能完成。請以 Canvas 中逐項狀態為準。\n\n【回覆說明】本回合包含財務資料整理；為避免未核實內容混淆保存狀態，我先不顯示其他顧問回覆。你可以另發問題，我會接著回答。",
+        "pendingCaptureCount": 0,
+        "monthlyCashflowRecordCount": 0,
+        "turnOutcome": {
+          "schemaVersion": "northstar-verified-expense-turn-outcome@1.0.0",
+          "planId": "plan-local-default",
+          "conversationId": "conversation-df16dfbc-240b-4d73-9889-df9e999685e8",
+          "messageId": "message-9cde2053-b0ac-424d-a0f1-141735364f05",
+          "status": "rejected",
+          "complete": false,
+          "providerIncomplete": false,
+          "readbackVerified": true,
+          "counts": {
+            "pending-captured": 0,
+            "classified-saved": 0,
+            "rejected": 1,
+            "conflict": 0,
+            "unresolved": 0,
+            "not-attempted": 0
+          },
+          "items": [
+            {
+              "capabilityId": "cashflow.capture_pending_expenses",
+              "status": "rejected",
+              "captureId": null,
+              "recordId": null,
+              "sourceMessageId": "message-9cde2053-b0ac-424d-a0f1-141735364f05",
+              "sourceVersion": null,
+              "recordVersion": null,
+              "receiptId": null,
+              "revisionId": null,
+              "readbackVerified": true,
+              "label": null,
+              "amountMinor": null,
+              "currency": null,
+              "recordKind": null,
+              "month": null,
+              "reason": "每項待整理開支要有一個清楚金額；沒有保存資料。 ",
+              "toolCallId": null
+            }
+          ]
+        },
+        "persistedAssistantMatches": true,
+        "scriptedFixtureOnly": true
+      }
+    },
+    {
+      "id": "H2-QUESTION-ONCE-AND-PENDING-NOT-BUDGET",
+      "expected": "one linked question; pending status is not a saved budget",
+      "actual": {
+        "displayed": "【平台整理狀態】已把 3 項保留在待整理清單；尚未正式保存為預算或實際開支，也不納入收支計算。請回答下方的用途問題後再分類。\n\n你列出的每項每月支出，分別是預算還是已發生的實際開支？\n\n【回覆說明】本回合包含財務資料整理；為避免未核實內容混淆保存狀態，我先不顯示其他顧問回覆。你可以另發問題，我會接著回答。",
+        "scopeId": "monthly-expense-purpose-scope:4d49e0960a43da6449b826509fe003dfb81dc047",
+        "questionMessageId": "message-ee319185-75f5-4e7e-9233-8a426c35d992",
+        "questionOccurrences": 1,
+        "pendingCaptureCount": 3,
+        "savedBudgetCount": 0,
+        "turnOutcome": {
+          "schemaVersion": "northstar-verified-expense-turn-outcome@1.0.0",
+          "planId": "plan-local-default",
+          "conversationId": "conversation-f23b0b24-7f0c-4a9d-879e-bd212f029f92",
+          "messageId": "message-81f386b2-3ec2-4bcc-8e3e-cb42d2fc8337",
+          "status": "pending-captured",
+          "complete": false,
+          "providerIncomplete": false,
+          "readbackVerified": true,
+          "counts": {
+            "pending-captured": 3,
+            "classified-saved": 0,
+            "rejected": 0,
+            "conflict": 0,
+            "unresolved": 0,
+            "not-attempted": 0
+          },
+          "items": [
+            {
+              "capabilityId": "cashflow.capture_pending_expenses",
+              "status": "pending-captured",
+              "captureId": "monthly-cashflow-capture-e90b983dd5dadaca7577619349c87165c77592eb",
+              "recordId": null,
+              "sourceMessageId": "message-81f386b2-3ec2-4bcc-8e3e-cb42d2fc8337",
+              "sourceVersion": 1,
+              "recordVersion": null,
+              "receiptId": null,
+              "revisionId": null,
+              "readbackVerified": true,
+              "label": "租樓",
+              "amountMinor": "2740000",
+              "currency": "HKD",
+              "recordKind": null,
+              "month": null,
+              "reason": null,
+              "toolCallId": null
+            },
+            {
+              "capabilityId": "cashflow.capture_pending_expenses",
+              "status": "pending-captured",
+              "captureId": "monthly-cashflow-capture-7a31bf935dbac8fe38d67abc9ca26b313233cf8a",
+              "recordId": null,
+              "sourceMessageId": "message-81f386b2-3ec2-4bcc-8e3e-cb42d2fc8337",
+              "sourceVersion": 1,
+              "recordVersion": null,
+              "receiptId": null,
+              "revisionId": null,
+              "readbackVerified": true,
+              "label": "家用",
+              "amountMinor": "826000",
+              "currency": "HKD",
+              "recordKind": null,
+              "month": null,
+              "reason": null,
+              "toolCallId": null
+            },
+            {
+              "capabilityId": "cashflow.capture_pending_expenses",
+              "status": "pending-captured",
+              "captureId": "monthly-cashflow-capture-6090cdb0ac0d7b9f7ebbb9d68878563e3ee95af0",
+              "recordId": null,
+              "sourceMessageId": "message-81f386b2-3ec2-4bcc-8e3e-cb42d2fc8337",
+              "sourceVersion": 1,
+              "recordVersion": null,
+              "receiptId": null,
+              "revisionId": null,
+              "readbackVerified": true,
+              "label": "交通",
+              "amountMinor": "318000",
+              "currency": "HKD",
+              "recordKind": null,
+              "month": null,
+              "reason": null,
+              "toolCallId": null
+            }
+          ]
+        },
+        "scriptedFixtureOnly": true
+      }
+    }
+  ]
+}

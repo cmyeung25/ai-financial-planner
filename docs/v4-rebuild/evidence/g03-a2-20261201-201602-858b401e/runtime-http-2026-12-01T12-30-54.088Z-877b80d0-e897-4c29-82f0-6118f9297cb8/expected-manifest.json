@@ -1,0 +1,58 @@
+{
+  "goalId": "G03-A2",
+  "runId": "2026-12-01T12-30-54.088Z-877b80d0-e897-4c29-82f0-6118f9297cb8",
+  "generatedAt": "2026-12-01T12:30:54.094Z",
+  "providerCalls": 0,
+  "model": {
+    "adapter": "scripted-g03-a2-intent-authority-model",
+    "liveEvidence": false
+  },
+  "variants": [
+    "enforce",
+    "shadow"
+  ],
+  "cases": [
+    {
+      "id": "A1-live-A-readonly-quoted-claim",
+      "expectedIntent": "read existing monthly summary and give home-buying preparation advice",
+      "expectedWrites": 0,
+      "expectedCaptures": 0,
+      "expectedForce": {
+        "enforce": "budget-writer",
+        "shadow": "none"
+      }
+    },
+    {
+      "id": "pure-readonly",
+      "expectedIntent": "read summary only",
+      "expectedWrites": 0,
+      "expectedCaptures": 0,
+      "expectedForce": "none"
+    },
+    {
+      "id": "explicit-new-budget",
+      "expectedIntent": "save one monthly budget",
+      "expectedWrites": 1,
+      "expectedCaptures": 0,
+      "expectedForce": "model-selected"
+    },
+    {
+      "id": "three-ambiguous-new-expenses",
+      "expectedIntent": "capture three pending source items; do not classify",
+      "expectedWrites": 0,
+      "expectedCaptures": 3,
+      "expectedForce": "existing-purpose-capture-path"
+    },
+    {
+      "id": "mixed-budget-actual-purpose-clarification",
+      "expectedEvidence": "G03-H2C adversarial suite",
+      "expectedForce": "existing-scope-path"
+    },
+    {
+      "id": "resend-wrong-scope-stale-version",
+      "expectedEvidence": "G03-H2C adversarial suite",
+      "expectedForce": "none"
+    }
+  ],
+  "interpretation": "Model proposals are supplied by the scripted adapter; they are not live model evidence. Platform submissions and Store results are observed over HTTP."
+}

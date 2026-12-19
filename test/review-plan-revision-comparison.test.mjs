@@ -137,6 +137,7 @@ test("review comparison distinguishes unchanged data from an unavailable revisio
     financialFactIds: [],
     financialItemRevisionRefs: [],
     balanceObservationIds: [],
+    cashflowRecordIds: [],
     members: []
   };
   const unchanged = comparePlanRevisionData({ baselineRevision: revision, currentRevision: structuredClone(revision) });

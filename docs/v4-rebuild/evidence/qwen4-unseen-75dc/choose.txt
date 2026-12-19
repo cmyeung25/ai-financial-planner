@@ -1,0 +1,18 @@
+const patterns={
+ housing:/按揭|租金|供樓|自住|租樓|貸款|負債|還款|住屋|債務|借貸|卡數|月供/,
+ season:/收入|入息|生意|淡季|旺季|收款|一般月份|平常月份|人工/,
+ cash:/儲備|現金|儲蓄|資產|存款|餘額|緩衝|備用|流動|投資|戶口|強積金|貨幣|幣別|外幣/,
+ budget:/開支|支出|交通|家用|預算|育兒|生活費|消費|洗費|使費|花費/,
+ income:/收入|薪|工作|入息|人工|出糧/,
+ context:/供養|小朋友|照顧|受養|家庭|屋企|子女|成員|醫保|保障|保險|稅|穩定|固定收入/,
+ goal:/退休|目標|打算|用途|優先|希望|風險|最想|理想|移居|擔心/
+};
+const remaining=m.profiles[id].slice(),asked=new Set();
+let nudged=false,previous="";
+function choose(i){
+ const q=previous.match(/[^。！？?\n]+[?？]/gu)?.join(" ")??"";
+ const key=Object.keys(patterns).find(k=>patterns[k].test(q)&&remaining.some(x=>x[0]===k));
+ if(i>1&&!key&&!nudged){nudged=true;return {i,kind:"nudge",text:"下一步你想了解啲咩？我可以逐樣答。",expected:[]}}
+ const [topic,text,expected]=remaining.splice(key?remaining.findIndex(x=>x[0]===key):0,1)[0];
+ return {i,kind:i===1?"opening":key?"matched":"volunteer",topic,text,expected};
+}

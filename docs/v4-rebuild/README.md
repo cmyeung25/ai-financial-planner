@@ -22,6 +22,8 @@
 13. [長期財務規劃與目標管理平台能力缺口提案](16-financial-planning-platform-capability-gap.md)：以 Plan、Goal、ReviewSession、資本分析和專業顧問能力盤點現況，列出 23 個能力元件與建置次序；屬待確認提案。
 14. [Goal 資金安排資料合約提案](17-goal-funding-allocation-contract-proposal.md)：提出跨多個 Goal 指派已保存財務來源的版本化模型、回訪／Projection 引用和計算審批邊界；尚未確認或實作。
 15. [UI 與功能驗收計劃](18-ui-and-feature-acceptance-plan.md)：把目前三區工作區、首次使用／未定方向／目標／回訪旅程、LLM 工具、財務證據、隔離、可及性和 release gates 整理成可執行驗收矩陣；狀態及門檻需按文件說明審批，不代表已驗收。
+16. [第一階段：了解客戶現況驗收計劃](20-understanding-stage-acceptance-plan.md)：專門驗收多類自然語言財務輸入的金額擷取、類型／週期分類、精準追問、直接保存、Canvas 分組和 live LLM 重複執行；案例只使用合成金額。
+17. [第一階段首次驗收執行紀錄](20-understanding-stage-acceptance-run-2026-11-23.md)：記錄首輪工程回歸、Portless E2E 和目前阻塞；不宣稱 live LLM 或完整 Canvas 驗收通過。
 
 ## 權威及狀態規則
 

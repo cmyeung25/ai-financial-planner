@@ -1,4 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
+import { expensePurposeScopeV2Enabled } from "./expense-purpose-scope-feature.mjs";
+import { harnessReliabilityV1Enabled } from "./harness-reliability-feature.mjs";
 import { BUDGET_FIELD_DEFINITION_BY_ID, BUDGET_FIELD_DICTIONARY, BUDGET_FORM, FIELD_BY_ID } from "./intake-schema.mjs";
 import { classifyFinancialFactField, FINANCIAL_FIELD_DICTIONARIES, FINANCIAL_FIELD_DEFINITION_BY_ID } from "../domain/financial-field-dictionary.mjs";
 import { assessDeclaredValidityPeriod } from "../domain/financial-data-validity.mjs";
@@ -28,7 +30,7 @@ import {
   FINANCIAL_DATA_REQUIREMENT_POLICY_REGISTRY_VERSION
 } from "../domain/analysis-readiness.mjs";
 import { decimalFromCents, parseMoneyToCents } from "../domain/money.mjs";
-import { buildMonthlyCashflowOverview, MONTHLY_CASHFLOW_CATEGORY_DEFINITIONS, previousCalendarMonth } from "../domain/monthly-cashflow-planning.mjs";
+import { buildMonthlyCashflowOverview, MONTHLY_CASHFLOW_CATEGORY_DEFINITIONS, MONTHLY_CASHFLOW_CATEGORY_SOURCE_TERMS, previousCalendarMonth } from "../domain/monthly-cashflow-planning.mjs";
 import { CALC_POLICY_ID, CALC_POLICY_REVIEW_STATUS, projectMonthlyCashflow } from "../domain/cashflow.mjs";
 import { buildUnapprovedCapitalProjection, CAPITAL_PROJECTION_REVIEW_STATUS } from "../domain/capital-projection.mjs";
 import { compareSessionAnalysisTargets } from "../domain/session-analysis-comparison.mjs";
@@ -67,18 +69,56 @@ const THIRD_PARTY_FINANCE = /(?:我(?:的|個|嘅)?(?:朋友|同事|鄰居|親�
 const THIRD_PARTY_ATTRIBUTION = /(?:我(?:的|個|嘅)?(?:朋友|同事|鄰居|親戚)|朋友|同事|鄰居|親戚|佢)(?:.{0,12})(?:話|講|表示|提到|認為)/u;
 const HYPOTHETICAL_FINANCE = /(?:如果|假如|若果|假設|假想|預計|目標|新租金|搬屋|打算|考慮|可能會|方案|比較|what\s*if|would\s+be)/iu;
 const HOUSEHOLD_SCOPE = /(?:家庭|全家|我哋|我們)/u;
-const MONTHLY_BASIS = /(?:每月|每個月|月薪|月入|月租|月供)/u;
+const MONTHLY_BASIS = /(?:每月|每個月|月度|月薪|月入|月租|月供)/u;
+const AS_IS_MONTHLY_EXPENSES_TOTAL_SOURCE = /(?:開支|支出|費用|花(?:費|了|咗)?|expenses?)/iu;
+const AS_IS_HOUSEHOLD_INCOME_SOURCE = /(?:(?:家庭|全家|一家|我哋|我們|我和伴侶|我同伴侶).{0,24}(?:收入|月入|薪金|月薪)|(?:收入|月入|薪金|月薪).{0,8}(?:合共|合計|總額))/u;
 const AGE_OBSERVATION = /(?:(?:而家|依家|現在|目前)\s*)?(?:(大約|大概|約)\s*)?([0-9]{1,2}|[零一二兩三四五六七八九十]+)\s*(個月|月|歲|年)(?:\s*(左右|大))?/u;
+const AS_IS_CURRENT_STATE_FIELD_IDS = new Set([
+  "as_is_monthly_income_self",
+  "as_is_monthly_income_partner",
+  "as_is_monthly_income_household",
+  "as_is_cash_on_hand",
+  "as_is_monthly_expenses_total",
+  "as_is_annual_travel_budget"
+]);
+
+function withCurrentAsIsDate(fact) {
+  if (!isRecord(fact) || fact.validFrom !== null || fact.temporalBasis !== "current-state" ||
+      !AS_IS_CURRENT_STATE_FIELD_IDS.has(fact.fieldId)) return fact;
+  return { ...fact, validFrom: currentHongKongDate() };
+}
+
+function withFinancialFactDefaults(fact) {
+  if (!isRecord(fact)) return fact;
+  const withLegacyCertainty = Object.hasOwn(fact, "certainty")
+    ? fact
+    : { ...fact, certainty: fact.value === null ? "unknown" : "confirmed" };
+  return withCurrentAsIsDate(withLegacyCertainty);
+}
 
 function parseChineseInteger(value) {
   if (/^\d+$/u.test(value)) return Number(value);
   const digit = { 零: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
-  if (value === "十") return 10;
-  if (value.includes("十")) {
-    const [tens, ones = ""] = value.split("十");
-    return (tens ? (digit[tens] ?? NaN) * 10 : 10) + (ones ? (digit[ones] ?? NaN) : 0);
+  const smallUnits = { 十: 10, 百: 100, 千: 1_000 };
+  let total = 0;
+  let current = 0;
+  let lastUnit = 10_000;
+  let previousWasDigit = false;
+  for (const character of value) {
+    if (Object.hasOwn(digit, character)) {
+      if (previousWasDigit) return NaN;
+      current = digit[character];
+      previousWasDigit = character !== "零";
+      continue;
+    }
+    const unit = smallUnits[character];
+    if (!unit || unit >= lastUnit) return NaN;
+    total += (current || 1) * unit;
+    current = 0;
+    lastUnit = unit;
+    previousWasDigit = false;
   }
-  return digit[value] ?? NaN;
+  return total + current;
 }
 
 function explicitHouseholdRelationshipObservation(sourceExcerpt, context) {
@@ -189,7 +229,11 @@ function validFinancialItemInput(input, { revise = false } = {}) {
 
 function validFinancialFactInput(input) {
   const keys = ["fieldId", "subjectId", "financialItemId", "value", "unit", "currency", "cadence", "certainty", "temporalBasis", "validFrom", "validTo", "ownerId", "payerId"];
-  if (!hasExactKeys(input, keys) || !validPlanningText(input.fieldId, 160) || input.fieldId.trim() !== input.fieldId ||
+  const inputKeys = isRecord(input) ? Object.keys(input).sort() : [];
+  if (!isRecord(input) || inputKeys.some((key) => !keys.includes(key) && key !== "sourceExcerpt") ||
+      keys.some((key) => !Object.hasOwn(input, key)) ||
+      (Object.hasOwn(input, "sourceExcerpt") && (typeof input.sourceExcerpt !== "string" || input.sourceExcerpt.trim() !== input.sourceExcerpt || input.sourceExcerpt.length < 1 || input.sourceExcerpt.length > 500)) ||
+      !validPlanningText(input.fieldId, 160) || input.fieldId.trim() !== input.fieldId ||
       !validPlanningText(input.unit, 160) || input.unit.trim() !== input.unit || !validPlanningText(input.temporalBasis, 160) || input.temporalBasis.trim() !== input.temporalBasis ||
       !(input.subjectId === null || typeof input.subjectId === "string" && input.subjectId.length <= 160) ||
       !(input.financialItemId === null || typeof input.financialItemId === "string" && input.financialItemId.length <= 160) ||
@@ -204,6 +248,390 @@ function validFinancialFactInput(input) {
   if (input.unit === "minor_currency_unit" && (typeof input.value !== "string" || !/^-?(0|[1-9][0-9]*)$/u.test(input.value) || input.currency === null)) return false;
   if (input.validFrom !== null && input.validTo !== null && input.validFrom > input.validTo) return false;
   return true;
+}
+
+function sourceAmountToMinorUnits(sourceExcerpt) {
+  const amountPattern = /([0-9][\d,]*(?:\.\d{1,2})?|[零一二兩三四五六七八九十百千]+)\s*(萬|万|千|k)?\s*(?:元|蚊)?/giu;
+  const matches = [...sourceExcerpt.matchAll(amountPattern)].filter((match) => {
+    const before = sourceExcerpt.slice(0, match.index ?? 0);
+    const after = sourceExcerpt.slice((match.index ?? 0) + match[0].length);
+    const unquantifiedApproximationBefore = /(?:差不多|差唔多)\s*(?:(?:HKD|HK\$|港幣|港元)\s*)?$/iu.test(before);
+    const openEndedAfter = /^\s*(?:幾|几|多|左右|上下|以上|以下|有多|多於|多于|少於|少于|餘|余|開|十|百|千|萬|万)/u.test(after);
+    return !unquantifiedApproximationBefore && !openEndedAfter && !/^(?:個月|個年|年|週|星期|日)/u.test(after);
+  });
+  if (matches.length !== 1) return null;
+  const [, amountText, magnitude = ""] = matches[0];
+  const chineseAmount = /^[零一二兩三四五六七八九十百千]+$/u.test(amountText);
+  let amountCents;
+  try {
+    amountCents = chineseAmount ? BigInt(parseChineseInteger(amountText)) * 100n : BigInt(parseMoneyToCents(amountText));
+  } catch {
+    return null;
+  }
+  const multiplier = magnitude.toLowerCase() === "k" ? 1_000n : magnitude === "千" ? 1_000n : magnitude === "萬" || magnitude === "万" ? 10_000n : 1n;
+  return (amountCents * multiplier).toString();
+}
+
+function majorCurrencyAmountFromMinorUnits(value) {
+  const minorUnits = BigInt(value);
+  const negative = minorUnits < 0n;
+  const absolute = negative ? -minorUnits : minorUnits;
+  const whole = absolute / 100n;
+  const fraction = absolute % 100n;
+  return (negative ? "-" : "") + whole.toString() +
+    (fraction === 0n ? "" : "." + fraction.toString().padStart(2, "0"));
+}
+
+export function explicitCurrentStateCoverageFacts(text) {
+  if (HYPOTHETICAL_FINANCE.test(text) ||
+      /(?:不要保存|不要記錄|唔好記|只供本次|去年|上年|之前|以前|更正|改為|改做|唔係|不是|[？?])/u.test(text)) return [];
+  const candidates = [];
+  for (const excerpt of text.split(/[，、；;。！？!\n]|,(?!\d{3}(?:\D|$))/u).map((part) => part.trim())) {
+    if (isThirdPartyFinancialSource(excerpt, text)) continue;
+    let fieldId;
+    let cadence = null;
+    if (AS_IS_HOUSEHOLD_INCOME_SOURCE.test(excerpt) && /(?:合共|合計|總額|總收入)/u.test(excerpt) &&
+        /(?:每月|每個月|月薪|月入)/u.test(excerpt)) {
+      fieldId = "as_is_monthly_income_household";
+      cadence = "monthly";
+    } else if (/(?:手頭(?:上)?(?:的)?現金|(?:而家|現在|目前).{0,16}現金|手頭(?:上)?有\s*(?:(?:HKD|港幣|港元)\s*)?[\d,]+(?:\.\d{1,2})?\s*現金)/u.test(excerpt) &&
+        !/(?:戶口|賬戶|帳戶|定期|包括|其中|每日|每月|每年|餘額)/u.test(excerpt)) {
+      fieldId = "as_is_cash_on_hand";
+    } else if (/(?:每年|年度)/u.test(excerpt) && /(?:預留|預算)/u.test(excerpt) && /(?:旅行|旅遊|旅費)/u.test(excerpt)) {
+      fieldId = "as_is_annual_travel_budget";
+      cadence = "yearly";
+    }
+    if (!fieldId) continue;
+    const amount = sourceAmountToMinorUnits(excerpt);
+    if (amount === null) continue;
+    candidates.push({
+      fieldId, cadence, value: majorCurrencyAmountFromMinorUnits(amount),
+      currency: explicitCurrencyCode(excerpt) ?? explicitWholeMessageCurrency(text), unit: "currency_amount",
+      subjectId: null, financialItemId: null, ownerId: null, payerId: null,
+      temporalBasis: "current-state", validFrom: null, validTo: null, sourceExcerpt: excerpt
+    });
+  }
+  return candidates.filter((fact) => candidates.filter((other) => other.fieldId === fact.fieldId).length === 1);
+}
+
+function explicitCurrencyCode(sourceExcerpt) {
+  if (typeof sourceExcerpt !== "string") return null;
+  const match = sourceExcerpt.match(/\b(HKD|USD|CAD|AUD|GBP|EUR|JPY|CNY|SGD)\b|HK\$|港幣|港元|美元|美金|人民幣|人民币|澳元|加元|英鎊|英镑|歐元|欧元|日圓|日元|新加坡元/iu);
+  if (!match) return null;
+  const token = match[0];
+  if (/^(?:HKD|HK\$|港幣|港元)$/iu.test(token)) return "HKD";
+  if (/^(?:USD|美元|美金)$/iu.test(token)) return "USD";
+  if (/^(?:CNY|人民幣|人民币)$/iu.test(token)) return "CNY";
+  if (/^(?:SGD|新加坡元)$/iu.test(token)) return "SGD";
+  if (/^(?:AUD|澳元)$/iu.test(token)) return "AUD";
+  if (/^(?:CAD|加元)$/iu.test(token)) return "CAD";
+  if (/^(?:GBP|英鎊|英镑)$/iu.test(token)) return "GBP";
+  if (/^(?:EUR|歐元|欧元)$/iu.test(token)) return "EUR";
+  if (/^(?:JPY|日圓|日元)$/iu.test(token)) return "JPY";
+  return token.toUpperCase();
+}
+
+function explicitWholeMessageCurrency(source) {
+  if (typeof source !== "string" ||
+      !/(?:全部|所有|全都)(?:金額|數字|資料)?(?:都)?(?:是|係|為|用)\s*(?:港元|港幣|HKD|HK\$|USD|美元|美金)/iu.test(source)) return null;
+  const currencies = [...new Set([...source.matchAll(/\b(?:HKD|USD|CAD|AUD|GBP|EUR|JPY|CNY|SGD)\b|HK\$|港幣|港元|美元|美金|人民幣|人民币|澳元|加元|英鎊|英镑|歐元|欧元|日圓|日元|新加坡元/giu)]
+    .map((match) => explicitCurrencyCode(match[0])).filter(Boolean))];
+  return currencies.length === 1 ? currencies[0] : null;
+}
+
+function asIsCurrencyClarification(context, currencySourceExcerpt) {
+  const currentUserText = typeof context?.currentUserText === "string" ? context.currentUserText : "";
+  if (typeof currencySourceExcerpt !== "string" || currencySourceExcerpt.length < 1 ||
+      currencySourceExcerpt.length > 120 || !currentUserText.includes(currencySourceExcerpt) ||
+      !/(?:全部|所有|各項|每項|上述|以上|整批|全都|都用|都係|all|every)/iu.test(currencySourceExcerpt)) return null;
+  const lastAssistantMessage = Array.isArray(context?.history)
+    ? [...context.history].reverse().find((item) => item?.role === "assistant" && typeof item.content === "string")?.content ?? ""
+    : "";
+  const assistantAskedBroadCurrency = /(?:貨幣|幣別|幣種|港幣|港元|HK\$|\bHKD\b|currency)/iu.test(lastAssistantMessage) &&
+    /(?:嗎|？|\?|what|which|whether)/iu.test(lastAssistantMessage) &&
+    /(?:這些金額|所有金額|全部金額|各項金額|上述金額|以上金額|這些數字|全部資料|these amounts|all amounts)/iu.test(lastAssistantMessage);
+  if (!assistantAskedBroadCurrency) return null;
+  const matches = [...currencySourceExcerpt.matchAll(/\b(HKD|USD|CAD|AUD|GBP|EUR|JPY|CNY|SGD)\b|HK\$|港幣|港元|美元|美金|人民幣|人民币|澳元|加元|英鎊|英镑|歐元|欧元|日圓|日元|新加坡元/giu)];
+  const currencies = [...new Set(matches.map((match) => explicitCurrencyCode(match[0])).filter(Boolean))];
+  return currencies.length === 1 ? currencies[0] : null;
+}
+
+const AS_IS_CURRENCY_FIELD_MENTIONS = Object.freeze({
+  as_is_monthly_income_self: /(?:本人每月收入|本人收入|我每月收入|我月薪|我的月薪|我的收入)/u,
+  as_is_monthly_income_partner: /(?:伴侶每月收入|太太每月收入|老婆每月收入|妻子每月收入|丈夫每月收入|老公每月收入|伴侶收入|太太收入|老婆收入|妻子收入|丈夫收入|老公收入)/u,
+  as_is_monthly_income_household: /家庭每月收入|全家每月收入/u,
+  as_is_cash_on_hand: /(?:現有手頭現金|手頭上現金|手頭現金|現金)/u,
+  as_is_monthly_expenses_total: /(?:每月開支總額|每月支出總額|每月總開支|每月總支出|開支總額|支出總額)/u,
+  as_is_annual_travel_budget: /(?:家庭年度旅遊預算|年度旅遊預算|每年旅遊預算|每年旅行預算|旅遊預算|旅費預算)/u
+});
+
+function asIsSpecificCurrencyClarificationDetails(context, currencySourceExcerpt = null) {
+  const currentUserText = typeof context?.currentUserText === "string" ? context.currentUserText : "";
+  const sourceExcerpt = typeof currencySourceExcerpt === "string"
+    ? currencySourceExcerpt
+    : currentUserText.length <= 120 ? currentUserText : null;
+  if (typeof sourceExcerpt !== "string" || sourceExcerpt.length < 1 ||
+      sourceExcerpt.length > 120 || !currentUserText.includes(sourceExcerpt)) return null;
+  const lastAssistantMessage = Array.isArray(context?.history)
+    ? [...context.history].reverse().find((item) => item?.role === "assistant" && typeof item.content === "string")?.content ?? ""
+    : "";
+  const question = lastAssistantMessage.match(/[^。！？?]*幣別未提供[^。！？?]*[？?]/u)?.[0] ?? "";
+  if (!question) return null;
+  const questionTargets = Object.entries(AS_IS_CURRENCY_FIELD_MENTIONS)
+    .filter(([, pattern]) => pattern.test(question))
+    .map(([targetFieldId]) => targetFieldId);
+  if (questionTargets.length !== 1) return null;
+  const targetFieldId = questionTargets[0];
+
+  const currencyPattern = /\b(HKD|USD|CAD|AUD|GBP|EUR|JPY|CNY|SGD)\b|HK\$|港幣|港元|美元|美金|人民幣|人民币|澳元|加元|英鎊|英镑|歐元|欧元|日圓|日元|新加坡元/giu;
+  const answerMentions = Object.entries(AS_IS_CURRENCY_FIELD_MENTIONS)
+    .filter(([, pattern]) => pattern.test(sourceExcerpt))
+    .map(([mentionedFieldId]) => mentionedFieldId);
+  const targetPattern = AS_IS_CURRENCY_FIELD_MENTIONS[targetFieldId];
+  const targetClauses = sourceExcerpt.split(/[。！？?；，\n]|,(?!\d{3}(?:\D|$))/u).filter((clause) => targetPattern?.test(clause));
+  if (targetClauses.length) {
+    const currencies = [...new Set(targetClauses.flatMap((clause) =>
+      [...clause.matchAll(currencyPattern)].map((match) => explicitCurrencyCode(match[0])).filter(Boolean)))];
+    return currencies.length === 1 ? { fieldId: targetFieldId, currency: currencies[0] } : null;
+  }
+  if (answerMentions.length) return null;
+  const currencies = [...new Set([...sourceExcerpt.matchAll(currencyPattern)]
+    .map((match) => explicitCurrencyCode(match[0])).filter(Boolean))];
+  return currencies.length === 1 ? { fieldId: targetFieldId, currency: currencies[0] } : null;
+}
+
+function asIsSpecificCurrencyClarification(context, currencySourceExcerpt, fieldId) {
+  const clarification = asIsSpecificCurrencyClarificationDetails(context, currencySourceExcerpt);
+  return clarification?.fieldId === fieldId ? clarification.currency : null;
+}
+
+function withSourceBackedAsIsCurrency(fact, context, currencyClarificationExcerpt = null) {
+  if (!isRecord(fact) || FINANCIAL_FIELD_DEFINITION_BY_ID[fact.fieldId] ||
+      !AS_IS_CURRENT_STATE_FIELD_IDS.has(fact.fieldId) || fact.unit !== "currency_amount" ||
+      fact.value === null || typeof fact.sourceExcerpt !== "string") return fact;
+  const sourceCurrency = explicitCurrencyCode(fact.sourceExcerpt) ??
+    explicitWholeMessageCurrency(conversationUserSources(context).find((source) => source.includes(fact.sourceExcerpt)));
+  if (sourceCurrency !== null) return { ...fact, currency: sourceCurrency };
+
+  const explicitlyClarifiedCurrency = asIsCurrencyClarification(context, currencyClarificationExcerpt);
+  if (explicitlyClarifiedCurrency !== null) return { ...fact, currency: explicitlyClarifiedCurrency };
+  const specificallyClarifiedCurrency = asIsSpecificCurrencyClarification(context, currencyClarificationExcerpt, fact.fieldId);
+  if (specificallyClarifiedCurrency !== null) return { ...fact, currency: specificallyClarifiedCurrency };
+
+  const currentUserText = typeof context?.currentUserText === "string" ? context.currentUserText.trim() : "";
+  const lastAssistantMessage = Array.isArray(context?.history)
+    ? [...context.history].reverse().find((item) => item?.role === "assistant" && typeof item.content === "string")?.content ?? ""
+    : "";
+  const assistantAskedCurrency = /(?:貨幣|幣別|幣種|港幣|港元|HK\$|\bHKD\b|\bcurrency\b)/iu.test(lastAssistantMessage) &&
+    /(?:嗎|？|\?|what|which|whether)/iu.test(lastAssistantMessage);
+  const currencyAnswer = /^(?:(?:是|係|對|啱|沒錯|正確|yes|yeah|yep)\s*)?(?:HKD|HK\$|USD|CAD|AUD|GBP|EUR|JPY|CNY|SGD|港幣|港元|美元|美金|人民幣|人民币|澳元|加元|英鎊|英镑|歐元|欧元|日圓|日元|新加坡元)\s*[。.!！?？]?$/iu;
+  const affirmativeAnswer = /^(?:是|係|對|啱|沒錯|正確|yes|yeah|yep|ok)[。.!！]?$/iu;
+  const clarifiedCurrency = assistantAskedCurrency && currencyAnswer.test(currentUserText)
+    ? explicitCurrencyCode(currentUserText)
+    : assistantAskedCurrency && affirmativeAnswer.test(currentUserText)
+      ? explicitCurrencyCode(lastAssistantMessage)
+      : null;
+  return clarifiedCurrency === null ? { ...fact, currency: null } : { ...fact, currency: clarifiedCurrency };
+}
+
+function financialFactSourceMatches(fact, context) {
+  if (typeof context.currentUserText !== "string" || context.currentUserText.length === 0) return true;
+  if (typeof fact.sourceExcerpt !== "string") return false;
+  const source = conversationUserSources(context).find((item) => item.includes(fact.sourceExcerpt));
+  if (!source || isThirdPartyFinancialSource(fact.sourceExcerpt, source) ||
+      /(?:不想提供|拒絕提供|不要記錄|不要保存|唔想講|唔好記錄|唔要記低)/u.test(fact.sourceExcerpt)) return false;
+  const fieldSourcePatterns = {
+    as_is_monthly_income_self: /(?:本人|我|my\s+(?:monthly\s+)?(?:salary|income))/iu,
+    as_is_monthly_income_partner: /(?:太太|老婆|妻子|丈夫|老公|伴侶|partner|spouse)/iu,
+    as_is_cash_on_hand: /(?:現金|存款|cash)/iu,
+    as_is_monthly_income_household: AS_IS_HOUSEHOLD_INCOME_SOURCE,
+    as_is_monthly_expenses_total: AS_IS_MONTHLY_EXPENSES_TOTAL_SOURCE,
+    as_is_annual_travel_budget: /(?:旅遊|旅行|旅費|travel|holiday)/iu
+  };
+  const fieldPattern = fieldSourcePatterns[fact.fieldId];
+  if (fieldPattern && !fieldPattern.test(fact.sourceExcerpt)) return false;
+  if (["as_is_monthly_income_self", "as_is_monthly_income_partner", "as_is_monthly_income_household"].includes(fact.fieldId) &&
+      /(?:開支|支出|花費|expenses?|spending)/iu.test(fact.sourceExcerpt)) return false;
+  if (["as_is_monthly_income_self", "as_is_monthly_income_partner", "as_is_monthly_income_household"].includes(fact.fieldId)) {
+    const before = source.slice(0, source.indexOf(fact.sourceExcerpt));
+    const expenseHeadings = [...before.matchAll(/(?:每月|每個月|月度)?(?:家庭)?(?:開支|支出|花費)/gu)];
+    const lastExpense = expenseHeadings.at(-1)?.index ?? -1;
+    const incomeHeadings = [...before.matchAll(/(?:收入|月薪|月入|薪金|薪水|工資)/gu)];
+    const lastIncome = incomeHeadings.at(-1)?.index ?? -1;
+    if (lastExpense > lastIncome && !/(?:收入|月薪|月入|薪金|薪水|工資)/u.test(fact.sourceExcerpt)) return false;
+  }
+  if (fact.unit === "minor_currency_unit" && fact.value !== null &&
+      sourceAmountToMinorUnits(fact.sourceExcerpt) !== fact.value) return false;
+  if (fact.unit === "currency_amount" && fact.value !== null) {
+    const sourceAmount = sourceAmountToMinorUnits(fact.sourceExcerpt);
+    try {
+      if (sourceAmount === null || BigInt(parseMoneyToCents(fact.value)) !== BigInt(sourceAmount)) return false;
+    } catch {
+      return false;
+    }
+  }
+  const statedCurrency = explicitCurrencyCode(fact.sourceExcerpt);
+  if (statedCurrency && fact.currency !== statedCurrency) return false;
+  const statedMonthly = /(?:每月|每個月|月薪|月入|月租|月供|monthly)/iu.test(fact.sourceExcerpt);
+  const statedYearly = /(?:每年|每年度|年度|一年|annual(?:ly)?|yearly)/iu.test(fact.sourceExcerpt);
+  if (statedMonthly && fact.cadence !== "monthly") return false;
+  if (statedYearly && fact.cadence !== "yearly") return false;
+  return true;
+}
+
+function withFinancialFactSourceExcerpt(fact, context) {
+  if (!isRecord(fact) ||
+      typeof context.currentUserText !== "string" || context.currentUserText.length === 0) return fact;
+  const expectedAmount = fact.unit === "minor_currency_unit"
+    ? fact.value
+    : fact.unit === "currency_amount" && fact.value !== null
+      ? (() => { try { return parseMoneyToCents(fact.value); } catch { return null; } })()
+      : null;
+  const fieldSourcePatterns = {
+    as_is_monthly_income_self: /(?:本人|我|my\s+(?:monthly\s+)?(?:salary|income))/iu,
+    as_is_monthly_income_partner: /(?:太太|老婆|妻子|丈夫|老公|伴侶|partner|spouse)/iu,
+    as_is_cash_on_hand: /(?:現金|存款|cash)/iu,
+    as_is_monthly_income_household: AS_IS_HOUSEHOLD_INCOME_SOURCE,
+    as_is_monthly_expenses_total: AS_IS_MONTHLY_EXPENSES_TOTAL_SOURCE,
+    as_is_annual_travel_budget: /(?:旅遊|旅行|旅費|travel|holiday)/iu
+  };
+  const fieldPattern = fieldSourcePatterns[fact.fieldId];
+  if (!fieldPattern) return fact;
+  const providedExcerpt = typeof fact.sourceExcerpt === "string" ? fact.sourceExcerpt : null;
+  const allSources = conversationUserSources(context);
+  const excerptSources = providedExcerpt === null ? [] : allSources.filter((source) => source.includes(providedExcerpt));
+  if (providedExcerpt !== null && excerptSources.length === 0) return fact;
+  // A supplied source and value are evidence to validate, not a hint to
+  // replace the amount with another clause belonging to the same person.
+  if (providedExcerpt !== null && fieldPattern.test(providedExcerpt)) {
+    const sourceAmount = sourceAmountToMinorUnits(providedExcerpt);
+    if (sourceAmount === null) return fact;
+    return {
+      ...fact,
+      value: fact.unit === "minor_currency_unit" ? sourceAmount :
+        fact.unit === "currency_amount" ? majorCurrencyAmountFromMinorUnits(sourceAmount) : fact.value
+    };
+  }
+
+  const sourceClauses = (sources) => sources.flatMap((source) =>
+    source.split(/[，；;。！？!?\n]|,(?!\d{3}(?:\D|$))/u)
+      .map((clause) => clause.trim())
+      .filter((clause) => clause.length > 0 && fieldPattern.test(clause))
+      .map((clause) => ({ clause, sourceAmount: sourceAmountToMinorUnits(clause) }))
+      .filter(({ sourceAmount }) => sourceAmount !== null)
+  );
+  if (providedExcerpt !== null) {
+    const sourceAmount = sourceAmountToMinorUnits(providedExcerpt);
+    const matching = sourceClauses(excerptSources).filter((candidate) => candidate.sourceAmount === sourceAmount);
+    if (sourceAmount === null || matching.length !== 1) return fact;
+    return {
+      ...fact,
+      value: fact.unit === "minor_currency_unit" ? sourceAmount :
+        fact.unit === "currency_amount" ? majorCurrencyAmountFromMinorUnits(sourceAmount) : fact.value,
+      sourceExcerpt: matching[0].clause
+    };
+  }
+  const normalizeToSource = ({ clause, sourceAmount }) => ({
+    ...fact,
+    value: fact.unit === "minor_currency_unit"
+      ? sourceAmount
+      : fact.unit === "currency_amount"
+        ? majorCurrencyAmountFromMinorUnits(sourceAmount)
+        : fact.value,
+    sourceExcerpt: clause
+  });
+
+  const currentTextHasField = fieldPattern.test(context.currentUserText);
+  const currentCandidates = sourceClauses([context.currentUserText]);
+  if (currentCandidates.length === 1) return normalizeToSource(currentCandidates[0]);
+  if (currentTextHasField) return fact;
+
+  const excerptAlreadyVerifiesFact = providedExcerpt !== null &&
+    fieldPattern.test(providedExcerpt) && expectedAmount !== null && typeof expectedAmount === "string" &&
+    sourceAmountToMinorUnits(providedExcerpt) === expectedAmount;
+  if (excerptAlreadyVerifiesFact) return fact;
+
+  const candidateSources = excerptSources.length > 0 ? excerptSources : allSources;
+  const candidates = sourceClauses(candidateSources);
+  const unique = [...new Map(candidates.map(({ clause, sourceAmount }) => [clause, sourceAmount])).entries()];
+  if (unique.length !== 1) return fact;
+  const [clause, sourceAmount] = unique[0];
+  return normalizeToSource({ clause, sourceAmount });
+}
+
+function canonicalConversationFactField(fact) {
+  if (["as_is_monthly_household_income", "as_is_monthly_income_household_combined"].includes(fact.fieldId)) {
+    return { ...fact, fieldId: "as_is_monthly_income_household" };
+  }
+  return fact;
+}
+
+function canonicalAsIsCurrencyClarificationFact(snapshot, context, clarification) {
+  if (!clarification || !AS_IS_CURRENT_STATE_FIELD_IDS.has(clarification.fieldId)) return null;
+  const matchingFacts = snapshot.planning.financialFacts.filter((fact) => fact.status === "saved" && fact.fieldId === clarification.fieldId);
+  if (matchingFacts.length !== 1 || matchingFacts[0].currency !== null || matchingFacts[0].value === null ||
+      matchingFacts[0].unit !== "currency_amount") return null;
+  const savedFact = matchingFacts[0];
+  const fieldMention = AS_IS_CURRENCY_FIELD_MENTIONS[clarification.fieldId];
+  const targetClauses = (context.currentUserText ?? "").split(/[。！？?；，\n]|,(?!\d{3}(?:\D|$))/u).filter((clause) => fieldMention?.test(clause));
+  if (targetClauses.length) {
+    const currentAmounts = [...new Set(targetClauses.map(sourceAmountToMinorUnits).filter(Boolean))];
+    if (currentAmounts.length > 1) return null;
+    if (currentAmounts.length === 1) {
+      let savedAmount;
+      try { savedAmount = parseMoneyToCents(savedFact.value); } catch { return null; }
+      if (BigInt(currentAmounts[0]) !== BigInt(savedAmount)) return null;
+    }
+  }
+  const candidate = withFinancialFactDefaults(withFinancialFactSourceExcerpt({
+    fieldId: savedFact.fieldId,
+    subjectId: savedFact.subjectId,
+    financialItemId: savedFact.financialItemId,
+    value: savedFact.value,
+    unit: savedFact.unit,
+    currency: clarification.currency,
+    cadence: savedFact.cadence,
+    certainty: savedFact.certainty,
+    temporalBasis: savedFact.temporalBasis,
+    validFrom: savedFact.validFrom,
+    validTo: savedFact.validTo,
+    ownerId: savedFact.ownerId,
+    payerId: savedFact.payerId
+  }, context));
+  const sourced = withSourceBackedAsIsCurrency(candidate, context, context.currentUserText);
+  return sourced.currency === clarification.currency && financialFactSourceMatches(sourced, context) ? sourced : null;
+}
+
+function financialFactStorageInput(fact) {
+  const { sourceExcerpt: _sourceExcerpt, ...storedInput } = fact;
+  return storedInput;
+}
+
+function preserveExpenseTotalPurpose(input, snapshot) {
+  if (input.fieldId !== "as_is_monthly_expenses_total") return input;
+  const previous = snapshot.planning.financialFacts.find((fact) => fact.status === "saved" &&
+    fact.fieldId === input.fieldId && (fact.subjectId ?? null) === input.subjectId &&
+    fact.financialItemId === input.financialItemId);
+  return previous?.purpose ? { ...input, purpose: previous.purpose } : input;
+}
+
+function existingConversationFact(snapshot, fact, context, currencyClarificationExcerpt) {
+  const compactLean=context.planStartRevision!==undefined && fact.fieldId==="as_is_low_season_monthly_income_self";
+  if (!context.currentUserText || !fact.sourceExcerpt || (!compactLean && !AS_IS_CURRENT_STATE_FIELD_IDS.has(fact.fieldId))) return null;
+  const previous = snapshot.planning.financialFacts.find((item) => item.status === "saved" &&
+    item.fieldId === fact.fieldId && item.subjectId === fact.subjectId && item.financialItemId === fact.financialItemId);
+  if (!previous) return null;
+  const sameValue = String(previous.value).replaceAll(",", "") === String(fact.value).replaceAll(",", "") &&
+    previous.unit === fact.unit;
+  const currentSource = context.currentUserText.includes(fact.sourceExcerpt);
+  if (!currentSource) {
+    const currencyUpdate = sameValue && fact.currency && fact.currency !== previous.currency &&
+      (asIsSpecificCurrencyClarificationDetails(context, currencyClarificationExcerpt)?.fieldId === fact.fieldId ||
+        (previous.currency === null && !explicitCurrencyCode(fact.sourceExcerpt)));
+    return currencyUpdate ? null : previous;
+  }
+  return sameValue && ["currency", "cadence", "temporalBasis", "validFrom", "validTo", "ownerId", "payerId"]
+    .every((key) => previous[key] === fact[key]) ? previous : null;
 }
 
 function financialItemCurrentRevision(snapshot, financialItemId) {
@@ -230,12 +658,26 @@ function describeFinancialFactField(fact, financialItemRevision = null) {
 }
 
 function presentFinancialFact(fact, asOfDate = currentHongKongDate(), financialItemRevision = null) {
+  const { certainty: _legacyCertainty, ...providedFact } = fact;
   return {
-    ...fact,
+    ...providedFact,
     fieldInterpretation: describeFinancialFactField(fact, financialItemRevision),
     declaredValidityPeriod: { asOfDate, status: assessDeclaredValidityPeriod(fact, asOfDate) },
     freshnessStatus: "not_assessed"
   };
+}
+
+function presentBalanceObservation(observation) {
+  const { certainty: _legacyCertainty, precision: _legacyPrecision, ...providedObservation } = observation;
+  return providedObservation;
+}
+
+function presentFinancialEvidence(value) {
+  if (Array.isArray(value)) return value.map(presentFinancialEvidence);
+  if (!isRecord(value)) return value;
+  return Object.fromEntries(Object.entries(value)
+    .filter(([key]) => key !== "certainty" && key !== "containsEstimates")
+    .map(([key, entry]) => [key, presentFinancialEvidence(entry)]));
 }
 
 function financialItemRevisionIndexes(snapshot) {
@@ -270,7 +712,6 @@ function buildFinancialRequirementEvidence(snapshot, asOfDate) {
       dataKind: "financial_fact",
       fieldId: fact.fieldId,
       scopeKind: (fact.subjectId ?? null) === null && (fact.financialItemId ?? null) === null ? "plan" : "scoped",
-      certainty: fact.certainty,
       valuePresent: fact.value !== null,
       validityStatus: assessDeclaredValidityPeriod(fact, asOfDate)
     }];
@@ -287,7 +728,6 @@ function buildFinancialRequirementEvidence(snapshot, asOfDate) {
       dataKind: "balance_observation",
       kind: currentRevision.kind,
       category: currentRevision.category,
-      certainty: observation.certainty,
       valuePresent: true,
       asOfDate: observation.asOfDate,
       freshnessStatus: "not_assessed"
@@ -399,16 +839,6 @@ function isExactActualObservationSource(input, context) {
   const normalizedDate = year + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0");
   if (normalizedDate !== input.asOfDate || Number.isNaN(Date.parse(normalizedDate + "T00:00:00Z")) ||
       new Date(normalizedDate + "T00:00:00Z").toISOString().slice(0, 10) !== normalizedDate) return false;
-  const statusTerms = /(?:確定(?:定|還是)估算|金額.{0,8}狀態|資料狀態|確定程度|certainty|confirmed\s*(?:or|\/)\s*estimate)/iu;
-  const unknownTerms = /(?:(?:暫時)?未(?:有)?(?:特別)?(?:標明|說明|講明?|確認)|未核實|不確定|唔清楚|唔肯定|not\s+(?:specified|stated|sure|known)|unknown|unconfirmed)/iu;
-  const sourceHasUnknownCertainty = statusTerms.test(input.sourceExcerpt) && unknownTerms.test(input.sourceExcerpt);
-  const userHasUnknownCertainty = typeof context.currentUserText === "string" &&
-    statusTerms.test(context.currentUserText) && unknownTerms.test(context.currentUserText);
-  if (userHasUnknownCertainty && !sourceHasUnknownCertainty) return false;
-  const isEstimate = /(?:大約|大概|估計|估算|左右|約|可能|未核實)/u.test(input.sourceExcerpt);
-  const isConfirmed = /(?:已確認|已核實|確定無誤|確定正確|confirmed|verified)/iu.test(input.sourceExcerpt);
-  const sourceCertainty = sourceHasUnknownCertainty ? "unknown" : isEstimate ? "estimate" : isConfirmed ? "confirmed" : "unknown";
-  if (sourceCertainty !== input.certainty) return false;
   if (input.scopeId === "cash_on_hand") {
     return input.accountLabel == null && /(?:手頭現金|身上現金|現金餘額|現金結餘|cash\s+on\s+hand)/iu.test(input.sourceExcerpt);
   }
@@ -484,24 +914,72 @@ function conversationUserSources(context) {
   ];
 }
 
-const MONTHLY_CASHFLOW_CATEGORY_SOURCE_TERMS = Object.freeze({
-  income: Object.freeze({
-    salary: ["薪金", "工資", "月薪"], business: ["業務收入", "自僱收入"], rental: ["租金收入", "收租"],
-    investment: ["投資收入", "股息", "利息收入"], benefit: ["津貼", "福利"], other: ["其他收入"], unclassified: ["尚未分類收入"]
-  }),
-  expense: Object.freeze({
-    housing: ["住屋", "租金", "按揭供款"], daily_essentials: ["日常必需", "日常必須", "必需用品"],
-    transport: ["交通"], household: ["家用", "家庭開支", "家居帳單"], childcare: ["育兒", "托兒", "照顧開支"],
-    education: ["教育", "學費", "課外活動"], travel: ["旅遊", "旅行開支"], insurance: ["保險", "保費"],
-    tax: ["稅項", "稅款"], debt_repayment: ["債務還款", "貸款供款", "信用卡還款"], healthcare: ["醫療", "健康開支"],
-    subscriptions: ["訂閱", "通訊費"], other: ["其他開支"], unclassified: ["尚未分類開支"]
-  })
-});
+function conversationAssistantMessages(context) {
+  return Array.isArray(context.history)
+    ? context.history.filter((item) => item?.role === "assistant" && typeof item.content === "string").map((item) => item.content)
+    : [];
+}
+
+function monthlyBudgetCurrencyClarification(context, currencySourceExcerpt) {
+  const currentUserText = typeof context.currentUserText === "string" ? context.currentUserText : "";
+  if (typeof currencySourceExcerpt !== "string" || currencySourceExcerpt.length < 1 || currencySourceExcerpt.length > 120 ||
+      !currentUserText.includes(currencySourceExcerpt)) return null;
+
+  const lastAssistantMessage = conversationAssistantMessages(context).at(-1) ?? "";
+  const assistantAskedCurrency = /(?:貨幣|幣別|幣種|港幣|港元|HK\$|\bHKD\b|\bcurrency\b)/iu.test(lastAssistantMessage) &&
+    /(?:嗎|？|\?|what|which|whether)/iu.test(lastAssistantMessage);
+  if (!assistantAskedCurrency) return null;
+
+  const currencyMatches = [...currencySourceExcerpt.matchAll(/\b(HKD|USD|CAD|AUD|GBP|EUR|JPY|CNY)\b|HK\$|港幣|港元/giu)];
+  const currencies = [...new Set(currencyMatches.map((match) => /^(?:HKD|HK\$|港幣|港元)$/iu.test(match[0]) ? "HKD" : match[1].toUpperCase()))];
+  const affirmativeOnly = /^(?:(?:是|係|對|啱|沒錯|正確|yes|yeah|yep|ok)[，,、\s]*)*[。.!！?？]*$/iu.test(currencySourceExcerpt.trim());
+  const currencyFromQuestion = explicitCurrencyCode(lastAssistantMessage);
+  const clarifiedCurrency = currencies.length === 1
+    ? currencies[0]
+    : currencies.length === 0 && affirmativeOnly
+      ? currencyFromQuestion
+      : null;
+  if (!clarifiedCurrency || currencies.length > 1) return null;
+
+  const currentMessageBindsMonthlyBudgets = /(?:全部|所有|每項|每筆|上述|以上|列出|這些|都)/u.test(currentUserText) &&
+    /(?:每月|每個月|月度)/u.test(currentUserText) && /(?:預算|budget)/iu.test(currentUserText);
+  const assistantAskedAboutMonthlyBudgets = /(?:每月|每個月|月度)/u.test(lastAssistantMessage) &&
+    /(?:預算|budget|開支|支出|expenses?)/iu.test(lastAssistantMessage);
+  const historyHasMonthlyBudgetSource = conversationUserSources(context).some((source) =>
+    /(?:每月|每個月|月度)/u.test(source) && /(?:預算|budget)/iu.test(source));
+  if (!historyHasMonthlyBudgetSource || (!currentMessageBindsMonthlyBudgets && !assistantAskedAboutMonthlyBudgets)) return null;
+  return clarifiedCurrency;
+}
+
+function monthlyBudgetSharedCurrency(context, currencySourceExcerpt, entries) {
+  const currentUserText = typeof context.currentUserText === "string" ? context.currentUserText : "";
+  if (!Array.isArray(entries) || entries.length === 0 ||
+      entries.some((entry) => typeof entry?.sourceExcerpt !== "string" || !currentUserText.includes(entry.sourceExcerpt)) ||
+      !/(?:每月|每個月|月度)/u.test(currentUserText) || !/(?:預算|budget|預留)/iu.test(currentUserText)) return null;
+  let currencySource = currentUserText;
+  let currencyMatches;
+  if (currencySourceExcerpt !== undefined) {
+    if (typeof currencySourceExcerpt !== "string" || currencySourceExcerpt.length < 1 || currencySourceExcerpt.length > 160 ||
+        !currentUserText.includes(currencySourceExcerpt) ||
+        !/(?:全部|所有|各項|每項|每筆|上述|以上|整批|全都|都用|都係|均為|皆為|一律|all|every|each)/iu.test(currencySourceExcerpt)) return null;
+    currencySource = currencySourceExcerpt;
+    currencyMatches = [...currencySource.matchAll(/\b(HKD|USD|CAD|AUD|GBP|EUR|JPY|CNY)\b|HK\$|港幣|港元/giu)];
+  } else {
+    const sharedCurrencyPattern = /(?:均為|皆為|都用|都係|(?:全部|所有|各項|每項|每筆|上述|以上|整批|全都)(?:金額|預算)?(?:都)?(?:是|為|用|係)?|一律(?:都)?(?:是|為|用|係)?|all\s+(?:listed\s+)?(?:amounts|budgets)\s+(?:are|in))\s*(?:金額|預算)?\s*(HKD|USD|CAD|AUD|GBP|EUR|JPY|CNY|HK\$|港幣|港元)/giu;
+    currencyMatches = [...currencySource.matchAll(sharedCurrencyPattern)];
+  }
+  const currencies = [...new Set(currencyMatches.map((match) => {
+    const token = match[1] ?? match[0];
+    return /^(?:HKD|HK\$|港幣|港元)$/iu.test(token) ? "HKD" : token.toUpperCase();
+  }))];
+  return currencies.length === 1 ? currencies[0] : null;
+}
+
 
 function validateMonthlyCashflowPrefill(candidate, recordKind, context) {
   if (!isRecord(candidate) || Object.keys(candidate).some((key) => !["flowType", "categoryId", "amount", "certainty", "sourceExcerpt"].includes(key)) ||
       !["income", "expense"].includes(candidate.flowType) || typeof candidate.categoryId !== "string" ||
-      !["confirmed", "estimate", "unknown"].includes(candidate.certainty) || typeof candidate.sourceExcerpt !== "string" ||
+      typeof candidate.sourceExcerpt !== "string" ||
       candidate.sourceExcerpt.length < 1 || candidate.sourceExcerpt.length > 120) {
     throw new CapabilityError("invalid", "分類收支表格的預填欄位格式不正確。 ");
   }
@@ -518,13 +996,7 @@ function validateMonthlyCashflowPrefill(candidate, recordKind, context) {
   }
 
   const amountMatches = [...candidate.sourceExcerpt.matchAll(/(?:(?:HKD|HK\$|港幣|港元)\s*)?([\d,]+(?:\.\d{1,2})?)\s*(?:元|蚊)?/giu)];
-  if (candidate.certainty === "unknown") {
-    if (candidate.amount !== null || amountMatches.length !== 0 || !/(?:未知|不清楚|不知道|不記得|未有資料|未有數字|未確定|唔知|唔清楚|記唔起)/u.test(candidate.sourceExcerpt)) {
-      throw new CapabilityError("invalid", "未知分類預填需要有相符的明確原句。 ");
-    }
-    return { amount: "", certainty: "unknown", sourceExcerpt: candidate.sourceExcerpt };
-  }
-  if (typeof candidate.amount !== "string" || amountMatches.length !== 1 ||
+  if (amountMatches.length !== 1 ||
       /(?:未知|不清楚|不知道|不記得|未有資料|未有數字|未確定|唔知|唔清楚|記唔起)/u.test(candidate.sourceExcerpt)) {
     throw new CapabilityError("invalid", "分類金額預填需要有一個清楚的原句金額。 ");
   }
@@ -536,11 +1008,147 @@ function validateMonthlyCashflowPrefill(candidate, recordKind, context) {
   } catch {
     throw new CapabilityError("invalid", "分類金額預填格式不正確。 ");
   }
-  const isEstimate = /(?:大約|大概|估計|估算|左右|約|粗略|我估|可能|或許)/u.test(candidate.sourceExcerpt);
-  if (amountMinor !== sourceAmountMinor || candidate.certainty !== (isEstimate ? "estimate" : "confirmed")) {
-    throw new CapabilityError("invalid", "分類金額或估算狀態與用戶原句不相符。 ");
+  if (amountMinor !== sourceAmountMinor) {
+    throw new CapabilityError("invalid", "分類金額與用戶原句不相符。 ");
   }
-  return { amount: decimalFromCents(amountMinor), certainty: candidate.certainty, sourceExcerpt: candidate.sourceExcerpt };
+  return { amount: decimalFromCents(amountMinor), certainty: "estimate", sourceExcerpt: candidate.sourceExcerpt };
+}
+
+function cleanMonthlyBudgetLabel(value) {
+  return value
+    .replace(/\b(?:HKD|USD|CAD|AUD|GBP|EUR|JPY|CNY)\b|HK\$|港幣|港元/giu, " ")
+    .replace(/[\d,]+(?:\.\d{1,2})?\s*(?:元|蚊)?/gu, " ")
+    .replace(/(?:每個月|每月|月度|每年度|每年|年度|預算|預留|實際|計劃)/gu, " ")
+    .replace(/[，,、：:；;。.!！?？()（）]/gu, " ")
+    .replace(/\s+/gu, " ")
+    .replace(/(?<=[\p{Script=Han}])\s+(?=[\p{Script=Han}])/gu, "")
+    .trim();
+}
+
+function normalizeMonthlyBudgetCategory(candidate) {
+  const sourceExcerpt = candidate.sourceExcerpt;
+  const literalLabel = typeof candidate.customLabel === "string" && sourceExcerpt.includes(candidate.customLabel)
+    ? cleanMonthlyBudgetLabel(candidate.customLabel)
+    : null;
+  const matchingCategories = Object.entries(MONTHLY_CASHFLOW_CATEGORY_SOURCE_TERMS.expense)
+    .filter(([, terms]) => terms.some((term) => sourceExcerpt.includes(term)))
+    .map(([categoryId]) => categoryId);
+  if (matchingCategories.length === 1) {
+    return { categoryId: matchingCategories[0], customLabel: literalLabel || null };
+  }
+  if (matchingCategories.length > 1) return null;
+  const customLabel = literalLabel || cleanMonthlyBudgetLabel(sourceExcerpt);
+  if (!customLabel || !/[\p{L}\p{N}]/u.test(customLabel)) return null;
+  return { categoryId: "other", customLabel };
+}
+
+function validateMonthlyBudgetEntry(candidate, context, planCurrency, clarifiedCurrency = null, sharedCurrency = null) {
+  const allowedKeys = ["flowType", "categoryId", "customLabel", "amount", "sourceExcerpt"];
+  if (!isRecord(candidate) || Object.keys(candidate).some((key) => !allowedKeys.includes(key)) ||
+      candidate.flowType !== "expense" || typeof candidate.categoryId !== "string" ||
+      !(candidate.customLabel === null || typeof candidate.customLabel === "string" && candidate.customLabel.trim() === candidate.customLabel && candidate.customLabel.length <= 80) ||
+      typeof candidate.sourceExcerpt !== "string" || candidate.sourceExcerpt.length < 1 || candidate.sourceExcerpt.length > 320) {
+    throw new CapabilityError("invalid", "分類預算項目格式不正確；沒有保存資料。");
+  }
+  const source = conversationUserSources(context).find((item) => item.includes(candidate.sourceExcerpt));
+  if (!source) throw new CapabilityError("invalid", "sourceExcerpt 不是用戶原句中的連續原文。請逐字摘錄該項名稱和一個金額，不要改寫或加入文字。");
+  if (isThirdPartyFinancialSource(candidate.sourceExcerpt, source) ||
+      /(?:不想提供|拒絕提供|不要記錄|不要保存|唔想講|唔好記錄|唔要記低)/u.test(candidate.sourceExcerpt)) {
+    throw new CapabilityError("invalid", "這項來源文字不是用戶直接提供的可保存預算；沒有保存資料。");
+  }
+  const normalizedCategory = normalizeMonthlyBudgetCategory(candidate);
+  if (!normalizedCategory) throw new CapabilityError("invalid", "這項支出的標準分類或自訂標籤仍無法從該筆原句安全判定。請使用原句中的一個分類詞；若沒有標準分類詞，請將原句名稱逐字放入 customLabel。");
+  if (HYPOTHETICAL_FINANCE.test(candidate.sourceExcerpt) || /(?:可能|或許|未必|如果|假設|情境)/u.test(candidate.sourceExcerpt)) {
+    throw new CapabilityError("invalid", "假設或方案金額不能保存為目前月度預算；沒有保存資料。");
+  }
+  if (/(?:每年|每年度|年度|annual(?:ly)?|yearly)/iu.test(candidate.sourceExcerpt)) {
+    throw new CapabilityError("invalid", "年度金額不能記錄為月度預算；沒有保存資料。");
+  }
+  const amountMatches = [...candidate.sourceExcerpt.matchAll(/(?:(?:HKD|HK\$|港幣|港元)\s*)?([\d,]+(?:\.\d{1,2})?)\s*(?:元|蚊)?/giu)];
+  if (amountMatches.length !== 1 ||
+      /(?:未知|不清楚|不知道|不記得|未有資料|未有數字|未確定|唔知|唔清楚|記唔起)/u.test(candidate.sourceExcerpt)) {
+    throw new CapabilityError("invalid", "分類預算需要一個清楚的原句金額；沒有保存資料。");
+  }
+  let amountMinor;
+  try {
+    amountMinor = parseMoneyToCents(amountMatches[0][1]);
+  } catch {
+    throw new CapabilityError("invalid", "分類預算金額格式不正確；沒有保存資料。");
+  }
+  const statedCurrency = explicitCurrencyCode(candidate.sourceExcerpt) ?? sharedCurrency ?? clarifiedCurrency;
+  if (!statedCurrency || statedCurrency !== planCurrency) {
+    throw new CapabilityError("needs_user_input", "分類預算幣別未能清楚記錄；已知金額沒有因此保存，請先說明幣別。", { reason: "currency_missing_or_mismatch" });
+  }
+  return { flowType: "expense", categoryId: normalizedCategory.categoryId, customLabel: normalizedCategory.customLabel,
+    amountMinor, currency: statedCurrency, sourceExcerpt: candidate.sourceExcerpt };
+}
+
+function validatePendingMonthlyExpense(candidate, context) {
+  const allowedKeys = ["label", "sourceExcerpt"];
+  if (!isRecord(candidate) || Object.keys(candidate).some((key) => !allowedKeys.includes(key)) ||
+      typeof candidate.label !== "string" || candidate.label.trim() !== candidate.label || candidate.label.length < 1 || candidate.label.length > 120 ||
+      typeof candidate.sourceExcerpt !== "string" ||
+      candidate.sourceExcerpt.length < 1 || candidate.sourceExcerpt.length > 320 || !candidate.sourceExcerpt.includes(candidate.label)) {
+    throw new CapabilityError("invalid", "每月開支項目的名稱或原句格式不正確；沒有保存資料。 ");
+  }
+  const source = conversationUserSources(context).find((item) => item.includes(candidate.sourceExcerpt));
+  if (!source || !MONTHLY_BASIS.test(source)) throw new CapabilityError("invalid", "每月開支項目必須來自用戶原句中的每月資料；沒有保存資料。 ");
+  if (isThirdPartyFinancialSource(candidate.sourceExcerpt, source) ||
+      /(?:不想提供|拒絕提供|不要記錄|不要保存|唔想講|唔好記錄|唔要記低)/u.test(candidate.sourceExcerpt) ||
+      HYPOTHETICAL_FINANCE.test(candidate.sourceExcerpt) || /(?:每年|每年度|年度|annual(?:ly)?|yearly)/iu.test(candidate.sourceExcerpt)) {
+    throw new CapabilityError("invalid", "這項來源文字不是可保存的目前每月開支；沒有保存資料。 ");
+  }
+  const amountMatches = [...candidate.sourceExcerpt.matchAll(/(?:(?:HKD|HK\$|港幣|港元|USD|美元|美金|CNY|人民幣|人民币|AUD|澳元|CAD|加元|GBP|英鎊|英镑|EUR|歐元|欧元|JPY|日圓|日元|SGD|新加坡元)\s*)?([\d,]+(?:\.\d{1,2})?)\s*(?:元|蚊)?/giu)];
+  if (amountMatches.length !== 1 || /(?:未知|不清楚|不知道|不記得|未有資料|未有數字|未確定|唔知|唔清楚|記唔起)/u.test(candidate.sourceExcerpt)) {
+    throw new CapabilityError("invalid", "每項待整理開支要有一個清楚金額；沒有保存資料。 ");
+  }
+  let amountMinor;
+  try {
+    amountMinor = parseMoneyToCents(amountMatches[0][1]);
+  } catch {
+    throw new CapabilityError("invalid", "每月開支金額格式不正確；沒有保存資料。 ");
+  }
+  return {
+    label: candidate.label,
+    amountMinor,
+    currency: explicitCurrencyCode(candidate.sourceExcerpt) ?? explicitWholeMessageCurrency(source),
+    sourceExcerpt: candidate.sourceExcerpt
+  };
+}
+
+function explicitExpenseSourcePeriod(source) {
+  const text = String(source ?? "");
+  const numeric = [...text.matchAll(/(20\d{2})\s*(?:-|\/|\.|年)\s*(1[0-2]|0?[1-9])(?:\s*(?:-|\/|\.|月)\s*(3[01]|[12]\d|0?[1-9]))?(?!\d)/gu)];
+  if (numeric.length === 1) return { year: Number(numeric[0][1]), month: Number(numeric[0][2]),
+    day: numeric[0][3] ? Number(numeric[0][3]) : null };
+  if (numeric.length > 1) return null;
+  const chineseMonths = new Map([
+    ["一", 1], ["二", 2], ["三", 3], ["四", 4], ["五", 5], ["六", 6], ["七", 7], ["八", 8], ["九", 9],
+    ["十", 10], ["十一", 11], ["十二", 12]
+  ]);
+  const chinese = [...text.matchAll(/(十一|十二|十|[一二三四五六七八九])月/gu)]
+    .filter((match) => !(match[1] === "一" && match.index > 0 && text[match.index - 1] === "另"));
+  if (chinese.length !== 1) return null;
+  const month = chineseMonths.get(chinese[0][1]);
+  return month ? { year: null, month, day: null } : null;
+}
+
+function sourcePeriodsAreDistinct(leftSource, rightSource) {
+  const left = explicitExpenseSourcePeriod(leftSource);
+  const right = explicitExpenseSourcePeriod(rightSource);
+  if (!left || !right) return false;
+  if (left.month !== right.month) return true;
+  if (left.year !== null && right.year !== null && left.year !== right.year) return true;
+  return left.year === right.year && left.year !== null && left.day !== null && right.day !== null && left.day !== right.day;
+}
+
+function monthlyCashflowPurposeClarification(context, sourceExcerpt) {
+  const currentUserText = typeof context.currentUserText === "string" ? context.currentUserText : "";
+  if (typeof sourceExcerpt !== "string" || sourceExcerpt.length < 1 || sourceExcerpt.length > 160 || !currentUserText.includes(sourceExcerpt)) return null;
+  const lastAssistantMessage = conversationAssistantMessages(context).at(-1) ?? "";
+  const assistantAskedBudgetOrActual = /(?:預算|budget)/iu.test(lastAssistantMessage) && /(?:實際|已花|花費|開支|支出|actual|spent)/iu.test(lastAssistantMessage);
+  const clarifiedBudget = /(?:預算|budget)/iu.test(sourceExcerpt) && !/(?:實際|已發生|已花|actual|spent)/iu.test(sourceExcerpt);
+  return assistantAskedBudgetOrActual && clarifiedBudget ? sourceExcerpt : null;
 }
 
 function validateSessionAnalysisComparisonTarget(target, targetKind, context) {
@@ -577,9 +1185,141 @@ function explicitlyRequestsSessionNote(text) {
   return typeof text === "string" && /(?:記低|記下|寫低|寫下|加到(?:會談)?筆記|保存(?:為|成)?(?:一項)?筆記|存下(?:這|呢)(?:項|件)?(?:資料|事情|筆記)|please\s+(?:save|write|add)\s+(?:this\s+)?(?:as\s+)?a?\s*note|please\s+note\s+this|make\s+a\s+note|add\s+this\s+to\s+(?:my\s+)?notes)/iu.test(text);
 }
 
+// Convert a model-selected, single monetary declaration to the existing batch contract.
+// No amount, date, identity or currency is supplied by the model independently.
+// A leading monthly qualifier can cover adjacent coordinated income clauses.
+// Do not borrow a period from conversation history, a different sentence or a budget.
+const trailingIncome=/^(每月|每個月)?\s*(我本人|本人|我(?:太太|老婆|伴侶|老公|丈夫)?|太太|老婆|伴侶|老公|丈夫)\s*(每月|每個月)?\s*有?\s*(?:HKD|港幣|港元|USD|美元)?\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?\s*[萬万]?\s*(?:港幣|港元|美元)?\s*收入$/iu;
+function coordinatedIncome(fieldId,excerpt,text){
+  const m=excerpt.match(trailingIncome);
+  if(!m)return false;
+  const self= /^(我本人|本人|我)$/u.test(m[2]);
+  if(fieldId!==(self?"as_is_monthly_income_self":"as_is_monthly_income_partner"))return false;
+  if(m[1]||m[3])return true;
+  const index=text.indexOf(excerpt);
+  if(index<1 || index!==text.lastIndexOf(excerpt))return false;
+  const prefix=text.slice(0,index).trimEnd();
+  if(!/[，、,]$/u.test(prefix))return false;
+  const prior=prefix.slice(0,-1).split(/[，、。；;！？!?\n]|,(?!\d{3}(?:\D|$))/u).at(-1).trim().match(trailingIncome);
+  return !!prior?.[1] && self!==/^(我本人|本人|我)$/u.test(prior[2]);
+}
+
+export function planFactFromSource({fieldId,sourceExcerpt},text="") {
+  const coordinated=coordinatedIncome(fieldId,sourceExcerpt,text);
+  const directCash=fieldId==="as_is_cash_on_hand" && /^(?:而家|現在|目前)\s*(?:我本人|本人|我)\s*有\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?\s*[萬万]?\s*現金$/u.test(sourceExcerpt);
+  const cash=fieldId==="as_is_cash_on_hand",lean=fieldId==="as_is_low_season_monthly_income_self";
+  const currency=explicitCurrencyCode(sourceExcerpt), minor=sourceAmountToMinorUnits(sourceExcerpt);
+  if(minor===null || (lean && (!currency || currency==="JPY"))) return null;
+  if(!currency && !coordinated && !directCash) {
+    // Only exact present-tense declarations. Never assign the plan currency by default.
+    const subject={
+      as_is_monthly_income_self:/^(?:我本人|本人|我)(?:每月收入|月薪|月入)$/u,
+      as_is_monthly_income_partner:/^(?:太太|老婆|伴侶|老公|丈夫)(?:每月收入|月薪|月入)$/u,
+      as_is_monthly_income_household:/^家庭每月(?:總)?收入$/u,
+      as_is_cash_on_hand:/^(?:而家|現在|目前)?手頭(?:上)?(?:有|現金|有現金)$/u
+    }[fieldId];
+    const match=sourceExcerpt.match(/^([\p{Script=Han}]+)\s*(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?\s*(?:萬|万)?\s*(現金)?$/u);
+    if(!match || !subject?.test(match[1]) || (match[2]&&!cash)) return null;
+  }
+  if(!cash && !coordinated && (!MONTHLY_BASIS.test(sourceExcerpt) && !/月薪|月入/u.test(sourceExcerpt) ||
+      !/收入|月薪|月入|薪金|工資|income|salary/iu.test(sourceExcerpt))) return null;
+  if(lean!==/淡季/u.test(sourceExcerpt) || /支出|開支|預算|每年|曾經|去年|之前/u.test(sourceExcerpt)) return null;
+  if((lean || fieldId==="as_is_monthly_income_self") && /太太|老婆|伴侶|丈夫|老公|家庭|合共/u.test(sourceExcerpt)) return null;
+  if(lean && !/本人|我/u.test(sourceExcerpt)) return null;
+  if(cash && !directCash && !explicitCurrentStateCoverageFacts(sourceExcerpt).some(f=>f.fieldId===fieldId)) return null;
+  return {fieldId,sourceExcerpt,currency,unit:lean?"minor_currency_unit":"currency_amount",
+    value:lean?minor:majorCurrencyAmountFromMinorUnits(minor),cadence:cash?null:"monthly",
+    temporalBasis:"current-state",subjectId:null,financialItemId:null,ownerId:null,payerId:null,validFrom:null,validTo:null};
+}
+
+// Reconstruct only a platform-issued question in the last completed turn.
+// No amounts, record IDs or currency codes supplied by the model are trusted.
+const currencySubjects=new Map([
+  ["你的每月收入","as_is_monthly_income_self"],["伴侶的每月收入","as_is_monthly_income_partner"],
+  ["家庭每月收入","as_is_monthly_income_household"],["手頭現金","as_is_cash_on_hand"]
+]);
+export function currencyReplyFacts(text,messages=[]) {
+  if(!/^(?:全部|全都|都)?(?:係|是|用)?\s*(?:HKD|港幣|港元|USD|美元|美金|人民幣|CNY|GBP|英鎊|JPY|日圓|CAD|AUD|EUR|SGD)[。！!]?$/iu.test(text.trim()))return null;
+  const prior=messages.at(-1)?.role==="user" ? messages.slice(0,-1) : messages;
+  const question=prior.at(-1),source=prior.at(-2);
+  if(question?.role!=="assistant" || source?.role!=="user" || !question.turnId ||
+     question.turnId!==source.turnId || question.terminalStatus!=="completed" ||
+     !question.contextIncluded || !source.contextIncluded)return null;
+  const labels=question.content.split("\n").at(-1).match(/^(.+)的幣別未提供，請問用的是甚麼貨幣？$/u)?.[1].split("、");
+  if(!labels?.length || new Set(labels).size!==labels.length)return null;
+  const clauses=source.content.split(/[，、；;。！!\n]|,(?!\d{3}(?:\D|$))/u).map(s=>s.trim()).filter(Boolean);
+  const facts=[];
+  for(const label of labels){
+    const fieldId=currencySubjects.get(label);
+    if(!fieldId)return null;
+    const matches=clauses.map(sourceExcerpt=>planFactFromSource({fieldId,sourceExcerpt},source.content)).filter(f=>f && f.currency===null);
+    if(matches.length!==1)return null;
+    facts.push({...matches[0],currency:explicitCurrencyCode(text)});
+  }
+  return {facts,source,question};
+}
+
+function verifyPlanBatch(context,snapshot,rows,conversationId){
+  if(context.planStartRevision===undefined) return;
+  if(context.planStartRevision!==snapshot.plan.activeRevisionId)
+    throw new CapabilityError("conflict","計劃資料已更新，沒有覆蓋較新的記錄。");
+  const text=context.currentUserText?.trim() ?? "";
+  const reply=currencyReplyFacts(text,context.intakeCoverageSourceMessages);
+  if(reply && rows[0]?.fieldId){
+    const {facts,question,source}=reply;
+    const reject=()=>{throw new CapabilityError("conflict","上次提問的資料已變動，未能更新幣別。");};
+    if(!context.messageId || context.conversationId!==conversationId || context.planBatches ||
+        facts.length!==rows.length || context.history?.at(-1)?.content!==question.content)reject();
+    for(const [i,f] of facts.entries()){
+      if(Object.keys(f).some(k=>rows[i][k]!==f[k]))reject();
+      const active=snapshot.planning.financialFacts.filter(x=>x.status==="saved" && x.fieldId===f.fieldId);
+      const current=active[0];
+      if(active.length!==1 || current.currency!==null || current.value!==f.value ||
+        current.sourceRef!==conversationId || current.unit!==f.unit || current.cadence!==f.cadence ||
+        current.subjectId!==null || current.financialItemId!==null || current.ownerId!==null || current.payerId!==null ||
+        !(current.createdAt>=source.createdAt && current.createdAt<=question.createdAt) ||
+        snapshot.planning.receipts.filter(r=>r.entityId===current.factId && r.receiptId &&
+          r.command==="confirm-financial-fact-batch").length!==1)reject();
+    }
+    return;
+  }
+  if(context.planBatches){
+    const [facts,budget]=context.planBatches;
+    const expected=rows[0]?.fieldId ? facts.facts : budget.entries;
+    if(rows.length!==expected.length || rows.some((row,i)=>row.sourceExcerpt!==expected[i].sourceExcerpt ||
+        row.fieldId!==expected[i].fieldId || row.categoryId!==expected[i].categoryId))
+      throw new CapabilityError("invalid","操作與這輪的計劃不符。");
+    rows=[...facts.facts,...budget.entries];
+    const seen=new Set();
+    for(const entry of budget.entries){
+      const validated=validateMonthlyBudgetEntry(entry,context,snapshot.plan.currency);
+      if(validated.categoryId!==entry.categoryId || validated.customLabel || seen.has(entry.categoryId) ||
+         !MONTHLY_BASIS.test(entry.sourceExcerpt) ||
+         snapshot.planning.pendingMonthlyCashflowCaptures.some(c=>c.status==="pending" && c.sourceExcerpt===entry.sourceExcerpt))
+        throw new CapabilityError("needs_user_input","請先釐清月度預算的分類和用途。");
+      seen.add(entry.categoryId);
+    }
+  }
+  if(!context.messageId || context.conversationId!==conversationId || !text || explicitlyDeclinesPlanSave(text) ||
+    HYPOTHETICAL_FINANCE.test(text) || /[「」“”"『』]|引用|例子|示例|不要|唔好|唔係|不是|不用|暫不|只供|唔使|上個?月|下個?月|去年|明年|以往|以前/u.test(text) ||
+    rows.some(r=>!r.sourceExcerpt || !text.includes(r.sourceExcerpt)) ||
+    new Set(rows.map(r=>r.sourceExcerpt)).size!==rows.length)
+    throw new CapabilityError("needs_user_input","未能核對當輪的財務聲明，沒有寫入。");
+  // Only standalone clauses can authorize these compact writes. An omitted amount or
+  // a question about the quoted amount must not silently become a partial save.
+  const clauses=text.split(/[，、；;。！!\n]|,(?!\d{3}(?:\D|$))/u).map(s=>s.trim()).filter(Boolean);
+  const spans=rows.map(r=>r.sourceExcerpt);
+  if(rows.some(r=>r.categoryId && (!/(預算|預留|budget)/iu.test(r.sourceExcerpt) ||
+    !explicitCurrencyCode(r.sourceExcerpt) || /實際|actual/iu.test(r.sourceExcerpt))))
+    throw new CapabilityError("needs_user_input","未能逐項核對預算用途及幣別，沒有寫入。");
+  if(spans.some(s=>clauses.filter(x=>x===s).length!==1 || /[?？]/u.test(s)) ||
+      clauses.some(s=>!spans.includes(s) && /\d/u.test(s)))
+    throw new CapabilityError("needs_user_input","請把需要記錄的項目和問題分開，這次沒有寫入。");
+}
+
 function explicitlyDeclinesPlanSave(text) {
   if (typeof text !== "string") return false;
-  return /(?:\b(?:do\s+not|don't|dont|no\s+need\s+to|without)\s+(?:save|store|persist|record)\b|(?:唔好|不要|不需|不必|無需|不用|勿|暫時別|暫時不要|暫時唔好|先不要|先唔好|暫不|暂时不要|暂时唔好|先不要|先唔好)\s*(?:再\s*)?(?:保存|儲存|存入|記錄|記低|記下|寫入)|(?:不保存|唔保存|不儲存|唔儲存|不存入|唔存入|不寫入|唔寫入))/iu.test(text);
+  return /(?:\b(?:do\s+not|don't|dont|no\s+need\s+to|without)\s+(?:save|store|persist|record)\b|(?:唔好|不要|不需|不必|無需|不用|勿|暫時別|暫時不要|暫時唔好|先不要|先唔好|暫不|暂时不要|暂时唔好|先不要|先唔好)\s*(?:再\s*)?(?:保存|儲存|存入|記錄|記低|記下|寫入)|(?:不保存|唔保存|不儲存|唔儲存|不存入|唔存入|不寫入|唔寫入)|(?:\b(?:do\s+not|don't|dont)\s+(?:modify|change|update|add)\s+(?:any|all)\s+(?:data|records|plan)\b|(?:唔好|不要|不需|不必|無需|不用|勿|暫時別|暫時不要|暫時唔好|先不要|先唔好|暫不|暂时不要|暂时唔好|先不要|先唔好)\s*(?:再\s*)?(?:修改|更改|更新|新增)\s*(?:任何|全部|所有)(?:計劃資料|資料|記錄|收支|預算|項目)?))/iu.test(text);
 }
 
 function explicitlyRequestsPlanSave(text) {
@@ -596,8 +1336,8 @@ function validateScenarioSources(rawChanges, context) {
   for (const change of rawChanges) {
     if (!isRecord(change) || Object.keys(change).some((key) => !["fieldId", "amount", "certainty", "effectiveMonth", "sourceExcerpt"].includes(key)) ||
         !ALLOWED_SCENARIO_CHANGES.has(change.fieldId) || seen.has(change.fieldId) || typeof change.amount !== "string" ||
-        !["confirmed", "estimate"].includes(change.certainty)) {
-      throw new CapabilityError("invalid", "方案欄位、金額或資料狀態格式不正確。");
+        (change.certainty !== undefined && !["confirmed", "estimate"].includes(change.certainty))) {
+      throw new CapabilityError("invalid", "方案欄位或金額格式不正確。");
     }
     seen.add(change.fieldId);
     const effectiveMonth = validateEffectiveMonth(change.effectiveMonth);
@@ -616,12 +1356,8 @@ function validateScenarioSources(rawChanges, context) {
       if (matchingAmounts.length !== 1 || (effectiveMonth && !excerpt.includes(effectiveMonth))) {
         throw new CapabilityError("invalid", "方案金額或月份與用戶原句不相符。");
       }
-      const indicatesEstimate = /(?:大約|大概|估計|估算|左右|約|預計|目標)/u.test(excerpt);
-      if (indicatesEstimate && change.certainty !== "estimate") {
-        throw new CapabilityError("invalid", "原句表示這是估算，資料狀態不能改成已確認。");
-      }
     }
-    sanitized.push({ fieldId: change.fieldId, amount: change.amount, certainty: change.certainty, effectiveMonth });
+    sanitized.push({ fieldId: change.fieldId, amount: change.amount, certainty: "estimate", effectiveMonth });
   }
   return sanitized;
 }
@@ -634,10 +1370,9 @@ function actualObservationForm() {
       { fieldId: "scopeId", label: "觀察範圍", control: "select", options: ["single_cash_account", "cash_on_hand"], required: true },
       { fieldId: "accountLabel", label: "本機戶口短名稱", control: "text", requiredWhen: { scopeId: "single_cash_account" }, maxLength: 80 },
       { fieldId: "asOfDate", label: "觀察日期", control: "date", required: true },
-      { fieldId: "amount", label: "餘額 · HKD", control: "money", required: true },
-      { fieldId: "certainty", label: "資料狀態", control: "select", options: ["confirmed", "estimate", "unknown"], required: true }
+      { fieldId: "amount", label: "餘額 · HKD", control: "money", required: true }
     ],
-    actions: ["preview", "confirm_save"],
+    actions: ["save"],
     destination: "本機 Actual 觀察時間線"
   };
 }
@@ -687,7 +1422,6 @@ function validateFormPayload(input, { allowEmpty = false, participantIds = null 
       errors[fieldId] = error.message;
       continue;
     }
-    const certainty = rawValue.certainty;
     if (rawValue.status === "unknown") {
       if (Object.hasOwn(rawValue, "amount")) {
         errors[fieldId] = "標示未知時請清除金額。";
@@ -696,15 +1430,15 @@ function validateFormPayload(input, { allowEmpty = false, participantIds = null 
       normalized.push({ fieldId, amountCents: null, certainty: "unknown", effectiveMonth, ownerId, payerId });
       continue;
     }
-    if (typeof rawValue.amount !== "string" || !["confirmed", "estimate"].includes(certainty)) {
-      errors[fieldId] = "請輸入金額，或選擇「暫時未知」。";
+    if (typeof rawValue.amount !== "string" || !rawValue.amount.trim()) {
+      errors[fieldId] = "請輸入金額；未填的項目會保持未記錄。";
       continue;
     }
     try {
       normalized.push({
         fieldId,
         amountCents: parseMoneyToCents(rawValue.amount),
-        certainty,
+        certainty: "estimate",
         effectiveMonth,
         ownerId,
         payerId
@@ -1028,6 +1762,49 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       limits: ["逐分類比較，不把未記錄當作零", "不跨幣別加總", "算術差異不代表預算合適與否或財務健康"],
       presentation: "monthly-cashflow-overview"
     },
+    "cashflow.capture_pending_expenses": {
+      access: "confirmed-write", confirmation: "explicit-user-intent",
+      purpose: "先保存已提供但尚未分清預算或實際的每月開支名稱和金額",
+      limits: ["保留每項原名、金額、原句和明確幣別", "不推斷預算或實際", "待整理項目不納入收支計算", "不因資料不完整而略過已提供的金額"],
+      presentation: "pending-monthly-cashflow-captures"
+    },
+    "cashflow.list_pending_expenses": {
+      access: "read", confirmation: "none",
+      purpose: "讀取仍待釐清的每月開支項目，供後續分類處理",
+      limits: ["只讀取目前計劃的待整理資料", "不把待整理資料當作預算或實際", "不納入計算"],
+      presentation: "pending-monthly-cashflow-captures"
+    },
+    "cashflow.open_expense_purpose_scope": {
+      access: "session-write", confirmation: "explicit-user-intent",
+      purpose: "把顧問要提出的預算／實際澄清問題綁定到選定待整理項目及版本",
+      limits: ["只開啟當前對話的待整理項目", "不分類、不建立財務記錄、不改變計算"],
+      presentation: "pending-monthly-cashflow-captures"
+    },
+    "cashflow.prepare_expense_purpose_followup": {
+      access: "session-write", confirmation: "explicit-user-intent",
+      purpose: "把下一則助手澄清問題關聯至仍未解決的用途範圍",
+      limits: ["只關聯現存 scope", "不更改財務資料或授權保存"],
+      presentation: "pending-monthly-cashflow-captures"
+    },
+    "cashflow.resolve_expense_purpose_scope": {
+      access: "confirmed-write", confirmation: "explicit-user-intent",
+      purpose: "按用戶跨輪回答把指定待整理支出存為預算或實際開支",
+      limits: ["只操作同一對話有效 scope 內未過期的 capture ID／版本", "保留來源金額和原名稱", "預算與實際分開記錄", "未知幣別不保存為收支記錄", "每筆保存回條須經 Store reread 核實"],
+      presentation: "monthly-cashflow-overview"
+    },
+    "cashflow.record_monthly_actual": {
+      access: "confirmed-write", confirmation: "explicit-user-intent",
+      purpose: "記錄已結束月份明確提供的單一分類整月實際支出",
+      limits: ["只接受本輪直接陳述的整月金額", "不覆蓋現有實際記錄或更改預算"],
+      presentation: "monthly-cashflow-overview"
+    },
+    "cashflow.record_monthly_budget_batch": {
+      access: "confirmed-write",
+      confirmation: "explicit-user-intent",
+      purpose: "按用戶已提供的明確原句，直接記錄一組分類月度預算",
+      limits: ["只記錄明確預算，不把實際開支或假設當預算", "每筆金額和分類都要能追溯至對話原文", "可從待整理項目轉成分類預算並原子標記來源已整理", "標準分類不貼切時保留獨立自訂標籤", "一次原子保存並保留更正歷史"],
+      presentation: "monthly-cashflow-overview"
+    },
     "canvas.present_actual_observation_form": {
       access: "read",
       confirmation: "none",
@@ -1172,7 +1949,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
     },
     "planning.get_coverage": {
       access: "read", confirmation: "none", purpose: "顯示已定義的月度預算欄位覆蓋，以及金融項目和泛用財務事實的記錄盤點",
-      limits: ["budgetCandidateInputCoverage 只檢查窄範圍表格的 required inputs，不代表金融政策已批准", "itemRecordInventory 只盤點有效 FinancialItem 及其相符餘額觀察／收支 Fact；沒有記錄不代表必需或欠缺", "只對比用戶提供的 validFrom／validTo；沒有欄位 freshness policy 時 freshnessStatus 必須是 not_assessed", "精確保存金額或估算狀態請查閱 plan.get_revision", "未記錄不等於零", "金融項目數量不代表完整財務 profile", "泛用欄位未列入字典時標為 unregistered", "沒有 Goal 專屬或全面檢視 readiness policy 時狀態必須是 not_assessed", "不推算總資產或財務健康分數", "只讀本機計劃"], presentation: "coverage-summary"
+      limits: ["budgetCandidateInputCoverage 只檢查窄範圍表格的 required inputs，不代表金融政策已批准", "itemRecordInventory 只盤點有效 FinancialItem 及其相符餘額觀察／收支 Fact；沒有記錄不代表必需或欠缺", "只對比用戶提供的 validFrom／validTo；沒有欄位 freshness policy 時 freshnessStatus 必須是 not_assessed", "保存金額和來源請查閱 plan.get_revision", "未記錄不等於零", "金融項目數量不代表完整財務 profile", "泛用欄位未列入字典時標為 unregistered", "沒有 Goal 專屬或全面檢視 readiness policy 時狀態必須是 not_assessed", "不推算總資產或財務健康分數", "只讀本機計劃"], presentation: "coverage-summary"
     },
     "planning.get_goals": {
       access: "read", confirmation: "none", purpose: "讀取計劃的目標探索狀態和已確認保存的多個目標",
@@ -1247,12 +2024,12 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       limits: ["只列明已記錄項目，不把未記錄解讀成零", "不合計或推斷總資產"]
     },
     "financial_items.prepare": {
-      access: "draft-write", confirmation: "explicit-user-review", purpose: "準備一筆待用戶核對的資產、負債、收入或支出項目",
-      limits: ["只保留項目身份與分類，不代表已驗證餘額", "候選未確認前不進入計劃資料"]
+      access: "confirmed-write", confirmation: "explicit-user-intent", purpose: "驗證並直接記錄由用戶提供的財務項目身份和分類",
+      limits: ["只保留項目身份與分類，不代表已提供餘額", "平台驗證分類和項目引用，不要求用戶再核實一次"]
     },
     "financial_items.prepare_batch": {
-      access: "draft-write", confirmation: "explicit-user-review", purpose: "準備一組用戶已提供的財務項目身份，供一次核對",
-      limits: ["只接受 1 至 10 筆項目身份與分類，不包含餘額或收支金額", "整組只產生一個 Plan revision 並作原子保存", "任何項目無效或引用不成立時整組均不保存", "候選未確認前只存在本次服務工作階段"], presentation: "financial-item-batch-candidate"
+      access: "confirmed-write", confirmation: "explicit-user-intent", purpose: "驗證並直接記錄一組由用戶提供的財務項目身份和分類",
+      limits: ["只接受 1 至 10 筆項目身份與分類，不包含餘額或收支金額", "整組只產生一個 Plan revision 並作原子保存", "任何項目無效或引用不成立時整組均不保存"], presentation: "receipt"
     },
     "financial_items.confirm": {
       access: "confirmed-write", confirmation: "explicit-user-confirmation", purpose: "只按用戶明確確認保存財務項目",
@@ -1263,16 +2040,21 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       limits: ["只接受平台簽發且未過期的整組候選", "任何版本衝突時整組不保存", "每筆只建立項目身份與分類，不建立餘額或收支 Fact", "不得由 LLM 自行呼叫"]
     },
     "financial_facts.list": {
-      access: "read", confirmation: "none", purpose: "讀取本計劃已確認的通用財務資料及其資料狀態和有效期",
+      access: "read", confirmation: "none", purpose: "讀取用戶提供並已記錄的通用財務資料及其資料狀態和有效期",
       limits: ["只顯示已保存的結構化資料", "欄位解讀只限目前窄範圍預算字典", "未登記欄位和所有 generic Fact 均不映射計算", "未知值保持未知，不以零代替", "不把來源或完整度等同真實性"]
     },
+    "financial_facts.set_expense_total_purpose": {
+      access: "confirmed-write", confirmation: "explicit-user-intent",
+      purpose: "按用戶對上一個問題的回答，記錄已保存的未分類每月開支總額是預算還是平常實際開支",
+      limits: ["不更改原有金額或拆分分類", "保留舊版本及修改回條"], presentation: "receipt"
+    },
     "financial_facts.prepare": {
-      access: "draft-write", confirmation: "explicit-user-review", purpose: "把用戶提供的財務資料整理為短期候選，供用戶核對欄位、數值和時間範圍",
-      limits: ["未確認前只存在本次服務工作階段", "候選會附欄位字典解讀；未登記欄位保持未登記", "任何 generic Fact 目前均沒有計算映射，不投入 Projection", "明確未知可保存為 null 和 unknown"] , presentation: "financial-fact-candidate"
+      access: "confirmed-write", confirmation: "explicit-user-intent", purpose: "驗證並直接記錄一筆由用戶提供的財務資料",
+      limits: ["平台先驗證欄位格式、資料範圍和目前版本；不要求用戶另外核實數字", "未登記欄位保持未登記", "沒有計算映射的 generic Fact 不投入 Projection"] , presentation: "receipt"
     },
     "financial_facts.prepare_batch": {
-      access: "draft-write", confirmation: "explicit-user-review", purpose: "把用戶已提供的一組相關財務事實準備為單一核對候選",
-      limits: ["只接受 1 至 10 筆各自有效且範圍不重複的 Fact", "整組只產生一個 Plan revision 並作原子保存", "其中一項無效時整組均不保存", "未確認前只存在本次服務工作階段", "未登記欄位維持未登記，Fact 不映射計算或 Projection"], presentation: "financial-fact-batch-candidate"
+      access: "confirmed-write", confirmation: "explicit-user-intent", purpose: "驗證並直接記錄一組由用戶提供的相關財務資料",
+      limits: ["只接受 1 至 10 筆各自有效且範圍不重複的 Fact", "全面現況檢視可記錄已提供但幣別／日期／成員範圍未明的金額；未提供欄位保持 null", "未分類每月支出總額保持為獨立總額，不分派至類別或計算類別差額", "整組只產生一個 Plan revision 並作原子保存", "其中一項無效時整組均不保存", "未登記欄位維持未登記，Fact 不映射計算或 Projection"], presentation: "receipt"
     },
     "financial_facts.confirm": {
       access: "confirmed-write", confirmation: "explicit-user-confirmation", purpose: "只按用戶明確確認保存一項通用財務資料",
@@ -1291,20 +2073,20 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       limits: ["只接受平台簽發且未過期的候選", "追加 PlanRevision 並保留 Fact 歷史", "不得由 LLM 自行呼叫"]
     },
     "financial_items.revise": {
-      access: "confirmed-write", confirmation: "explicit-user-confirmation", purpose: "按用戶核對追加財務項目分類或狀態版本",
-      limits: ["必須提供目前 item revision ID", "舊 Projection 所引用的版本不會被改寫"]
+      access: "confirmed-write", confirmation: "explicit-user-intent", purpose: "按用戶明確更正直接追加財務項目分類或狀態版本",
+      limits: ["必須提供目前 item revision ID", "平台會拒絕過期版本", "舊 Projection 所引用的版本不會被改寫"]
     },
     "balance_observations.list": {
       access: "read", confirmation: "none", purpose: "讀取指定資產或負債的日期餘額觀察與更正鏈",
       limits: ["觀察值不代表期間回報", "不自動跨項目或跨幣別合計"]
     },
     "balance_observations.prepare": {
-      access: "draft-write", confirmation: "explicit-user-review", purpose: "準備一筆連結至指定資產或負債的日期餘額候選",
-      limits: ["金額需由用戶核對", "更正及未變觀察追加紀錄，不覆寫歷史"]
+      access: "confirmed-write", confirmation: "explicit-user-intent", purpose: "驗證並直接記錄一筆連結至指定資產或負債的日期餘額",
+      limits: ["平台檢查項目、日期、幣別和格式，不要求用戶另行核實數字", "更正及未變觀察追加紀錄，不覆寫歷史"]
     },
     "balance_observations.prepare_batch": {
-      access: "draft-write", confirmation: "explicit-user-review", purpose: "準備一組已保存資產／負債的當前日期餘額，供一次核對",
-      limits: ["只接受 1 至 10 筆各自有明確日期、幣別和金額的新增觀察", "每項 FinancialItem 在一組中只可出現一次", "整組只產生一個 Plan revision 並作原子保存", "修正或未變觀察仍使用單筆工具", "候選未確認前只存在本次服務工作階段"], presentation: "balance-observation-batch-candidate"
+      access: "confirmed-write", confirmation: "explicit-user-intent", purpose: "驗證並直接記錄一組已保存資產／負債的日期餘額",
+      limits: ["只接受 1 至 10 筆各自有明確日期、幣別和金額的新增觀察", "每項 FinancialItem 在一組中只可出現一次", "整組只產生一個 Plan revision 並作原子保存", "修正或未變觀察仍使用單筆工具"], presentation: "receipt"
     },
     "balance_observations.confirm": {
       access: "confirmed-write", confirmation: "explicit-user-confirmation", purpose: "只按用戶明確確認保存日期餘額觀察",
@@ -1363,7 +2145,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       limits: ["不保存方案", "缺少輸入時照實標示"], presentation: "scenario-comparison"
     },
     "plan.prepare_revision": {
-      access: "draft-write", confirmation: "explicit-user-review", requires: ["active-budget-form"], purpose: "驗證預計修改並建立短期版本候選，不改動 Current",
+      access: "draft-write", confirmation: "explicit-user-confirmation", requires: ["active-budget-form"], purpose: "舊版相容入口；目前表格提交由平台直接記錄，不供助手建立二次確認候選",
       limits: ["每輪最多準備一項待核對改動"],
       presentation: "revision-candidate"
     },
@@ -1380,12 +2162,12 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       presentation: "receipt"
     },
     "actuals.prepare_observation": {
-      access: "draft-write", confirmation: "explicit-user-review", purpose: "驗證一筆日期明確的現金觀察並準備待確認候選",
-      limits: ["不推算收益或總資產", "不得收集戶口號碼或卡號", "每輪最多準備一項待核對改動"], presentation: "actual-observation-candidate"
+      access: "draft-write", confirmation: "explicit-user-confirmation", purpose: "舊版候選相容入口；新輸入使用 actuals.record_observation 直接記錄",
+      limits: ["不推算收益或總資產", "不得收集戶口號碼或卡號"], presentation: "actual-observation-candidate"
     },
     "actuals.correct_observation": {
-      access: "draft-write", confirmation: "explicit-user-review", purpose: "將更正連結至同一範圍的最新現金觀察並準備候選",
-      limits: ["保存仍須用戶明確確認", "保留原觀察歷史", "每輪最多準備一項待核對改動"], presentation: "actual-observation-candidate"
+      access: "draft-write", confirmation: "explicit-user-confirmation", purpose: "舊版候選相容入口；新更正使用 actuals.record_observation 直接記錄",
+      limits: ["保留原觀察歷史"], presentation: "actual-observation-candidate"
     },
     "canvas.show_note": {
       access: "session-read", confirmation: "explicit-user-action", purpose: "在 Canvas 顯示用戶指定的本次會談筆記",
@@ -1428,7 +2210,10 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
   });
 
   function listTools() {
-    return Object.entries(definitions).map(([id, definition]) => ({
+    return Object.entries(definitions).filter(([id]) => id !== "cashflow.record_monthly_actual" ||
+      (process.env.NORTHSTAR_ADVISOR_ANSWER === "1" && expensePurposeScopeV2Enabled())).filter(([id]) => expensePurposeScopeV2Enabled() || ![
+      "cashflow.open_expense_purpose_scope", "cashflow.prepare_expense_purpose_followup", "cashflow.resolve_expense_purpose_scope"
+    ].includes(id)).map(([id, definition]) => ({
       id,
       purpose: definition.purpose,
       description: MODEL_TOOL_BY_ID.get(id)?.description ?? definition.purpose,
@@ -1443,14 +2228,34 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
   }
 
   async function execute(capabilityId, input, context) {
+    if (capabilityId === "cashflow.record_monthly_actual" &&
+        (process.env.NORTHSTAR_ADVISOR_ANSWER !== "1" || !expensePurposeScopeV2Enabled())) {
+      throw new CapabilityError("unavailable", "直接記錄整月實際支出尚未開啟。");
+    }
+    if (!expensePurposeScopeV2Enabled() && ["cashflow.open_expense_purpose_scope", "cashflow.prepare_expense_purpose_followup", "cashflow.resolve_expense_purpose_scope"].includes(capabilityId)) {
+      throw new CapabilityError("unavailable", "每月開支用途澄清新路徑目前已停用。 ");
+    }
     if (!definitions[capabilityId]) {
       throw new CapabilityError("unavailable", "要求的顧問功能目前未提供。");
     }
     if (!context || typeof context.planId !== "string" || !/^(?:plan-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|plan-local-default)$/u.test(context.planId) || !context.runId) {
       throw new CapabilityError("invalid", "本次工作環境未通過驗證。");
     }
+    if (capabilityId === "financial_facts.prepare" && isRecord(input)) {
+      input = { ...input, certainty: input.certainty ?? (input.value === null ? "unknown" : "estimate") };
+    } else if (capabilityId === "financial_facts.prepare_batch" && isRecord(input) && Array.isArray(input.facts)) {
+      input = { ...input, facts: input.facts.map((fact) => isRecord(fact)
+        ? { ...fact, certainty: fact.certainty ?? (fact.value === null ? "unknown" : "estimate") }
+        : fact) };
+    } else if (capabilityId === "balance_observations.prepare" && isRecord(input)) {
+      input = { ...input, precision: input.precision ?? "rounded", certainty: input.certainty ?? "estimate" };
+    } else if (capabilityId === "balance_observations.prepare_batch" && isRecord(input) && Array.isArray(input.observations)) {
+      input = { ...input, observations: input.observations.map((observation) => isRecord(observation)
+        ? { ...observation, precision: observation.precision ?? "rounded", certainty: observation.certainty ?? "estimate" }
+        : observation) };
+    }
     if (context.userConfirmed !== true &&
-        ["intake.save_conversation_facts", "household.save_member_from_conversation", "actuals.record_observation"].includes(capabilityId) &&
+        ["intake.save_conversation_facts", "household.save_member_from_conversation", "actuals.record_observation", "cashflow.record_monthly_budget_batch", "cashflow.capture_pending_expenses", "cashflow.resolve_expense_purpose_scope"].includes(capabilityId) &&
         explicitlyDeclinesPlanSave(context.currentUserText)) {
       throw new CapabilityError("invalid", "按照你的要求，資料只供今次使用，沒有保存到計劃。", {
         reason: "user_declined_persistence"
@@ -1623,7 +2428,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
           monthlyCashflowRecords: planning.monthlyCashflowRecords
         });
         return planningEnvelope({
-          ...comparison,
+          ...presentFinancialEvidence(comparison),
           baselineReviewSession: {
             reviewSessionId: reviewSession.reviewSessionId,
             kind: reviewSession.kind,
@@ -2033,7 +2838,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         const items = snapshot.planning.financialItems.slice(-limit).map((item) => ({
           ...item,
           currentRevision: snapshot.planning.financialItemRevisions.find((revision) => revision.financialItemRevisionId === item.currentRevisionId) ?? null,
-          observations: snapshot.planning.balanceObservations.filter((observation) => observation.financialItemId === item.financialItemId).slice(-10)
+          observations: snapshot.planning.balanceObservations.filter((observation) => observation.financialItemId === item.financialItemId).slice(-10).map(presentBalanceObservation)
         }));
         return planningEnvelope({ type: "financial-items-summary", items, itemCount: snapshot.planning.financialItems.length, readOnly: true }, context, snapshot.plan.activeRevisionId);
       }
@@ -2041,7 +2846,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         .filter((observation) => !input.financialItemId || observation.financialItemId === input.financialItemId)
         .slice(-limit);
       if (input.financialItemId && !snapshot.planning.financialItems.some((item) => item.financialItemId === input.financialItemId)) throw new CapabilityError("unavailable", "找不到這筆計劃內的財務項目。");
-      return planningEnvelope({ type: "balance-observation-history", observations, readOnly: true }, context, snapshot.plan.activeRevisionId);
+      return planningEnvelope({ type: "balance-observation-history", observations: observations.map(presentBalanceObservation), readOnly: true }, context, snapshot.plan.activeRevisionId);
     }
 
     if (capabilityId === "financial_facts.list") {
@@ -2060,14 +2865,25 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
     }
 
     if (capabilityId === "financial_facts.prepare") {
-      if (!validFinancialFactInput(input)) throw new CapabilityError("invalid", "財務資料未通過平台欄位核對；沒有保存資料。");
-      const fieldPolicyError = financialFactFieldPolicyError(input);
-      if (fieldPolicyError === "scenario_input_only") throw new CapabilityError("invalid", "這是情境輸入欄位，不能保存成目前財務事實；請使用對應的方案分析。");
-      if (fieldPolicyError === "definition_mismatch") throw new CapabilityError("invalid", "資料範圍、單位或週期與已登記欄位定義不一致；沒有保存資料。");
+      if (!isRecord(input) || Object.keys(input).some((key) => !["fieldId", "subjectId", "financialItemId", "value", "unit", "currency", "cadence", "certainty", "temporalBasis", "validFrom", "validTo", "ownerId", "payerId", "sourceExcerpt", "currencyClarificationExcerpt"].includes(key)) ||
+          (input.currencyClarificationExcerpt !== undefined && (typeof input.currencyClarificationExcerpt !== "string" || input.currencyClarificationExcerpt.trim() !== input.currencyClarificationExcerpt || input.currencyClarificationExcerpt.length < 1 || input.currencyClarificationExcerpt.length > 120))) {
+        throw new CapabilityError("invalid", "財務資料格式不正確；沒有保存資料。");
+      }
       const snapshot = await store.getSnapshot();
       if (snapshot.plan.planId !== context.planId) throw new CapabilityError("invalid", "本機計劃範圍不相符。");
-      const financialItem = input.financialItemId === null ? null : snapshot.planning.financialItems.find((item) => item.financialItemId === input.financialItemId);
-      const fieldDefinition = FINANCIAL_FIELD_DEFINITION_BY_ID[input.fieldId] ?? null;
+      const specificCurrencyClarification = asIsSpecificCurrencyClarificationDetails(context, input.currencyClarificationExcerpt);
+      const clarifiedSavedFact = canonicalAsIsCurrencyClarificationFact(snapshot, context, specificCurrencyClarification);
+      const { currencyClarificationExcerpt, ...rawFactInput } = input;
+      const factInput = clarifiedSavedFact ?? withSourceBackedAsIsCurrency(
+        withFinancialFactDefaults(withFinancialFactSourceExcerpt(canonicalConversationFactField(rawFactInput), context)), context, currencyClarificationExcerpt
+      );
+      if (!validFinancialFactInput(factInput)) throw new CapabilityError("invalid", "財務資料未通過平台欄位核對；沒有保存資料。");
+      if (!financialFactSourceMatches(factInput, context)) throw new CapabilityError("invalid", "這筆數值或欄位未能在你的原句中核對；沒有保存資料。");
+      const fieldPolicyError = financialFactFieldPolicyError(factInput);
+      if (fieldPolicyError === "scenario_input_only") throw new CapabilityError("invalid", "這是情境輸入欄位，不能保存成目前財務事實；請使用對應的方案分析。");
+      if (fieldPolicyError === "definition_mismatch") throw new CapabilityError("invalid", "資料範圍、單位或週期與已登記欄位定義不一致；沒有保存資料。");
+      const financialItem = factInput.financialItemId === null ? null : snapshot.planning.financialItems.find((item) => item.financialItemId === factInput.financialItemId);
+      const fieldDefinition = FINANCIAL_FIELD_DEFINITION_BY_ID[factInput.fieldId] ?? null;
       const financialItemRevision = financialItem
         ? snapshot.planning.financialItemRevisions.find((revision) => revision.financialItemRevisionId === financialItem.currentRevisionId) ?? null
         : null;
@@ -2075,28 +2891,100 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       if ((input.financialItemId !== null && !financialItem) ||
           (fieldDefinition?.dataScope === "financial_item" && (!financialItemRevision || financialItemRevision.status !== "active" ||
             !fieldDefinition.allowedFinancialItemKinds?.includes(financialItemRevision.kind) ||
-            (financialItemRevision.currency !== null && financialItemRevision.currency !== input.currency) ||
-            (input.value !== null && input.unit === "minor_currency_unit" && BigInt(input.value) < 0n))) ||
-          (input.subjectId !== null && !personIds.has(input.subjectId)) ||
-          (input.ownerId !== null && !personIds.has(input.ownerId)) || (input.payerId !== null && !personIds.has(input.payerId))) {
+            (financialItemRevision.currency !== null && financialItemRevision.currency !== factInput.currency) ||
+            (factInput.value !== null && factInput.unit === "minor_currency_unit" && BigInt(factInput.value) < 0n))) ||
+          (factInput.subjectId !== null && !personIds.has(factInput.subjectId)) ||
+          (factInput.ownerId !== null && !personIds.has(factInput.ownerId)) || (factInput.payerId !== null && !personIds.has(factInput.payerId))) {
         throw new CapabilityError("invalid", "資料項目或家庭成員引用不屬於目前計劃；沒有保存資料。");
       }
-      const draftId = "financial-fact-draft-" + randomUUID();
-      const candidate = { draftId, candidateId: draftId, confirmationToken: randomUUID(), kind: "create", planId: context.planId,
-        expectedRevisionId: snapshot.plan.activeRevisionId, input: structuredClone(input),
-        sourceRef: getActiveConversationId() ?? "session-run:" + context.runId, expiresAt: Date.now() + 15 * 60 * 1000 };
-      keepSessionCandidate(financialFactCandidates, candidate);
-      return planningEnvelope({ type: "financial-fact-candidate", status: "pending_confirmation", candidate: {
-        candidateId: draftId, draftId, confirmationToken: candidate.confirmationToken,
-        fact: { ...structuredClone(input), fieldInterpretation: describeFinancialFactField(input) }, expiresAt: candidate.expiresAt
-      }, persisted: false }, context, snapshot.plan.activeRevisionId);
+      const existing = existingConversationFact(snapshot, factInput, context, currencyClarificationExcerpt);
+      if (existing) return planningEnvelope({
+        type: "financial-fact-save", status: "ok", replayed: true,
+        unchangedFacts: [presentFinancialFact(existing)], fact: null, receipt: null
+      }, context, snapshot.plan.activeRevisionId);
+      context.onNonCancellableOperation?.(capabilityId);
+      const storedFactInput = preserveExpenseTotalPurpose(financialFactStorageInput(factInput), snapshot);
+      const saved = await store.createFinancialFact({ input: storedFactInput, expectedRevisionId: snapshot.plan.activeRevisionId,
+        sourceRef: getActiveConversationId() ?? "session-run:" + context.runId,
+        idempotencyKey: "financial-fact-tool:" + context.runId, payloadHash: planningPayloadHash(storedFactInput) });
+      throwPlanningStatus(saved, "財務資料未能記錄。 ");
+      const { financialFact: savedFact, ...saveDetails } = saved;
+      return planningEnvelope({ type: "financial-fact-save", ...saveDetails,
+        fact: presentFinancialFact(savedFact) }, context, saved.planRevisionId);
+    }
+
+    if (capabilityId === "financial_facts.set_expense_total_purpose") {
+      if (!hasExactKeys(input, ["purpose", "sourceExcerpt"]) ||
+          !["budget", "actual"].includes(input.purpose) || typeof input.sourceExcerpt !== "string" ||
+          input.sourceExcerpt.length < 1 || input.sourceExcerpt.length > 160 ||
+          !context.currentUserText?.includes(input.sourceExcerpt)) {
+        throw new CapabilityError("invalid", "未能核對總額用途；原有金額仍然保留。");
+      }
+      const previousAssistant = conversationAssistantMessages(context).at(-1) ?? "";
+      const budget = /預算|budget/iu.test(input.sourceExcerpt);
+      const actual = /實際|已花|已支付|已經花|actual/iu.test(input.sourceExcerpt);
+      if (!/每月.*開支.*未分類/u.test(previousAssistant) ||
+          !/預算/u.test(previousAssistant) || !/實際/u.test(previousAssistant) ||
+          budget === actual || (input.purpose === "budget") !== budget) {
+        throw new CapabilityError("needs_user_input", "未能確定總額是預算還是實際開支；原有金額仍然保留。");
+      }
+      const snapshot = await store.getSnapshot();
+      if (snapshot.plan.planId !== context.planId) throw new CapabilityError("invalid", "計劃範圍不相符。");
+      const candidates = snapshot.planning.financialFacts.filter((fact) =>
+        fact.status === "saved" && fact.fieldId === "as_is_monthly_expenses_total");
+      if (candidates.length !== 1) throw new CapabilityError("needs_user_input", "未能唯一識別每月開支總額；原有資料仍然保留。");
+      const previous = candidates[0];
+      const statedAmounts = [...input.sourceExcerpt.matchAll(/(?<!\d)(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?!\d)/gu)];
+      if (statedAmounts.length > 1 || statedAmounts.length === 1 &&
+          BigInt(parseMoneyToCents(statedAmounts[0][0])) !== BigInt(previous.unit === "minor_currency_unit" ? previous.value : parseMoneyToCents(previous.value))) {
+        throw new CapabilityError("needs_user_input", "這次回答的金額與已記錄總額不同；請說明是否要更改金額。");
+      }
+      const statedCurrency = explicitCurrencyCode(input.sourceExcerpt);
+      if (statedCurrency && previous.currency && statedCurrency !== previous.currency) {
+        throw new CapabilityError("needs_user_input", "這次回答的幣別與已記錄總額不同；請說明是否要更改幣別。");
+      }
+      if (previous.purpose === input.purpose && (!statedCurrency || previous.currency === statedCurrency)) {
+        return planningEnvelope({ type: "financial-fact-save", status: "ok", replayed: true,
+          fact: presentFinancialFact(previous), receipt: null }, context, snapshot.plan.activeRevisionId);
+      }
+      const keys = ["fieldId", "subjectId", "financialItemId", "value", "unit", "currency", "cadence", "certainty", "temporalBasis", "validFrom", "validTo", "ownerId", "payerId"];
+      const savedInput = Object.fromEntries(keys.map((key) => [key, previous[key] ?? null]));
+      savedInput.currency = statedCurrency ?? previous.currency;
+      savedInput.purpose = input.purpose;
+      context.onNonCancellableOperation?.(capabilityId);
+      const saved = await store.createFinancialFact({
+        input: savedInput, expectedRevisionId: snapshot.plan.activeRevisionId,
+        sourceRef: getActiveConversationId() ?? "session-run:" + context.runId,
+        idempotencyKey: "expense-total-purpose:" + context.runId, payloadHash: planningPayloadHash(savedInput)
+      });
+      throwPlanningStatus(saved, "未能記錄總額用途；原有金額仍然保留。");
+      const { financialFact, ...details } = saved;
+      return planningEnvelope({ type: "financial-fact-save", ...details, fact: presentFinancialFact(financialFact) }, context, saved.planRevisionId);
     }
 
     if (capabilityId === "financial_facts.prepare_batch") {
-      if (!isRecord(input) || !hasExactKeys(input, ["facts"]) || !Array.isArray(input.facts) || input.facts.length < 1 || input.facts.length > 10 ||
+      if (!isRecord(input) || Object.keys(input).some((key) => !["facts", "currencyClarificationExcerpt"].includes(key)) ||
+          (input.currencyClarificationExcerpt !== undefined && (typeof input.currencyClarificationExcerpt !== "string" || input.currencyClarificationExcerpt.trim() !== input.currencyClarificationExcerpt || input.currencyClarificationExcerpt.length < 1 || input.currencyClarificationExcerpt.length > 120)) ||
+          !Array.isArray(input.facts) || input.facts.length < 1 || input.facts.length > 10 ||
           !input.facts.every(validFinancialFactInput)) throw new CapabilityError("invalid", "財務資料組合格式不正確；沒有保存資料。");
+      const snapshot = await store.getSnapshot();
+      if (snapshot.plan.planId !== context.planId) throw new CapabilityError("invalid", "本機計劃範圍不相符。");
+      const specificCurrencyClarification = asIsSpecificCurrencyClarificationDetails(context, input.currencyClarificationExcerpt);
+      const clarifiedSavedFact = canonicalAsIsCurrencyClarificationFact(snapshot, context, specificCurrencyClarification);
+      verifyPlanBatch(context,snapshot,input.facts,getActiveConversationId());
+      const factInputs = input.facts.map((fact) => withSourceBackedAsIsCurrency(
+        withFinancialFactDefaults(withFinancialFactSourceExcerpt(canonicalConversationFactField(fact), context)), context, input.currencyClarificationExcerpt
+      ));
+      if (clarifiedSavedFact) {
+        const targetIndex = factInputs.findIndex((fact) => fact.fieldId === clarifiedSavedFact.fieldId &&
+          fact.subjectId === clarifiedSavedFact.subjectId && fact.financialItemId === clarifiedSavedFact.financialItemId);
+        const targetFieldAlreadyPresent = factInputs.some((fact) => fact.fieldId === clarifiedSavedFact.fieldId);
+        if (targetIndex >= 0) factInputs[targetIndex] = clarifiedSavedFact;
+        else if (!targetFieldAlreadyPresent && factInputs.length < 10) factInputs.push(clarifiedSavedFact);
+      }
       const semanticKeys = new Set();
-      for (const fact of input.facts) {
+      for (const fact of factInputs) {
+        if (!financialFactSourceMatches(fact, context)) throw new CapabilityError("invalid", "組合中有數值或欄位未能在你的原句中核對；沒有保存資料。");
         const semanticKey = JSON.stringify([fact.fieldId, fact.subjectId, fact.financialItemId]);
         if (semanticKeys.has(semanticKey)) throw new CapabilityError("invalid", "同一資料欄位範圍在一組候選中只能出現一次；沒有保存資料。");
         semanticKeys.add(semanticKey);
@@ -2104,10 +2992,8 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         if (fieldPolicyError === "scenario_input_only") throw new CapabilityError("invalid", "情境輸入欄位不能保存為目前財務事實；整組均沒有保存。");
         if (fieldPolicyError === "definition_mismatch") throw new CapabilityError("invalid", "資料範圍、單位或週期與已登記欄位定義不一致；整組均沒有保存。");
       }
-      const snapshot = await store.getSnapshot();
-      if (snapshot.plan.planId !== context.planId) throw new CapabilityError("invalid", "本機計劃範圍不相符。 ");
       const personIds = new Set(["person-self", ...snapshot.members.map((member) => member.personId)]);
-      for (const fact of input.facts) {
+      for (const fact of factInputs) {
         const financialItem = fact.financialItemId === null ? null : snapshot.planning.financialItems.find((item) => item.financialItemId === fact.financialItemId);
         const fieldDefinition = FINANCIAL_FIELD_DEFINITION_BY_ID[fact.fieldId] ?? null;
         const financialItemRevision = financialItem
@@ -2123,22 +3009,35 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
           throw new CapabilityError("invalid", "組合中的資料項目或家庭成員引用不屬於目前計劃；整組均沒有保存。");
         }
       }
-      const draftId = "financial-fact-batch-draft-" + randomUUID();
-      const candidate = {
-        draftId, candidateId: draftId, confirmationToken: randomUUID(), kind: "create_batch", planId: context.planId,
-        expectedRevisionId: snapshot.plan.activeRevisionId, inputs: structuredClone(input.facts),
-        sourceRef: getActiveConversationId() ?? "session-run:" + context.runId, expiresAt: Date.now() + 15 * 60 * 1000
-      };
-      keepSessionCandidate(financialFactBatchCandidates, candidate);
+      const unchangedFacts = [];
+      const storedFactInputs = [];
+      for (const fact of factInputs) {
+        if(context.planStartRevision!==undefined && fact.fieldId==="as_is_low_season_monthly_income_self" &&
+            snapshot.planning.financialFacts.some(f=>f.status==="saved" && f.fieldId===fact.fieldId) &&
+            !existingConversationFact(snapshot,fact,context))
+          throw new CapabilityError("conflict","已有淡季收入記錄，請先在財務資料更正原有金額。");
+        const existing = existingConversationFact(snapshot, fact, context, input.currencyClarificationExcerpt);
+        if (existing) unchangedFacts.push(presentFinancialFact(existing));
+        else storedFactInputs.push(preserveExpenseTotalPurpose(financialFactStorageInput(fact), snapshot));
+      }
+      if (!storedFactInputs.length) return planningEnvelope({
+        type: "financial-fact-batch-save", status: "ok", replayed: true,
+        unchangedFacts, facts: [], receipts: []
+      }, context, snapshot.plan.activeRevisionId);
+      context.onNonCancellableOperation?.(capabilityId);
+      const batchId = "financial-fact-tool-batch:" + context.runId +
+        (context.repairCurrentStateFacts === true ? ":coverage-repair" : "");
+      const saved = await store.createFinancialFactBatch({
+        inputs: storedFactInputs, expectedRevisionId: snapshot.plan.activeRevisionId,
+        sourceRef: getActiveConversationId() ?? "session-run:" + context.runId,
+        batchId, payloadHash: planningPayloadHash(storedFactInputs)
+      });
+      throwPlanningStatus(saved, "這組財務資料未能記錄。 ");
       const financialItemRevisions = new Map(snapshot.planning.financialItemRevisions.map((revision) => [revision.financialItemId, revision]));
-      return planningEnvelope({ type: "financial-fact-batch-candidate", status: "pending_confirmation", candidate: {
-        candidateId: draftId, draftId, confirmationToken: candidate.confirmationToken,
-        facts: candidate.inputs.map((fact) => ({
-          ...fact,
-          fieldInterpretation: describeFinancialFactField(fact, financialItemRevisions.get(fact.financialItemId) ?? null)
-        })),
-        expiresAt: candidate.expiresAt
-      }, persisted: false }, context, snapshot.plan.activeRevisionId);
+      const { financialFacts: savedFacts, ...saveDetails } = saved;
+      return planningEnvelope({ type: "financial-fact-batch-save", ...saveDetails, unchangedFacts,
+        facts: savedFacts.map((fact) => presentFinancialFact(fact, currentHongKongDate(), financialItemRevisions.get(fact.financialItemId) ?? null))
+      }, context, saved.planRevisionId);
     }
 
     if (capabilityId === "financial_facts.confirm_batch") {
@@ -2226,13 +3125,14 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
           throw new CapabilityError("invalid", "組合中的抵押項目必須連結至本計劃內已確認的有效資產；整組均沒有保存。");
         }
       }
-      const draftId = "financial-item-batch-draft-" + randomUUID();
-      const candidate = { draftId, candidateId: draftId, confirmationToken: randomUUID(), kind: "create_batch", planId: context.planId,
-        expectedRevisionId: snapshot.plan.activeRevisionId, inputs: structuredClone(input.items), expiresAt: Date.now() + 15 * 60 * 1000 };
-      keepSessionCandidate(financialItemBatchCandidates, candidate);
-      return planningEnvelope({ type: "financial-item-batch-candidate", status: "pending_confirmation", candidate: {
-        candidateId: draftId, draftId, confirmationToken: candidate.confirmationToken, items: structuredClone(candidate.inputs), expiresAt: candidate.expiresAt
-      }, persisted: false }, context, snapshot.plan.activeRevisionId);
+      context.onNonCancellableOperation?.(capabilityId);
+      const batchId = "financial-item-tool-batch:" + context.runId;
+      const saved = await store.createFinancialItemBatch({
+        inputs: input.items, expectedRevisionId: snapshot.plan.activeRevisionId,
+        batchId, payloadHash: planningPayloadHash(input.items)
+      });
+      throwPlanningStatus(saved, "這組財務項目未能記錄。 ");
+      return planningEnvelope({ type: "financial-item-batch-save", ...saved }, context, saved.planRevisionId);
     }
 
     if (capabilityId === "financial_items.confirm_batch") {
@@ -2268,13 +3168,11 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         const revision = secured && snapshot.planning.financialItemRevisions.find((item) => item.financialItemRevisionId === secured.currentRevisionId);
         if (!revision || revision.kind !== "asset" || revision.status !== "active") throw new CapabilityError("invalid", "抵押項目必須連結至本計劃內已確認的有效資產。");
       }
-      const draftId = "financial-item-draft-" + randomUUID();
-      const candidate = { draftId, candidateId: draftId, confirmationToken: randomUUID(), kind: "create", planId: context.planId,
-        expectedRevisionId: snapshot.plan.activeRevisionId, input: structuredClone(input), expiresAt: Date.now() + 15 * 60 * 1000 };
-      keepSessionCandidate(financialItemCandidates, candidate);
-      return planningEnvelope({ type: "financial-item-candidate", status: "pending_confirmation", candidate: {
-        candidateId: draftId, draftId, confirmationToken: candidate.confirmationToken, item: structuredClone(input), expiresAt: candidate.expiresAt
-      }, persisted: false }, context, snapshot.plan.activeRevisionId);
+      context.onNonCancellableOperation?.(capabilityId);
+      const saved = await store.createFinancialItem({ input, expectedRevisionId: snapshot.plan.activeRevisionId,
+        idempotencyKey: "financial-item-tool:" + context.runId, payloadHash: planningPayloadHash(input) });
+      throwPlanningStatus(saved, "財務項目未能記錄。 ");
+      return planningEnvelope({ type: "financial-item-save", ...saved }, context, saved.planRevisionId);
     }
 
     if (capabilityId === "financial_items.confirm") {
@@ -2307,7 +3205,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         throwPlanningStatus(saved, "財務項目修訂未能保存。");
         return planningEnvelope({ type: "financial-item-revision-save", ...saved }, context, saved.planRevisionId ?? candidate.expectedRevisionId);
       }
-      if (!hasExactKeys(input, ["financialItemId", "expectedFinancialItemRevisionId", "revision"]) || context.explicitUserAction !== true ||
+      if (!hasExactKeys(input, ["financialItemId", "expectedFinancialItemRevisionId", "revision"]) ||
           typeof input.financialItemId !== "string" || typeof input.expectedFinancialItemRevisionId !== "string" || !validFinancialItemInput(input.revision, { revise: true })) {
         throw new CapabilityError("invalid", "財務項目修訂資料未通過核對；沒有保存資料。");
       }
@@ -2320,28 +3218,35 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         const securedRevision = securedItem && snapshot.planning.financialItemRevisions.find((item) => item.financialItemRevisionId === securedItem.currentRevisionId);
         if (!securedRevision || securedRevision.kind !== "asset" || securedItem.financialItemId === input.financialItemId) throw new CapabilityError("invalid", "抵押項目必須是另一筆有效資產。");
       }
-      const draftId = "financial-item-revision-draft-" + randomUUID();
-      const candidate = { draftId, candidateId: draftId, confirmationToken: randomUUID(), kind: "revise", planId: context.planId,
-        financialItemId: input.financialItemId, expectedFinancialItemRevisionId: input.expectedFinancialItemRevisionId,
-        expectedRevisionId: snapshot.plan.activeRevisionId, input: structuredClone(input.revision), expiresAt: Date.now() + 15 * 60 * 1000 };
-      keepSessionCandidate(financialItemCandidates, candidate);
-      return planningEnvelope({ type: "financial-item-revision-candidate", status: "pending_confirmation", candidate: {
-        candidateId: draftId, draftId, confirmationToken: candidate.confirmationToken, financialItemId: input.financialItemId,
-        currentRevision: current, revision: candidate.input, expiresAt: candidate.expiresAt
-      }, persisted: false }, context, snapshot.plan.activeRevisionId);
+      context.onNonCancellableOperation?.(capabilityId);
+      const saved = await store.reviseFinancialItem({
+        financialItemId: input.financialItemId,
+        expectedFinancialItemRevisionId: input.expectedFinancialItemRevisionId,
+        input: input.revision,
+        expectedRevisionId: snapshot.plan.activeRevisionId,
+        idempotencyKey: "financial-item-revise-tool:" + context.runId,
+        payloadHash: planningPayloadHash(input.revision)
+      });
+      throwPlanningStatus(saved, "財務項目修訂未能記錄。 ");
+      return planningEnvelope({ type: "financial-item-revision-save", ...saved }, context, saved.planRevisionId);
     }
 
     if (capabilityId === "balance_observations.prepare_batch") {
-      if (!isRecord(input) || !hasExactKeys(input, ["observations"]) || !Array.isArray(input.observations) ||
-          input.observations.length < 1 || input.observations.length > 10 || !input.observations.every(validBalanceObservationBatchInput) ||
-          new Set(input.observations.map((item) => item.financialItemId)).size !== input.observations.length) {
+      const observations = isRecord(input) && Array.isArray(input.observations)
+        ? input.observations.map((item) => isRecord(item) && item.asOfDate === null
+          ? { ...item, asOfDate: currentHongKongDate() }
+          : item)
+        : null;
+      if (!isRecord(input) || !hasExactKeys(input, ["observations"]) || !observations ||
+          observations.length < 1 || observations.length > 10 || !observations.every(validBalanceObservationBatchInput) ||
+          new Set(observations.map((item) => item.financialItemId)).size !== observations.length) {
         throw new CapabilityError("invalid", "餘額觀察組合格式不正確；每項已保存資產或負債只可出現一次，沒有保存資料。");
       }
       const snapshot = await store.getSnapshot();
       if (snapshot.plan.planId !== context.planId) throw new CapabilityError("invalid", "本機計劃範圍不相符。");
       const personIds = new Set(["person-self", ...snapshot.members.map((member) => member.personId)]);
       const financialItemRevisionRefs = [];
-      for (const observation of input.observations) {
+      for (const observation of observations) {
         const financialItem = snapshot.planning.financialItems.find((item) => item.financialItemId === observation.financialItemId);
         const itemRevision = financialItem && snapshot.planning.financialItemRevisions.find((item) => item.financialItemRevisionId === financialItem.currentRevisionId);
         if (!itemRevision || itemRevision.status !== "active" || !["asset", "liability"].includes(itemRevision.kind) ||
@@ -2353,19 +3258,18 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         }
         financialItemRevisionRefs.push({ financialItemId: observation.financialItemId, financialItemRevisionId: itemRevision.financialItemRevisionId });
       }
-      const draftId = "balance-observation-batch-draft-" + randomUUID();
-      const candidate = { draftId, candidateId: draftId, confirmationToken: randomUUID(), planId: context.planId,
-        expectedRevisionId: snapshot.plan.activeRevisionId, inputs: structuredClone(input.observations), financialItemRevisionRefs,
-        sourceRef: getActiveConversationId() ?? "session-run:" + context.runId, expiresAt: Date.now() + 15 * 60 * 1000 };
-      keepSessionCandidate(balanceObservationBatchCandidates, candidate);
-      const revisionsById = new Map(snapshot.planning.financialItemRevisions.map((revision) => [revision.financialItemRevisionId, revision]));
-      return planningEnvelope({ type: "balance-observation-batch-candidate", status: "pending_confirmation", candidate: {
-        candidateId: draftId, draftId, confirmationToken: candidate.confirmationToken,
-        observations: candidate.inputs.map((observation, index) => ({
-          item: { financialItemId: observation.financialItemId, revision: revisionsById.get(financialItemRevisionRefs[index].financialItemRevisionId) },
-          observation: { ...observation, observationKind: "reported", supersedesObservationId: null }
-        })), expiresAt: candidate.expiresAt
-      }, persisted: false }, context, snapshot.plan.activeRevisionId);
+      context.onNonCancellableOperation?.(capabilityId);
+      const batchId = "balance-observation-tool-batch:" + context.runId;
+      const saved = await store.recordBalanceObservationBatch({
+        inputs: observations, financialItemRevisionRefs,
+        expectedRevisionId: snapshot.plan.activeRevisionId, batchId,
+        payloadHash: planningPayloadHash({ inputs: observations, financialItemRevisionRefs }),
+        sourceRef: getActiveConversationId() ?? "session-run:" + context.runId
+      });
+      throwPlanningStatus(saved, "這組資產／負債餘額未能記錄。 ");
+      const { observations: savedObservations, ...saveDetails } = saved;
+      return planningEnvelope({ type: "balance-observation-batch-save", ...saveDetails,
+        observations: savedObservations.map(presentBalanceObservation) }, context, saved.planRevisionId);
     }
 
     if (capabilityId === "balance_observations.confirm_batch") {
@@ -2378,7 +3282,10 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         throw new CapabilityError("unavailable", "待確認餘額觀察組合已失效，請重新整理。");
       }
       if (candidate.savedResult) {
-        return planningEnvelope({ type: "balance-observation-batch-save", ...structuredClone(candidate.savedResult), replayed: true }, context,
+        const replay = structuredClone(candidate.savedResult);
+        const { observations: savedObservations, ...saveDetails } = replay;
+        return planningEnvelope({ type: "balance-observation-batch-save", ...saveDetails,
+          observations: savedObservations.map(presentBalanceObservation), replayed: true }, context,
           candidate.savedResult.planRevisionId ?? candidate.expectedRevisionId);
       }
       const saved = await store.recordBalanceObservationBatch({
@@ -2390,7 +3297,9 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       if (saved.status !== "ok") balanceObservationBatchCandidates.delete(input.draftId);
       throwPlanningStatus(saved, "這組餘額觀察未能保存。");
       candidate.savedResult = structuredClone(saved);
-      return planningEnvelope({ type: "balance-observation-batch-save", ...saved }, context, saved.planRevisionId ?? candidate.expectedRevisionId);
+      const { observations: savedObservations, ...saveDetails } = saved;
+      return planningEnvelope({ type: "balance-observation-batch-save", ...saveDetails,
+        observations: savedObservations.map(presentBalanceObservation) }, context, saved.planRevisionId ?? candidate.expectedRevisionId);
     }
 
     if (capabilityId === "balance_observations.prepare") {
@@ -2407,20 +3316,26 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         if (!parent || parent.financialItemId !== input.financialItemId || parent.currency !== input.currency || snapshot.planning.balanceObservations.some((item) => item.supersedesObservationId === parent.observationId)) {
           throw new CapabilityError("conflict", "更正或未變觀察必須連結此項目的最新餘額紀錄。");
         }
-        if (input.observationKind === "unchanged" && (input.amountMinor !== parent.amountMinor || input.certainty !== parent.certainty || input.ownerId !== parent.ownerId || input.payerId !== parent.payerId || input.asOfDate <= parent.asOfDate)) {
-          throw new CapabilityError("invalid", "未變觀察必須沿用最新金額和把握程度，並使用較後日期。");
+        if (input.observationKind === "unchanged" && (input.amountMinor !== parent.amountMinor || input.ownerId !== parent.ownerId || input.payerId !== parent.payerId || input.asOfDate <= parent.asOfDate)) {
+          throw new CapabilityError("invalid", "未變觀察必須沿用最新金額和負責／付款範圍，並使用較後日期。");
+        }
+        if (input.observationKind === "unchanged") {
+          input = { ...input, certainty: parent.certainty, precision: parent.precision };
         }
       }
-      const draftId = "balance-observation-draft-" + randomUUID();
-      const candidate = { draftId, candidateId: draftId, confirmationToken: randomUUID(), planId: context.planId,
-        expectedRevisionId: snapshot.plan.activeRevisionId, expectedFinancialItemRevisionId: itemRevision.financialItemRevisionId,
-        input: structuredClone(input), sourceRef: getActiveConversationId() ?? "session-run:" + context.runId,
-        expiresAt: Date.now() + 15 * 60 * 1000 };
-      keepSessionCandidate(balanceObservationCandidates, candidate);
-      return planningEnvelope({ type: "balance-observation-candidate", status: "pending_confirmation", candidate: {
-        candidateId: draftId, draftId, confirmationToken: candidate.confirmationToken, item: { financialItemId: input.financialItemId, revision: itemRevision },
-        observation: candidate.input, expiresAt: candidate.expiresAt
-      }, persisted: false }, context, snapshot.plan.activeRevisionId);
+      context.onNonCancellableOperation?.(capabilityId);
+      const saved = await store.recordBalanceObservation({ input, expectedRevisionId: snapshot.plan.activeRevisionId,
+        expectedFinancialItemRevisionId: itemRevision.financialItemRevisionId,
+        // A single run may legitimately record balances for several distinct
+        // assets/liabilities. Scope the retry key to the item so a second
+        // observation in that same run is not mistaken for conflicting input.
+        idempotencyKey: "balance-observation-tool:" + context.runId + ":" + input.financialItemId,
+        payloadHash: planningPayloadHash(input),
+        sourceRef: getActiveConversationId() ?? "session-run:" + context.runId });
+      throwPlanningStatus(saved, "資產／負債餘額未能記錄。 ");
+      const { observation: savedObservation, ...saveDetails } = saved;
+      return planningEnvelope({ type: "balance-observation-save", ...saveDetails,
+        observation: presentBalanceObservation(savedObservation) }, context, saved.planRevisionId);
     }
 
     if (capabilityId === "balance_observations.confirm") {
@@ -2436,7 +3351,9 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         payloadHash: planningPayloadHash(candidate.input), sourceRef: candidate.sourceRef });
       balanceObservationCandidates.delete(input.draftId);
       throwPlanningStatus(saved, "餘額觀察未能保存。");
-      return planningEnvelope({ type: "balance-observation-save", ...saved }, context, saved.planRevisionId ?? candidate.expectedRevisionId);
+      const { observation: savedObservation, ...saveDetails } = saved;
+      return planningEnvelope({ type: "balance-observation-save", ...saveDetails,
+        observation: presentBalanceObservation(savedObservation) }, context, saved.planRevisionId ?? candidate.expectedRevisionId);
     }
 
     if (capabilityId === "projection.list") {
@@ -2586,7 +3503,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         inputHash,
         generatedAt: new Date().toISOString(),
         coverage: analysis.status,
-        sourceBasis: "user-stated; not externally verified",
+        sourceBasis: "user-stated",
         fieldCatalog: financialToolkit.fields.map(({ id, label, unit }) => ({ id, label, unit })),
         inputs: Object.entries(normalized.values).map(([fieldId, value]) => {
           const field = financialToolkit.fields.find((item) => item.id === fieldId);
@@ -2595,8 +3512,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
             label: field?.label ?? fieldId,
             unit: field?.unit ?? "unknown",
             value,
-            sourceExcerpt: normalized.sourceExcerpts[fieldId],
-            certainty: "user-stated-not-externally-verified"
+            sourceExcerpt: normalized.sourceExcerpts[fieldId]
           };
         }),
         analysis,
@@ -2668,6 +3584,464 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       };
     }
 
+    if (capabilityId === "cashflow.capture_pending_expenses") {
+      if (!isRecord(input) || Object.keys(input).some((key) => key !== "items") || !Array.isArray(input.items) || input.items.length < 1 || input.items.length > 25) {
+        throw new CapabilityError("invalid", "待整理開支清單格式不正確；沒有保存資料。 ");
+      }
+      const snapshot = await store.getSnapshot();
+      if (snapshot.plan.planId !== context.planId) throw new CapabilityError("invalid", "本機計劃範圍不相符；沒有保存資料。 ");
+      const captures = input.items.map((candidate) => validatePendingMonthlyExpense(candidate, context));
+      if (new Set(captures.map((capture) => capture.sourceExcerpt)).size !== captures.length) throw new CapabilityError("invalid", "待整理清單包含重複原文；沒有保存資料。 ");
+      const conversationId = getActiveConversationId() ?? "conversation-run-" + context.runId;
+      if (harnessReliabilityV1Enabled()) {
+        const priorCaptures = snapshot.planning.pendingMonthlyCashflowCaptures.filter((existing) =>
+          existing.planId === context.planId && existing.conversationId === conversationId &&
+          existing.sourceMessageId !== (context.messageId ?? null) && ["pending", "resolved", "removed"].includes(existing.status));
+        const sourceMessages = Array.isArray(context.intakeCoverageSourceMessages)
+          ? context.intakeCoverageSourceMessages.filter((message) => message?.role === "user" && typeof message?.messageId === "string")
+          : [];
+        const sourceTextByMessageId = new Map(sourceMessages.map((message) => [message.messageId, message.content]));
+        if (typeof context.messageId === "string" && typeof context.currentUserText === "string") {
+          sourceTextByMessageId.set(context.messageId, context.currentUserText);
+        }
+        const repeated = [];
+        const lineageReused = [];
+        for (const candidate of captures) {
+          const possible = priorCaptures.filter((existing) => existing.label === candidate.label && existing.currency === candidate.currency);
+          const sameSource = priorCaptures.filter((existing) => existing.sourceExcerpt === candidate.sourceExcerpt);
+          if (!possible.length && !sameSource.length) continue;
+          const exact = possible.filter((existing) => existing.amountMinor === candidate.amountMinor &&
+            existing.sourceExcerpt === candidate.sourceExcerpt);
+          const sourceOwners = sourceMessages.filter((message) => message.content.includes(candidate.sourceExcerpt));
+          if (exact.length === 1 && exact[0].version === 1 && ["pending", "resolved"].includes(exact[0].status) &&
+              !context.currentUserText?.includes(candidate.sourceExcerpt) && sourceOwners.length === 1 &&
+              sourceOwners[0].messageId === exact[0].sourceMessageId) {
+            lineageReused.push(exact[0]);
+            continue;
+          }
+          const isDistinctCurrentSource = typeof context.messageId === "string" &&
+            context.currentUserText?.includes(candidate.sourceExcerpt) && possible.length > 0 &&
+            possible.every((existing) => existing.sourceMessageId !== context.messageId &&
+              sourcePeriodsAreDistinct(sourceTextByMessageId.get(existing.sourceMessageId), context.currentUserText));
+          if (isDistinctCurrentSource) continue;
+          repeated.push({ label: candidate.label, sourceExcerpt: candidate.sourceExcerpt,
+            candidateCaptures: [...new Map([...possible, ...sameSource].map((existing) => [existing.captureId, existing])).values()]
+              .map((existing) => ({ captureId: existing.captureId, sourceMessageId: existing.sourceMessageId,
+              status: existing.status, version: existing.version, amountMinor: existing.amountMinor, currency: existing.currency,
+              resolvedRecordIds: existing.resolvedRecordIds })) });
+        }
+        if (lineageReused.length > 0 && lineageReused.length < captures.length) {
+          repeated.push(...lineageReused.map((existing) => ({ label: existing.label, sourceExcerpt: existing.sourceExcerpt,
+            candidateCaptures: [{ captureId: existing.captureId, sourceMessageId: existing.sourceMessageId,
+              status: existing.status, version: existing.version, amountMinor: existing.amountMinor, currency: existing.currency,
+              resolvedRecordIds: existing.resolvedRecordIds }] })));
+        }
+        if (repeated.length) {
+          return planningEnvelope({ type: "pending-monthly-cashflow-captures", status: "ambiguous_repeat",
+            persisted: false, savedCount: 0, captures: [], repeatedCandidates: repeated,
+            message: "這些開支與本對話已有的項目相似；未新增資料。請先釐清是沿用原項目，還是另有不同開支。" },
+          context, snapshot.plan.activeRevisionId);
+        }
+        if (lineageReused.length === captures.length) {
+          const readback = await store.getSnapshot();
+          const reusedCaptures = lineageReused.map((item) => readback.planning.pendingMonthlyCashflowCaptures
+            .find((candidate) => candidate.captureId === item.captureId));
+          const readbackMatches = reusedCaptures.every((item, index) => item && item.planId === context.planId &&
+            item.conversationId === conversationId && item.sourceMessageId === lineageReused[index].sourceMessageId &&
+            item.label === captures[index].label && item.amountMinor === captures[index].amountMinor &&
+            item.currency === captures[index].currency && item.sourceExcerpt === captures[index].sourceExcerpt &&
+            ["pending", "resolved"].includes(item.status));
+          if (!readbackMatches) throw new CapabilityError("conflict", "原有開支資料已有更新；沒有新增重複資料。 ");
+          return planningEnvelope({ type: "pending-monthly-cashflow-captures", status: "lineage_reused",
+            persisted: true, readbackVerified: true, savedCount: 0, reusedCount: reusedCaptures.length,
+            captures: reusedCaptures.map(({ captureId, label, amountMinor, currency, cadence, sourceExcerpt, version, sourceMessageId, status }) =>
+              ({ captureId, label, amountMinor, currency, cadence, sourceExcerpt, version, sourceMessageId, status })),
+            excludedFromCalculations: true }, context, readback.plan.activeRevisionId);
+        }
+      }
+      const saved = await store.capturePendingMonthlyCashflowBatch({
+        captures, planId: context.planId, conversationId,
+        sourceMessageId: context.messageId ?? null,
+        batchId: "pending-monthly-expense-message:" + (context.messageId ?? context.runId), payloadHash: planningPayloadHash(captures)
+      });
+      if (saved.status === "idempotency_conflict") throw new CapabilityError("conflict", "這批待整理資料和先前保存內容不一致；沒有重複加入。 ");
+      throwPlanningStatus(saved, "待整理開支未能保存；其他已記錄資料不受影響。 ");
+      const readback = await store.getSnapshot();
+      const readbackCaptures = saved.captures.map((item) => readback.planning.pendingMonthlyCashflowCaptures
+        .find((candidate) => candidate.captureId === item.captureId));
+      const readbackMatches = readbackCaptures.every((item, index) => item && item.planId === context.planId &&
+        item.conversationId === conversationId && item.sourceMessageId === (context.messageId ?? null) &&
+        item.status === "pending" && item.version === 1 && item.label === captures[index].label &&
+        item.amountMinor === captures[index].amountMinor && item.currency === captures[index].currency &&
+        item.cadence === "monthly" && item.sourceExcerpt === captures[index].sourceExcerpt);
+      if (!readbackMatches) throw new CapabilityError("error", "待整理開支未能從本機資料重讀；沒有顯示保存成功。 ");
+      return planningEnvelope({ type: "pending-monthly-cashflow-captures", status: "saved", savedCount: readbackCaptures.length,
+        persisted: true, readbackVerified: true, receipt: null, captures: readbackCaptures.map(({ captureId, label, amountMinor, currency, cadence, sourceExcerpt, version, sourceMessageId }) =>
+          ({ captureId, label, amountMinor, currency, cadence, sourceExcerpt, version, sourceMessageId, status: "pending" })),
+        excludedFromCalculations: true, replayed: saved.replayed
+      }, context, readback.plan.activeRevisionId);
+    }
+
+    if (capabilityId === "cashflow.list_pending_expenses") {
+      if (!isRecord(input) || Object.keys(input).length) throw new CapabilityError("invalid", "待整理開支查詢不接受其他輸入。 ");
+      const snapshot = await store.getSnapshot();
+      if (snapshot.plan.planId !== context.planId) throw new CapabilityError("invalid", "本機計劃範圍不相符。 ");
+      const conversationId = getActiveConversationId();
+      const scopes = snapshot.planning.pendingMonthlyCashflowClarificationScopes.filter((scope) => scope.conversationId === conversationId &&
+        ["awaiting_question", "open", "partially_resolved", "resolved"].includes(scope.status));
+      const scopedCaptureIds = new Set(scopes.flatMap((scope) => scope.captureRefs.map((ref) => ref.captureId)));
+      const captures = snapshot.planning.pendingMonthlyCashflowCaptures.filter((capture) => capture.conversationId === conversationId &&
+        (capture.status === "pending" || scopedCaptureIds.has(capture.captureId)));
+      return planningEnvelope({ type: "pending-monthly-cashflow-captures", captures, scopes, count: captures.length,
+        excludedFromCalculations: true, readOnly: true }, context, snapshot.plan.activeRevisionId);
+    }
+
+    if (capabilityId === "cashflow.open_expense_purpose_scope") {
+      if (!isRecord(input) || Object.keys(input).some((key) => key !== "captureIds") || !Array.isArray(input.captureIds) ||
+          input.captureIds.length < 1 || input.captureIds.length > 25 || input.captureIds.some((id) => typeof id !== "string") ||
+          new Set(input.captureIds).size !== input.captureIds.length || !context.messageId) {
+        throw new CapabilityError("invalid", "用途釐清範圍格式不正確；沒有更改財務資料。 ");
+      }
+      const conversationId = getActiveConversationId();
+      const snapshot = await store.getSnapshot();
+      if (snapshot.plan.planId !== context.planId || !conversationId) throw new CapabilityError("invalid", "目前對話或計劃範圍不相符。 ");
+      const captures = [...input.captureIds].sort().map((captureId) => snapshot.planning.pendingMonthlyCashflowCaptures.find((item) => item.captureId === captureId));
+      if (captures.some((capture) => !capture || capture.conversationId !== conversationId || !["pending", "resolved"].includes(capture.status))) {
+        throw new CapabilityError("conflict", "有項目不屬於目前對話或已被更改；沒有開啟澄清範圍。請重新讀取 Canvas。 ");
+      }
+      const captureRefs = captures.map((capture) => {
+        const priorScope = capture.status === "resolved"
+          ? [...snapshot.planning.pendingMonthlyCashflowClarificationScopes].reverse().find((scope) => scope.conversationId === conversationId &&
+            scope.status === "resolved" && scope.captureRefs.some((ref) => ref.captureId === capture.captureId && ref.status === "saved" &&
+              ref.recordId === capture.resolvedRecordIds.at(-1))) ?? null
+          : null;
+        return { captureId: capture.captureId, expectedVersion: capture.version, priorScopeId: priorScope?.scopeId ?? null };
+      });
+      if (captures.some((capture, index) => capture.status === "resolved" && captureRefs[index].priorScopeId === null)) {
+        throw new CapabilityError("conflict", "已保存項目找不到仍有效的來源記錄；沒有開啟更正範圍。 ");
+      }
+      const scopeId = "monthly-expense-purpose-scope:" + createHash("sha256").update(conversationId + "\u0000" + context.messageId + "\u0000" +
+        [...input.captureIds].sort().join("\u0000")).digest("hex").slice(0, 40);
+      const opened = await store.openPendingMonthlyCashflowClarificationScope({ scopeId, planId: context.planId, conversationId,
+        openingMessageId: context.messageId, captureRefs });
+      throwPlanningStatus(opened, "用途釐清範圍未能開啟；沒有更改財務資料。 ");
+      const readback = await store.getSnapshot();
+      const persistedScope = readback.planning.pendingMonthlyCashflowClarificationScopes.find((scope) => scope.scopeId === scopeId);
+      if (!persistedScope || persistedScope.captureRefs.length !== captures.length) throw new CapabilityError("error", "用途釐清範圍未能從本機資料重讀；沒有顯示保存成功。 ");
+      return planningEnvelope({ type: "expense-purpose-scope", status: "open", scopeId, captureRefs: persistedScope.captureRefs,
+        questionMessageIds: persistedScope.questionMessageIds, persisted: true, replayed: opened.replayed }, context, readback.plan.activeRevisionId);
+    }
+
+    if (capabilityId === "cashflow.prepare_expense_purpose_followup") {
+      if (!isRecord(input) || Object.keys(input).some((key) => !["scopeId", "questionText"].includes(key)) ||
+          typeof input.scopeId !== "string" || typeof input.questionText !== "string" || input.questionText.trim() !== input.questionText ||
+          input.questionText.length < 8 || input.questionText.length > 240 || !context.messageId) {
+        throw new CapabilityError("invalid", "用途澄清問題格式不正確。 ");
+      }
+      const conversationId = getActiveConversationId();
+      const snapshot = await store.getSnapshot();
+      const scope = snapshot.planning.pendingMonthlyCashflowClarificationScopes.find((item) => item.scopeId === input.scopeId && item.conversationId === conversationId);
+      if (!scope || !["open", "partially_resolved"].includes(scope.status)) throw new CapabilityError("conflict", "這項澄清範圍已過期或已處理。 ");
+      const prepared = await store.preparePendingMonthlyCashflowClarificationQuestion({ scopeId: scope.scopeId, conversationId, messageId: context.messageId });
+      throwPlanningStatus(prepared, "無法關聯這項後續問題；財務資料未更改。 ");
+      const readback = await store.getSnapshot();
+      if (!readback.planning.pendingMonthlyCashflowClarificationScopes.some((item) => item.scopeId === scope.scopeId && item.questionPromptMessageId === context.messageId)) {
+        throw new CapabilityError("error", "後續問題關聯未能從本機資料重讀。 ");
+      }
+      return planningEnvelope({ type: "expense-purpose-scope", status: "question_prepared", scopeId: scope.scopeId,
+        questionText: input.questionText, persisted: true }, context, readback.plan.activeRevisionId);
+    }
+
+    if (capabilityId === "cashflow.resolve_expense_purpose_scope") {
+      if (!isRecord(input) || Object.keys(input).some((key) => !["scopeId", "items"].includes(key)) || typeof input.scopeId !== "string" ||
+          !Array.isArray(input.items) || input.items.length < 1 || input.items.length > 25 || !context.messageId || !context.intakeCoverageSourceMessages) {
+        throw new CapabilityError("invalid", "用途整理資料格式不正確；沒有保存資料。 ");
+      }
+      const conversationId = getActiveConversationId();
+      const snapshot = await store.getSnapshot();
+      const scope = snapshot.planning.pendingMonthlyCashflowClarificationScopes.find((item) => item.scopeId === input.scopeId && item.conversationId === conversationId);
+      const hasPriorAnswerReceipt = scope && snapshot.planning.receipts.some((receipt) => receipt.idempotencyKey ===
+        "monthly-cashflow-purpose-scope:" + scope.scopeId + ":" + context.messageId);
+      if (!scope || !["open", "partially_resolved", "awaiting_question", ...(hasPriorAnswerReceipt ? ["resolved"] : [])].includes(scope.status) || scope.questionMessageIds.length === 0) {
+        throw new CapabilityError("conflict", "這項用途釐清範圍已過期，或目前對話尚未有可回應的助手問題；沒有保存資料。 ");
+      }
+      const messages = context.intakeCoverageSourceMessages;
+      const currentIndex = messages.findIndex((message) => message?.messageId === context.messageId && message.role === "user" && message.content === context.currentUserText);
+      const openingIndex = messages.findIndex((message) => message?.messageId === scope.openingMessageId && message.role === "user");
+      const latestAssistantIndex = currentIndex < 0 ? -1 : messages.findLastIndex((message, index) => index < currentIndex && message?.role === "assistant");
+      const latestAssistantId = latestAssistantIndex >= 0 ? messages[latestAssistantIndex]?.messageId : null;
+      const linkedQuestionIndex = messages.findLastIndex((message, index) => index < currentIndex &&
+        message.role === "assistant" && scope.questionMessageIds.includes(message.messageId));
+      const interveningUser = linkedQuestionIndex >= 0 && messages.slice(linkedQuestionIndex + 1, currentIndex)
+        .some((message) => message?.role === "user");
+      const displaced = interveningUser || !scope.questionMessageIds.includes(latestAssistantId);
+      // A delayed answer must identify a unique open question and a named member of it.
+      // The model still selects the scope and proposes the classification of each item.
+      const answer = context.currentUserText;
+      const explicitReturn = displaced && /^(?:答返|回答|回到|講返|回覆|回應|接續)\s*(?:之前|剛才|頭先|上次|早前)/u.test(answer.trim()) &&
+        !/(?:唔好|不要|不用|假設|如果|不改|取消|[?？])/u.test(answer) &&
+        snapshot.planning.pendingMonthlyCashflowClarificationScopes.filter(candidate =>
+          candidate.conversationId === conversationId && ["open", "partially_resolved", "awaiting_question"].includes(candidate.status)).length === 1 &&
+        scope.captureRefs.some(ref => input.items.some(item => item?.captureId === ref.captureId) &&
+          snapshot.planning.pendingMonthlyCashflowCaptures.some(capture => capture.captureId === ref.captureId &&
+            capture.status === "pending" && capture.version === ref.expectedVersion && capture.label && answer.includes(capture.label)));
+      if (currentIndex < 0 || openingIndex < 0 || linkedQuestionIndex <= openingIndex || (displaced && !explicitReturn)) {
+        throw new CapabilityError("conflict", "目前回覆並非緊接這項用途範圍已關聯的助手問題；沒有保存資料。 ");
+      }
+      if (input.items.some((item) => !isRecord(item) || Object.keys(item).some((key) => !["captureId", "purpose", "categoryId", "currencyExcerpt"].includes(key)) ||
+          typeof item.captureId !== "string" || !(item.purpose === null || ["budget", "actual"].includes(item.purpose)) ||
+          !(item.categoryId === null || MONTHLY_CASHFLOW_CATEGORY_DEFINITIONS.expense.some((category) => category.id === item.categoryId)) ||
+          !(item.currencyExcerpt === null || typeof item.currencyExcerpt === "string"))) {
+        throw new CapabilityError("invalid", "用途分類項目的欄位不正確；沒有保存資料。 ");
+      }
+      if (new Set(input.items.map((item) => item.captureId)).size !== input.items.length) throw new CapabilityError("invalid", "用途分類清單有重複項目；沒有保存資料。 ");
+      const activeRefs = new Map(scope.captureRefs.filter((ref) => ["open", "needs_currency"].includes(ref.status) || hasPriorAnswerReceipt && ref.status === "saved")
+        .map((ref) => [ref.captureId, ref]));
+      const rejected = [];
+      const normalizedItems = [];
+      for (const item of input.items) {
+        const ref = activeRefs.get(item.captureId);
+        const capture = snapshot.planning.pendingMonthlyCashflowCaptures.find((candidate) => candidate.captureId === item.captureId);
+        if (!ref || !capture || capture.version !== ref.expectedVersion || !["pending", "resolved"].includes(capture.status)) {
+          rejected.push({ captureId: item.captureId, status: "rejected", reason: "stale_or_out_of_scope" });
+          continue;
+        }
+        let currency = null;
+        let allowCurrencyChange = false;
+        if (item.currencyExcerpt !== null) {
+          if (typeof item.currencyExcerpt !== "string" || item.currencyExcerpt.length < 1 || item.currencyExcerpt.length > 120 ||
+              !context.currentUserText.includes(item.currencyExcerpt)) {
+            rejected.push({ captureId: item.captureId, status: "rejected", reason: "currency_source_not_in_current_answer" });
+            continue;
+          }
+          currency = explicitCurrencyCode(item.currencyExcerpt);
+          if (!currency) {
+            rejected.push({ captureId: item.captureId, status: "rejected", reason: "currency_not_explicit" });
+            continue;
+          }
+          allowCurrencyChange = currency !== capture.currency;
+        }
+        const nextCurrency = currency ?? capture.currency;
+        const purpose = item.purpose;
+        if (purpose === null && !currency) {
+          rejected.push({ captureId: item.captureId, status: "rejected", reason: "purpose_unresolved" });
+          continue;
+        }
+        if (purpose !== null && purpose !== "budget" && purpose !== "actual") {
+          rejected.push({ captureId: item.captureId, status: "rejected", reason: "purpose_invalid" });
+          continue;
+        }
+        const month = purpose === null ? null : purpose === "budget"
+          ? currentHongKongDate().slice(0, 7)
+          : previousCalendarMonth(currentHongKongDate().slice(0, 7));
+        normalizedItems.push({ captureId: item.captureId, purpose, categoryId: purpose === null ? null : item.categoryId ?? "unclassified",
+          currency, month, allowCurrencyChange });
+      }
+      if (!normalizedItems.length) {
+        return planningEnvelope({ type: "expense-purpose-scope-resolution", status: "rejected", scopeId: scope.scopeId,
+          outcomes: rejected, needsFollowup: true, savedCount: 0, excludedFromCalculations: true, persisted: false }, context, snapshot.plan.activeRevisionId);
+      }
+      context.onNonCancellableOperation?.(capabilityId);
+      const stableBatchId = "expense-purpose:" + createHash("sha256").update(scope.scopeId + "\u0000" + context.messageId).digest("hex").slice(0, 40);
+      const saved = await store.resolvePendingMonthlyCashflowPurposeScope({ scopeId: scope.scopeId, conversationId, answerMessageId: context.messageId,
+        expectedRevisionId: snapshot.plan.activeRevisionId, sourceRef: conversationId, batchId: stableBatchId,
+        payloadHash: planningPayloadHash({ scopeId: scope.scopeId, answerMessageId: context.messageId,
+          items: [...normalizedItems].sort((left, right) => left.captureId.localeCompare(right.captureId)) }),
+        items: [...normalizedItems].sort((left, right) => left.captureId.localeCompare(right.captureId)) });
+      if (saved.status === "rejected") {
+        return planningEnvelope({ type: "expense-purpose-scope-resolution", status: "rejected", scopeId: scope.scopeId,
+          outcomes: [...(saved.rejected ?? []), ...rejected], rejected: [...(saved.rejected ?? []), ...rejected], savedCount: 0,
+          needsFollowup: true, persisted: false }, context, snapshot.plan.activeRevisionId);
+      }
+      if (saved.status !== "ok" && saved.status !== "partial") throwPlanningStatus(saved, "用途整理未能保存；未變更其他已記錄資料。 ");
+      const readback = await store.getSnapshot();
+      const persistedScope = readback.planning.pendingMonthlyCashflowClarificationScopes.find((item) => item.scopeId === scope.scopeId);
+      const readbackOutcomes = saved.outcomes ?? (saved.replayed ? (saved.records ?? []).map(({ record, receipt }) => ({
+        captureId: persistedScope.captureRefs.find((ref) => ref.recordId === record?.recordId)?.captureId ?? null,
+        status: "unchanged", recordId: record?.recordId ?? null, receiptId: receipt?.receiptId ?? null
+      })) : []);
+      const durable = (saved.records ?? []).every(({ record, receipt }) => Boolean(record && receipt && receipt.entityType === "monthly_cashflow_record" &&
+        receipt.entityId === record.recordId && readback.planning.monthlyCashflowRecords.some((candidate) => candidate.recordId === record.recordId && candidate.status === "saved") &&
+        readback.planning.receipts.some((candidate) => candidate.receiptId === receipt.receiptId && candidate.entityId === record.recordId)));
+      const scopeReceipt = readback.planning.receipts.find((receipt) => receipt.receiptId === saved.scopeReceipt?.receiptId &&
+        receipt.entityType === "monthly_cashflow_clarification_scope" && receipt.entityId === scope.scopeId);
+      if (!persistedScope || !scopeReceipt || persistedScope.receiptId !== scopeReceipt.receiptId || !durable) {
+        throw new CapabilityError("error", "用途分類未能通過保存回條和本機重讀核對；沒有顯示保存成功。 ");
+      }
+      const outcomes = [...readbackOutcomes, ...rejected];
+      const unresolvedCaptureIds = persistedScope.captureRefs.filter((ref) => ["open", "needs_currency"].includes(ref.status)).map((ref) => ref.captureId);
+      const resolutionStatus = saved.status === "partial" || rejected.length || unresolvedCaptureIds.length ? "partial" : saved.status;
+      return planningEnvelope({ type: "expense-purpose-scope-resolution", status: resolutionStatus, scopeId: scope.scopeId,
+        outcomes, savedCount: outcomes.filter((item) => item.status === "saved").length,
+        unchangedCount: outcomes.filter((item) => item.status === "unchanged").length,
+        needsCurrency: outcomes.filter((item) => item.status === "needs_currency").map((item) => item.captureId),
+        rejected: outcomes.filter((item) => item.status === "rejected"), needsFollowup: persistedScope.status !== "resolved",
+        unresolvedCaptureIds,
+        scopeReceiptId: scopeReceipt.receiptId,
+        recordReceipts: (saved.records ?? []).map(({ record, receipt }) => ({ recordId: record.recordId, receiptId: receipt.receiptId })),
+        records: (saved.records ?? []).map(({ record }) => ({ recordId: record.recordId, recordKind: record.recordKind,
+          categoryId: record.categoryId, label: record.customLabel ?? record.categoryId, amountMinor: record.amountMinor,
+          currency: record.currency, month: record.month })), persisted: true, replayed: saved.replayed }, context, readback.plan.activeRevisionId);
+    }
+
+    if (capabilityId === "cashflow.record_monthly_actual") {
+      const fullText = context.currentUserText?.trim() ?? "";
+      const source = fullText.replace(/。\s*[\p{L} ]{0,24}(?:如何|怎樣|點樣|點)(?:檢視|規劃|安排|分析|比較|改善|分配|準備)[？?]$/u,"。");
+      const reject = () => { throw new CapabilityError("needs_user_input", "未能核對已結束月份、整月實際支出、分類或幣別，沒有寫入。"); };
+      if (!isRecord(input) || Object.keys(input).some(k => !["month","categoryId","sourceExcerpt"].includes(k)) ||
+          !context.messageId || context.conversationId !== getActiveConversationId() ||
+          explicitlyDeclinesPlanSave(fullText) || /(?:不|唔|勿|別|莫|禁止|拒絕|假設|如果|示例|例子)/u.test(fullText.slice(source.length)) ||
+          typeof input.sourceExcerpt !== "string" ||
+          !source.startsWith(input.sourceExcerpt) || input.sourceExcerpt.length > 320) reject();
+      // Validate the complete declaration, not a model-selected substring inside a quote or denial.
+      const match = source.match(/^(?:請記錄|請記低|記錄)?\s*(上個月|上月|上個月份)?\s*(?:即\s*)?(?:(\d{4})\s*(?:年|-)\s*(\d{1,2})\s*月?)?\s*(?:全月|整月)?\s*([\p{L} ]{1,20}?)\s*(?:全月|整月)?實際(?:開支|支出|花咗|花了|用了|用咗|合計|總額)?\s*(?:係|是|為)?\s*(港幣|港元|HKD|HK\$)\s*(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?\s*(?:元|蚊)?(?:[，,]\s*預算不變)?[。.!！]?$/iu);
+      if (!match || !match[1] && !match[2] || !source.slice(input.sourceExcerpt.length).match(/^(?:[，,]\s*預算不變)?[。.!！]?$/u) ||
+          !Object.hasOwn(MONTHLY_CASHFLOW_CATEGORY_SOURCE_TERMS.expense,input.categoryId) ||
+          !input.sourceExcerpt.includes(match[4]) || !input.sourceExcerpt.includes("實際") ||
+          !MONTHLY_CASHFLOW_CATEGORY_SOURCE_TERMS.expense[input.categoryId]?.includes(match[4].trim())) reject();
+      const current = currentHongKongDate().slice(0,7);
+      const previous = previousCalendarMonth(current);
+      const month = match[2] ? match[2] + "-" + match[3].padStart(2,"0") : previous;
+      if (input.month !== month || month >= current || (match[1] && month !== previous) ||
+          !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) reject();
+      const snapshot = await store.getSnapshot();
+      if (snapshot.plan.planId !== context.planId || snapshot.plan.currency !== "HKD") reject();
+      if (context.planStartRevision !== undefined && context.planStartRevision !== snapshot.plan.activeRevisionId)
+        throw new CapabilityError("conflict","計劃資料已更新，沒有覆蓋較新的記錄。");
+      const amountMinor = parseMoneyToCents(match[6] + (match[7] ? "." + match[7] : ""));
+      const categoryId = input.categoryId;
+      const existing = snapshot.planning.monthlyCashflowRecords.filter(r => r.status === "saved" &&
+        r.recordKind === "actual" && r.flowType === "expense" && r.categoryId === categoryId && r.month === month);
+      if (snapshot.planning.pendingMonthlyCashflowCaptures.some(c => c.status === "pending" &&
+          c.conversationId === context.conversationId && c.amountMinor === amountMinor)) reject();
+      if (existing.length) {
+        if(context.planStartRevision!==undefined && existing.length===1 && existing[0].currency==="HKD" &&
+            existing[0].customLabel===null && existing[0].amountMinor!==amountMinor)
+          throw new CapabilityError("conflict","該月已有不同金額，未覆蓋原有記錄。",{
+            actualConflict:{recordId:existing[0].recordId,month,categoryId,amountMinor,revisionId:snapshot.plan.activeRevisionId}
+          });
+        if (existing.length !== 1 || existing[0].amountMinor !== amountMinor || existing[0].currency !== "HKD" ||
+            existing[0].customLabel !== null) throw new CapabilityError("conflict", "該月已有實際支出，未覆蓋原有記錄。");
+        return planningEnvelope({type:"monthly-cashflow-save",status:"unchanged",recordKind:"actual",month,
+          savedCount:0,unchangedCount:1,records:[],unchangedIds:[existing[0].recordId]},context,snapshot.plan.activeRevisionId);
+      }
+      const inputs = [{recordKind:"actual",flowType:"expense",categoryId,customLabel:null,month,
+        amountMinor,currency:"HKD",certainty:"estimate",supersedesRecordId:null}];
+      context.onNonCancellableOperation?.(capabilityId);
+      const saved = await store.createMonthlyCashflowBatch({inputs,expectedRevisionId:snapshot.plan.activeRevisionId,
+        sourceRef:context.conversationId,batchId:"monthly-actual-tool:"+context.runId+":"+month+":"+categoryId,
+        payloadHash:planningPayloadHash({inputs})});
+      throwPlanningStatus(saved,"未能記錄整月實際支出。");
+      return planningEnvelope({type:"monthly-cashflow-save",status:"saved",recordKind:"actual",month,
+        savedCount:1,unchangedCount:0,receipts:saved.receipts.map(({receiptId,entityId})=>({receiptId,entityId})),
+        records:saved.monthlyCashflowRecords.map(r=>({recordId:r.recordId,categoryId,
+          label:match[4].trim(),amountMinor:r.amountMinor,currency:r.currency,month:r.month,recordKind:r.recordKind})),
+        planRevisionId:saved.planRevisionId,replayed:saved.replayed},context,saved.planRevisionId);
+    }
+    if (capabilityId === "cashflow.record_monthly_budget_batch") {
+      if (!isRecord(input) || Object.keys(input).some((key) => !["entries", "currencyClarificationExcerpt", "sharedCurrencyExcerpt", "purposeClarificationExcerpt"].includes(key)) || !Array.isArray(input.entries) ||
+          input.entries.length < 1 || input.entries.length > 25) {
+        throw new CapabilityError("invalid", "分類月度預算格式不正確；沒有保存資料。");
+      }
+      if (expensePurposeScopeV2Enabled() && input.entries.some((entry) => entry?.captureId)) {
+        throw new CapabilityError("needs_user_input", "待整理開支請使用 cashflow.resolve_expense_purpose_scope，這個預算工具不處理跨輪用途釐清。 ");
+      }
+      const clarifiedCurrency = monthlyBudgetCurrencyClarification(context, input.currencyClarificationExcerpt);
+      const purposeClarification = expensePurposeScopeV2Enabled() ? null : monthlyCashflowPurposeClarification(context, input.purposeClarificationExcerpt);
+      const sharedCurrency = monthlyBudgetSharedCurrency(context, input.sharedCurrencyExcerpt, input.entries);
+      const userSources = conversationUserSources(context);
+      const currentMessageDescribesBudget = /(?:預算|budget|預留)/iu.test(context.currentUserText ?? "");
+      const currentMessageDescribesMonthly = MONTHLY_BASIS.test(context.currentUserText ?? "") ||
+        /(?:今個月|今月|本月|這個月|这个月|this month)/iu.test(context.currentUserText ?? "");
+      const historyDescribesMonthlyBudget = userSources.some((source) =>
+        /(?:預算|budget|預留)/iu.test(source) && MONTHLY_BASIS.test(source));
+      const isBoundCurrencyFollowUp = clarifiedCurrency !== null && historyDescribesMonthlyBudget;
+      if (!currentMessageDescribesBudget && !isBoundCurrencyFollowUp && !purposeClarification) {
+        throw new CapabilityError("needs_user_input", "我未能判斷這些金額是預算還是已發生的實際開支；資料沒有保存。", { reason: "budget_or_actual_unclear" });
+      }
+      if (!currentMessageDescribesMonthly && !isBoundCurrencyFollowUp && !purposeClarification) {
+        throw new CapabilityError("needs_user_input", "我未能確定這些預算是否按月；資料沒有保存。", { reason: "monthly_cadence_unclear" });
+      }
+      const snapshot = await store.getSnapshot();
+      if (snapshot.plan.planId !== context.planId) throw new CapabilityError("invalid", "本機計劃範圍不相符；沒有保存資料。");
+      verifyPlanBatch(context,snapshot,input.entries,getActiveConversationId());
+      if (expensePurposeScopeV2Enabled()) {
+        const pendingSourceExcerpts = new Set(snapshot.planning.pendingMonthlyCashflowCaptures
+          .filter((capture) => capture.conversationId === getActiveConversationId() && capture.status === "pending")
+          .map((capture) => capture.sourceExcerpt));
+        if (input.entries.some((entry) => entry.captureId || pendingSourceExcerpts.has(entry.sourceExcerpt))) {
+          throw new CapabilityError("needs_user_input", "待整理項目必須通過有效用途 scope 轉成預算或實際；沒有重複新增。 ");
+        }
+      }
+      const month = currentHongKongDate().slice(0, 7);
+      const seen = new Set();
+      const pendingCaptures = snapshot.planning.pendingMonthlyCashflowCaptures.filter((capture) => capture.status === "pending");
+      const entries = input.entries.map((candidate) => {
+        if (candidate?.captureId === undefined) return validateMonthlyBudgetEntry(candidate, context, snapshot.plan.currency, clarifiedCurrency, sharedCurrency);
+        if (typeof candidate.captureId !== "string") throw new CapabilityError("invalid", "待整理開支識別資料格式不正確；沒有保存資料。 ");
+        const capture = pendingCaptures.find((item) => item.captureId === candidate.captureId);
+        if (!capture || candidate.sourceExcerpt !== capture.sourceExcerpt) {
+          throw new CapabilityError("conflict", "待整理開支與目前資料不相符；沒有保存預算。請重新讀取 Canvas 資料。 ");
+        }
+        const { captureId, ...entry } = candidate;
+        const sourceText = userSources.find((source) => source.includes(capture.sourceExcerpt));
+        const statedWholeCurrency = explicitWholeMessageCurrency(sourceText);
+        const validated = validateMonthlyBudgetEntry(entry, context, snapshot.plan.currency, clarifiedCurrency, sharedCurrency ?? statedWholeCurrency);
+        if (validated.amountMinor !== capture.amountMinor || (capture.currency !== null && validated.currency !== capture.currency)) {
+          throw new CapabilityError("invalid", "預算金額或幣別與原待整理項目不相符；沒有保存資料。 ");
+        }
+        return { ...validated, captureId };
+      });
+      const inputs = [];
+      const captureBindings = [];
+      const unchangedIds = [];
+      for (const entry of entries) {
+        if (/(?:更正|改為|改成|取代|修正)/u.test(context.currentUserText ?? "") && !entry.captureId) {
+          const candidates = snapshot.planning.monthlyCashflowRecords.filter(record =>
+            record.status === "saved" && record.recordKind === "budget" && record.month === month &&
+            record.categoryId === entry.categoryId && record.flowType === entry.flowType);
+          const matching = candidates.filter(record => record.customLabel && entry.sourceExcerpt.includes(record.customLabel));
+          const target = matching.length === 1 ? matching[0] :
+            candidates.length === 1 && !candidates[0].customLabel && !entry.customLabel ? candidates[0] : null;
+          if (!target || !context.currentUserText.includes(entry.sourceExcerpt)) {
+            throw new CapabilityError("needs_user_input", "未能唯一識別要更正的本月預算，請指出原有項目名稱。");
+          }
+          entry.customLabel = target.customLabel ?? null;
+        }
+        const key = [entry.flowType, entry.categoryId, entry.customLabel ?? ""].join("\u0000");
+        if (seen.has(key)) throw new CapabilityError("invalid", "同一分類和標籤在這組預算中重複；沒有保存資料。");
+        seen.add(key);
+        const active = snapshot.planning.monthlyCashflowRecords.find((record) => record.status === "saved" &&
+          record.recordKind === "budget" && record.flowType === entry.flowType && record.categoryId === entry.categoryId &&
+          (record.customLabel ?? null) === (entry.customLabel ?? null) && record.month === month) ?? null;
+        if (active && active.amountMinor === entry.amountMinor && active.currency === entry.currency && !entry.captureId) {
+          unchangedIds.push(active.recordId);
+          continue;
+        }
+        const inputIndex = inputs.length;
+        inputs.push({ recordKind: "budget", flowType: entry.flowType, categoryId: entry.categoryId, customLabel: entry.customLabel,
+          month, amountMinor: entry.amountMinor, currency: entry.currency, certainty: "estimate", supersedesRecordId: active?.recordId ?? null });
+        if (entry.captureId) captureBindings.push({ captureId: entry.captureId, inputIndex });
+      }
+      if (!inputs.length) return planningEnvelope({ type: "monthly-cashflow-save", status: "unchanged", recordKind: "budget", month,
+        savedCount: 0, unchangedCount: entries.length, records: [], unchangedIds }, context, snapshot.plan.activeRevisionId);
+      context.onNonCancellableOperation?.(capabilityId);
+      const saved = await store.createMonthlyCashflowBatch({
+        inputs, expectedRevisionId: snapshot.plan.activeRevisionId,
+        sourceRef: getActiveConversationId() ?? "session-run:" + context.runId,
+        batchId: "monthly-cashflow-tool:" + context.runId,
+        payloadHash: planningPayloadHash({ inputs, captureBindings }), captureBindings
+      });
+      throwPlanningStatus(saved, "分類月度預算未能保存；其他已記錄資料不受影響。");
+      return planningEnvelope({ type: "monthly-cashflow-save", status: "saved", recordKind: "budget", month,
+        ...(context.planStartRevision!==undefined ? {receipts:saved.receipts.map(({receiptId,entityId})=>({receiptId,entityId}))} : {}),
+        savedCount: saved.monthlyCashflowRecords.length, unchangedCount: entries.length - inputs.length,
+        records: saved.monthlyCashflowRecords.map((record) => ({ recordId: record.recordId, categoryId: record.categoryId, label: record.customLabel ??
+          MONTHLY_CASHFLOW_CATEGORY_DEFINITIONS.expense.find((category) => category.id === record.categoryId)?.label ?? record.categoryId,
+        amountMinor: record.amountMinor, currency: record.currency, month: record.month })),
+        planRevisionId: saved.planRevisionId, replayed: saved.replayed }, context, saved.planRevisionId);
+    }
+
     if (capabilityId === "cashflow.get_monthly_overview" || capabilityId === "plan.get_summary" || capabilityId === "planning.get_scope" ||
         capabilityId === "planning.get_coverage" ||
         capabilityId === "plan.get_assets_liabilities" || capabilityId === "plan.get_revision" ||
@@ -2704,7 +4078,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
           const fact = snapshot.facts?.[field.fieldId] ?? null;
           const definition = BUDGET_FIELD_DEFINITION_BY_ID[field.fieldId];
           return { fieldId: field.fieldId, label: field.label, status: !fact ? "not_provided" : fact.amountCents === null ? "explicitly_unknown" : "provided",
-            requiredForAnalysis: field.requiredForAnalysis, certainty: fact?.certainty ?? null, effectiveMonth: fact?.validFrom ?? null,
+            requiredForAnalysis: field.requiredForAnalysis, effectiveMonth: fact?.validFrom ?? null,
             sourceLabel: fact?.sourceLabel ?? null,
             declaredValidityPeriod: fact ? { asOfDate, status: assessDeclaredValidityPeriod(fact, asOfDate) } : null,
             freshnessStatus: fact ? "not_assessed" : null,
@@ -2781,13 +4155,11 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
                   dictionaryStatus: !definition ? "unregistered" : definition.temporalRole === "scenario_input" ? "scenario_input_only" :
                     definition.dataScope === "financial_item" ? "financial_item_field" : "budget_field",
                   count: 0,
-                  certaintyCounts: { confirmed: 0, estimate: 0, assumption: 0, unknown: 0 },
                   validityPeriodCounts: { within_declared_period: 0, expired: 0, not_yet_valid: 0, no_declared_period: 0 }
                 };
                 groups.set(fact.fieldId, group);
               }
               group.count += 1;
-              group.certaintyCounts[fact.certainty] += 1;
               group.validityPeriodCounts[assessDeclaredValidityPeriod(fact, asOfDate)] += 1;
             }
             return [...groups.values()].sort((left, right) => left.fieldId.localeCompare(right.fieldId));
@@ -2841,12 +4213,12 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         const financialItems = snapshot.planning.financialItems.map((item) => ({
           financialItemId: item.financialItemId,
           currentRevision: snapshot.planning.financialItemRevisions.find((revision) => revision.financialItemRevisionId === item.currentRevisionId) ?? null,
-          observations: snapshot.planning.balanceObservations.filter((observation) => observation.financialItemId === item.financialItemId)
+          observations: snapshot.planning.balanceObservations.filter((observation) => observation.financialItemId === item.financialItemId).map(presentBalanceObservation)
         }));
         result = { type: "assets-liabilities-summary", financialFacts: snapshot.planning.financialFacts.filter((fact) => fact.status === "saved").map((fact) =>
           presentFinancialFact(fact, currentHongKongDate(), financialItemCurrentRevision(snapshot, fact.financialItemId))), financialItems,
           assets: snapshot.actualObservations.map((item) => ({ observationId: item.observationId,
-            type: item.scopeId, label: item.accountLabel, amountCents: item.amountCents, currency: item.currency, asOfDate: item.asOfDate, certainty: item.certainty,
+            type: item.scopeId, label: item.accountLabel, amountCents: item.amountCents, currency: item.currency, asOfDate: item.asOfDate,
             supersedesObservationId: item.supersedesObservationId })),
           assetCoverage: financialItems.some((item) => item.currentRevision?.kind === "asset") || snapshot.actualObservations.length ? "partial_observations_only" : "not_collected",
           liabilities: financialItems.filter((item) => item.currentRevision?.kind === "liability"),
@@ -2866,7 +4238,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         result = { type: "revision-summary", revision: revision ? { revisionId: revision.revisionId, revisionNumber: revision.revisionNumber,
           parentRevisionId: revision.parentRevisionId, command: revision.command, createdAt: revision.createdAt, scopeStatus: revision.scopeStatus,
           householdCompleteness: revision.householdCompleteness, fields: Object.values(revision.facts).map((fact) => ({ fieldId: fact.fieldId,
-            status: fact.amountCents === null ? "explicitly_unknown" : "provided", amountCents: fact.amountCents, certainty: fact.certainty, sourceLabel: fact.sourceLabel })),
+            status: fact.amountCents === null ? "explicitly_unknown" : "provided", amountCents: fact.amountCents, sourceLabel: fact.sourceLabel })),
           financialFacts: pinnedFinancialFacts } : null,
           receipt: receipt ? { receiptId: receipt.receiptId, status: receipt.status, committedAt: receipt.committedAt, changedFields: receipt.changedFields } : null, readOnly: true };
       } else if (capabilityId === "evidence.trace_item") {
@@ -2929,7 +4301,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         const scenarios = input.scenarioId ? snapshot.scenarios.filter((item) => item.scenarioId === input.scenarioId) : snapshot.scenarios;
         if (input.scenarioId && scenarios.length === 0) throw new CapabilityError("unavailable", "找不到這項已保存方案。");
         result = { type: "scenario-review", scenarios: scenarios.map((item) => ({ scenarioId: item.scenarioId, label: item.label, status: item.status,
-          baseRevisionId: item.baseRevisionId, createdAt: item.createdAt, adoptedRevisionId: item.adoptedRevisionId ?? null, evidence: item.evidence })), readOnly: true };
+         baseRevisionId: item.baseRevisionId, createdAt: item.createdAt, adoptedRevisionId: item.adoptedRevisionId ?? null, evidence: presentFinancialEvidence(item.evidence) })), readOnly: true };
       }
     }
 
@@ -2957,7 +4329,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
           typeof input.asOfDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(input.asOfDate) ||
           Number.isNaN(Date.parse(input.asOfDate + "T00:00:00Z")) || new Date(input.asOfDate + "T00:00:00Z").toISOString().slice(0, 10) !== input.asOfDate ||
           typeof input.amount !== "string" || !["confirmed", "estimate", "unknown"].includes(input.certainty)) {
-        throw new CapabilityError("invalid", "請核對觀察範圍、日期、金額和資料狀態；更正需選同一範圍的最新一筆。");
+          throw new CapabilityError("invalid", "請檢查觀察範圍、日期和金額；更正需選同一範圍的最新一筆。");
       }
       let amountCents;
       try { amountCents = parseMoneyToCents(input.amount); } catch (error) { throw new CapabilityError("invalid", error.message); }
@@ -3583,7 +4955,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         seen.add(update.fieldId);
         if (update.status === "unknown") {
           if (Object.keys(update).some((key) => !["fieldId", "status", "amount", "certainty", "sourceExcerpt"].includes(key)) ||
-              update.amount !== null || update.certainty !== null || !/(暫時未知|未知道|未知|唔知|不清楚|未確定)/u.test(update.sourceExcerpt)) {
+              update.amount !== null || !/(暫時未知|未知道|未知|唔知|不清楚|未確定)/u.test(update.sourceExcerpt)) {
             throw new CapabilityError("invalid", "未知狀態必須由用戶原句明確表示。");
           }
           const previous = values.get(update.fieldId);
@@ -3595,16 +4967,16 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
             ownerId: previous?.ownerId ?? null,
             payerId: previous?.payerId ?? null
           });
-          sourceByField[update.fieldId] = { sourceRef: "session-turn:" + context.runId, sourceLabel: "本次規劃對話（已在 Canvas 核對）", sourceExcerpt: update.sourceExcerpt, amountCents: null, certainty: "unknown" };
+          sourceByField[update.fieldId] = { sourceRef: "session-turn:" + context.runId, sourceLabel: "你在對話中提供", sourceExcerpt: update.sourceExcerpt, amountCents: null, certainty: "unknown" };
           continue;
         }
         let amountCents = null;
         try { amountCents = parseMoneyToCents(update.amount); } catch { /* The field-specific message below explains the expected format. */ }
         if (update.status !== "provided" || Object.keys(update).some((key) => !["fieldId", "status", "amount", "certainty", "sourceExcerpt"].includes(key)) ||
-            amountCents === null || !["confirmed", "estimate"].includes(update.certainty)) {
-          throw new CapabilityError("invalid", FIELD_BY_ID[update.fieldId].label + "更正格式不正確；請用港幣金額，例如 27000，並保留原句支持的確定或估算狀態。", {
+            amountCents === null) {
+          throw new CapabilityError("invalid", FIELD_BY_ID[update.fieldId].label + "更正格式不正確；請用港幣金額，例如 27000。", {
             fieldId: update.fieldId,
-            reason: "invalid_amount_or_certainty"
+            reason: "invalid_amount"
           });
         }
         const amountMatch = update.sourceExcerpt.match(/(?:HKD|HK\$|港幣|港元|\$)?\s*(\d[\d,]*(?:\.\d{1,2})?)/iu);
@@ -3617,13 +4989,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
             reason: "amount_mismatch"
           });
         }
-        const certainty = /(大約|大概|估計|估算|左右|約)/u.test(update.sourceExcerpt) ? "estimate" : "confirmed";
-        if (certainty !== update.certainty) {
-          throw new CapabilityError("invalid", FIELD_BY_ID[update.fieldId].label + "的確定或估算狀態與你的原句不相符，草稿沒有更改。", {
-            fieldId: update.fieldId,
-            reason: "certainty_mismatch"
-          });
-        }
+        const certainty = "estimate";
         const previous = values.get(update.fieldId);
         values.set(update.fieldId, {
           fieldId: update.fieldId,
@@ -3634,7 +5000,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
           payerId: previous?.payerId ?? null
         });
         prefill[update.fieldId] = { amountCents, sourceExcerpt: update.sourceExcerpt };
-        sourceByField[update.fieldId] = { sourceRef: "session-turn:" + context.runId, sourceLabel: "本次規劃對話（已在 Canvas 核對）", sourceExcerpt: update.sourceExcerpt, amountCents, certainty };
+        sourceByField[update.fieldId] = { sourceRef: "session-turn:" + context.runId, sourceLabel: "你在對話中提供", sourceExcerpt: update.sourceExcerpt, amountCents, certainty };
       }
       if (input.updates.length === 0 || input.updates.length > BUDGET_FORM.fields.length) {
         throw new CapabilityError("invalid", "請指出需要更正的欄位。");
@@ -3920,8 +5286,8 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
             result = {
               type: "chart-presentation", status: "available", chartId: input.chartId,
               account: { scopeId: selected.scopeId, accountLabel: selected.accountLabel, label: selected.label },
-              points: selected.points.map(({ observationId, amountCents, asOfDate, certainty, observationKind, sourceLabel }) =>
-                ({ observationId, amountCents, asOfDate, certainty, observationKind, sourceLabel })),
+              points: selected.points.map(({ observationId, amountCents, asOfDate, observationKind, sourceLabel }) =>
+                ({ observationId, amountCents, asOfDate, observationKind, sourceLabel })),
               readOnly: true,
               limitations: ["只顯示所選帳戶的已保存現金餘額觀察", "不計算利息、投資回報或總資產"]
             };
@@ -3954,7 +5320,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
             } else {
               result = {
                 type: "chart-presentation", status: "available", chartId: input.chartId,
-                scenarios: selected.map(({ scenarioId, label, baseRevisionId, createdAt, evidence }) => ({ scenarioId, label, baseRevisionId, createdAt, evidence })),
+                scenarios: selected.map(({ scenarioId, label, baseRevisionId, createdAt, evidence }) => ({ scenarioId, label, baseRevisionId, createdAt, evidence: presentFinancialEvidence(evidence) })),
                 readOnly: true,
                 limitations: ["只比較已保存且以目前版本為基準的方案", "只顯示列明項目的每月餘額，不代表負擔能力判斷"]
               };
@@ -3984,7 +5350,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
             type: "chart-presentation",
             status: evidence.coverage === "complete_for_metric" && missingFields.length === 0 ? "available" : "insufficient",
             chartId: input.chartId,
-            evidence,
+            evidence: presentFinancialEvidence(evidence),
             missingFields,
             readOnly: true,
             limitations: ["只列已提供的每月項目，不代表完整家庭收支"]
@@ -4014,7 +5380,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         })
         : evidence;
       dataVersion = snapshot.plan.activeRevisionId;
-      result = { type: "cashflow-analysis", evidence: resultEvidence, persisted, readOnly: true };
+      result = { type: "cashflow-analysis", evidence: presentFinancialEvidence(resultEvidence), persisted, readOnly: true };
     } else if (capabilityId === "evidence.explain_current_cashflow") {
       if (!isRecord(input) || Object.keys(input).length > 0) {
         throw new CapabilityError("invalid", "來源說明只讀取目前本機計劃，不接受其他輸入。 ");
@@ -4051,12 +5417,11 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
               currency: fact.currency,
               unit: fact.unit,
               sourceLabel: fact.sourceLabel,
-              certainty: fact.certainty,
               validFrom: fact.validFrom,
               ownerId: fact.ownerId ?? null,
               payerId: fact.payerId ?? null
             }));
-          result = { type: "analysis-explanation", status: "available", evidence, sourceFacts, readOnly: true };
+          result = { type: "analysis-explanation", status: "available", evidence: presentFinancialEvidence(evidence), sourceFacts, readOnly: true };
         }
       }
     } else if (capabilityId === "finance.compare_monthly_cashflow") {
@@ -4106,7 +5471,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         throw new CapabilityError("invalid", error.message);
       }
       dataVersion = snapshot.plan.activeRevisionId;
-      result = { evidence };
+      result = { evidence: presentFinancialEvidence(evidence) };
     } else if (capabilityId === "plan.confirm_scope") {
       if (!isRecord(input) || !["partial", "confirmed"].includes(input.scopeStatus)) {
         throw new CapabilityError("invalid", "請選擇部分範圍或明確確認目前範圍。");
@@ -4192,24 +5557,24 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       dataVersion = committed.receipt.revisionId;
       result = committed;
     } else if (capabilityId === "actuals.record_observation") {
-      const directConversationSave = context.userConfirmed !== true;
+      const directConversationSave = context.userConfirmed !== true && context.explicitUserAction !== true;
       if (directConversationSave && (input?.supersedesObservationId || input?.unchanged === true || !isExactActualObservationSource(input, context))) {
         throw new CapabilityError("invalid", "我未能從你這句原話核對日期、港幣金額和現金範圍。請補充清楚後再記錄。");
       }
       const accountLabel = input?.accountLabel ?? null;
       const isUnchanged = input?.unchanged === true;
+      let certainty = "unknown";
       const validAccountLabel = accountLabel === null || (
         typeof accountLabel === "string" && accountLabel.length <= 80 && accountLabel.trim() === accountLabel && !/[\u0000-\u001f\u007f]/u.test(accountLabel)
       );
       if (
         !isRecord(input) ||
-        Object.keys(input).some((key) => !["accountLabel", "amount", "asOfDate", "certainty", "scopeId", "supersedesObservationId", "unchanged", "sourceExcerpt"].includes(key)) ||
+        Object.keys(input).some((key) => !["accountLabel", "amount", "asOfDate", "scopeId", "supersedesObservationId", "unchanged", "sourceExcerpt"].includes(key)) ||
         typeof input.amount !== "string" ||
         typeof input.asOfDate !== "string" ||
         !/^\d{4}-\d{2}-\d{2}$/u.test(input.asOfDate) ||
         Number.isNaN(Date.parse(input.asOfDate + "T00:00:00Z")) ||
         new Date(input.asOfDate + "T00:00:00Z").toISOString().slice(0, 10) !== input.asOfDate ||
-        !["confirmed", "estimate", "unknown"].includes(input.certainty) ||
         !["single_cash_account", "cash_on_hand"].includes(input.scopeId) ||
         !validAccountLabel ||
         (input.scopeId === "single_cash_account" && accountLabel === null && !input.supersedesObservationId) ||
@@ -4234,8 +5599,8 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
           item.accountLabel === accountLabel && item.asOfDate === input.asOfDate
         );
         if (existing) {
-          result = existing.amountCents === amountCents && existing.certainty === input.certainty
-            ? { status: "already_saved", observation: existing, replayed: true }
+          result = existing.amountCents === amountCents
+            ? { status: "already_saved", observation: presentBalanceObservation(existing), replayed: true }
             : { status: "needs_review", existingObservation: existing, message: "同一範圍和日期已有一筆不同的現金記錄；這次沒有保存。" };
           return {
             status: "ok",
@@ -4255,11 +5620,12 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
         if (!superseded || superseded.scopeId !== input.scopeId || superseded.accountLabel !== accountLabel) {
           throw new CapabilityError("invalid", "更正必須連結同一範圍和戶口標籤內已保存的觀察。");
         }
+        if (isUnchanged) certainty = superseded.certainty;
         if (snapshot.actualObservations.some((item) => item.supersedesObservationId === input.supersedesObservationId)) {
           throw new CapabilityError("conflict", "這筆觀察已有更新的更正記錄；請從最新一筆開始更正。");
         }
-        if (isUnchanged && (amountCents !== superseded.amountCents || input.certainty !== superseded.certainty || input.asOfDate <= superseded.asOfDate)) {
-          throw new CapabilityError("invalid", "未變觀察須沿用所選前一筆餘額與資料狀態，並選擇較後日期。");
+        if (isUnchanged && (amountCents !== superseded.amountCents || input.asOfDate <= superseded.asOfDate)) {
+          throw new CapabilityError("invalid", "沿用餘額時須保留原金額，並選擇較後日期。");
         }
       }
       const committed = await store.recordActualObservation({
@@ -4270,12 +5636,12 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
           amountCents,
           currency: "HKD",
           asOfDate: input.asOfDate,
-          certainty: input.certainty,
+          certainty,
           observationKind: isUnchanged ? "unchanged" : input.supersedesObservationId ? "correction" : "reported",
           supersedesObservationId: input.supersedesObservationId ?? null,
           source: "user_statement"
         },
-        sourceLabel: directConversationSave ? "你在對話中提供" : "你在本機實際觀察表格提供",
+        sourceLabel: directConversationSave ? "你在對話中提供" : context.explicitUserAction === true ? "你在本機實際觀察表格提供" : "按你在 Canvas 提交的資料記錄",
         idempotencyKey: context.idempotencyKey ?? context.runId
       });
       if (committed.status === "conflict") {
@@ -4284,7 +5650,7 @@ export function createCapabilityCatalog({ store, getCandidate, setCandidate, get
       if (committed.status !== "ok") {
         throw new CapabilityError("invalid", "更正來源已不存在或範圍不符；沒有新增資料。 ");
       }
-      result = committed;
+      result = { ...committed, observation: presentBalanceObservation(committed.observation) };
     }
 
     if (capabilityId === "planning.get_coverage") result = parsePlanningCoverageResult(result);

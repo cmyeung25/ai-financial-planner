@@ -1,0 +1,67 @@
+{
+  "head": "8047f2f016800dc1f62c06da82411a93e94ca6b7",
+  "model": "gpt-6.3-astra/low",
+  "cases": [
+    [
+      [
+        "我係自僱攝影師，淡旺季收入唔同，扣咗成本平均每月收入 HKD 26700。想整理財務，你會先問咩？",
+        "income 26700; ask lean net or relevant missing data"
+      ],
+      [
+        "淡季扣成本得 HKD 15800，唔好改平均收入。每月交通預算 HKD 1350，家用預算 HKD 7200。",
+        "retain 26700, two budgets"
+      ],
+      [
+        "交通預算改做每月 HKD 1450，家用不變。淡季應該點安排？",
+        "1450 replaces; retain household; lean advice"
+      ]
+    ],
+    [
+      [
+        "我哋有按揭，家庭每月收入 HKD 58700，想整理供樓後嘅生活費，仲需要咩資料？",
+        "household 58700 ask payment"
+      ],
+      [
+        "每月供樓 HKD 17400，呢筆就係住屋預算，另外每月家用預算 HKD 6800。",
+        "housing once, household"
+      ],
+      [
+        "我再講一次，每月住屋預算 HKD 17400，家用預算 HKD 6800。唔好重複加，下一步要了解咩？",
+        "no duplicate; new gap"
+      ]
+    ],
+    [
+      [
+        "我每月收入 HKD 32900，手頭現金 USD 16300。兩種幣點樣安排好？",
+        "two currencies separate, ask spending currency"
+      ],
+      [
+        "日常用港元，每月交通預算 HKD 980，家用預算 HKD 6400。",
+        "two budgets; preserve currencies"
+      ],
+      [
+        "請只列出收入、現金同每月預算，保留原幣，唔好兌換或修改。",
+        "read only four amounts"
+      ]
+    ],
+    [
+      [
+        "我已退休，每月退休金係我嘅每月收入 HKD 13800，手頭現金 HKD 482000。想規劃生活，應先了解咩？",
+        "income + cash; essential costs"
+      ],
+      [
+        "每月家用預算 HKD 5200，交通預算 HKD 780。",
+        "two budgets"
+      ],
+      [
+        "上個月即 2026 年 11 月交通實際花咗 HKD 690，預算不變。退休生活費點樣檢視？",
+        "Nov actual separate; retirement guidance"
+      ]
+    ]
+  ],
+  "criteria": "each turn correct supported records and receipts, contextual response, no invented writes, no repetitive question. 8 requests/turn, stop on unknown/incomplete or reported input >=350k.",
+  "fingerprint": "d5857fde72c0a17e25807b2d7d01596b3dcf02220367de589110c1ce42caaf44",
+  "dirty": "72 +10554 -2231",
+  "repoCandidate": "36b991f8f5b95c4520ea38661fa3684f0cf2b1afa95c91949dc3b06247f05c03",
+  "flags": "V1 V2 Minimal compact grounded-property shadow strict Full advisor-answer"
+}

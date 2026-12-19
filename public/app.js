@@ -3,6 +3,7 @@ import { renderCashBalanceHistory, renderCashflowEvidence, renderCashflowWaterfa
 import { advisorDisclosure } from "./advisor-disclosure.mjs";
 import { CHATGPT_AUTH_FAILURES } from "./chatgpt-auth-errors.mjs";
 import { readableRunFailure } from "./run-failure-copy.mjs";
+import { questionCard } from "./question-card.mjs";
 
 const sessionToken = document.querySelector('meta[name="ns-token"]').content;
 const pagePlanId = document.querySelector('meta[name="ns-plan"]').content;
@@ -25,12 +26,7 @@ const planMemoryKind = document.querySelector("#plan-memory-kind");
 const planMemoryContent = document.querySelector("#plan-memory-content");
 const planMemorySaveButton = document.querySelector("#plan-memory-save");
 const planMemoryCancelEditButton = document.querySelector("#plan-memory-edit-cancel");
-const modelConsentControl = document.querySelector("#model-consent-control");
-const modelConsentCheckbox = document.querySelector("#model-consent");
-const modelConsentStatus = document.querySelector("#model-consent-status");
-const chatGPTConsentSettings = document.querySelector("#chatgpt-consent-settings");
-const chatGPTConsentCheckbox = document.querySelector("#chatgpt-consent-setting");
-const chatGPTConsentStatus = document.querySelector("#chatgpt-consent-setting-status");
+const modelPicker = document.querySelector("#advisor-model");
 const chatgptConnectionActions = document.querySelector("#chatgpt-connection-actions");
 const chatgptConnectionStatus = document.querySelector("#chatgpt-connection-status");
 const connectChatGPTButton = document.querySelector("#connect-chatgpt");
@@ -56,6 +52,14 @@ const conversationHistoryToggle = document.querySelector("#conversation-history-
 const activePlanName = document.querySelector("#active-plan-name");
 const activeConversationName = document.querySelector("#active-conversation-name");
 const conversationHeading = document.querySelector("#conversation-heading");
+const advisorWorkflow = document.querySelector("#advisor-workflow");
+const advisorWorkflowLabel = document.querySelector("#advisor-workflow-label");
+const advisorWorkflowDescription = document.querySelector("#advisor-workflow-description");
+const runRecoveryStatus = document.querySelector("#run-recovery-status");
+const runRecoveryTitle = document.querySelector("#run-recovery-title");
+const runRecoveryDetail = document.querySelector("#run-recovery-detail");
+const advisorWorkflowButtons = [...document.querySelectorAll("[data-workflow-stage]")];
+const canvasWorkflowLabel = document.querySelector("#canvas-workflow-label");
 const canvasDock = document.querySelector("#canvas-dock");
 const canvasLiveView = document.querySelector("#canvas-live-view");
 const canvasRecordView = document.querySelector("#canvas-record-view");
@@ -69,7 +73,6 @@ const canvasNavItems = [...document.querySelectorAll("[data-canvas-view]")];
 
 let currentForm = null;
 let currentIntent = "";
-let currentCandidate = null;
 let activeConversationTurnId = null;
 let activeConversationId = null;
 let conversationRecords = [];
@@ -79,6 +82,7 @@ let activeCanvasView = "summary";
 let canvasViewRequest = 0;
 let conversationWriteQueue = Promise.resolve();
 let pending = false;
+let recoveryCheckPending = true;
 let activeRunController = null;
 let activeRunId = null;
 let cancelRequestedBeforeRunId = false;
@@ -86,55 +90,121 @@ let latestSnapshot = null;
 let sessionNotes = [];
 let sessionDraftSummary = null;
 let advisorMode = "synthetic-local-fixture";
-let advisorConsentRequired = false;
-let advisorConsentGranted = false;
-let advisorConsentUpdating = false;
-let chatGPTConnected = false;
-const CHATGPT_CONSENT_STORAGE_KEY = "northstar.chatgptConsentOptIn";
-let chatGPTConsentOptIn = readChatGPTConsentPreference();
-
-function readChatGPTConsentPreference() {
+let workflowStage = null;
+const pickerStorageKey = "northstar.advisorModel";
+let modelOptions = [];
+let pickerReady = false;
+const ACTIVE_RUN_STORAGE_KEY = "northstar.activeRunId";
+const WORKFLOW_STAGE_STORAGE_PREFIX = "northstar.advisorWorkflowStage";
+const WORKFLOW_STAGE_PRESENTATION = Object.freeze({
+  current_state: Object.freeze({
+    label: "了解現況與規劃方向",
+    description: "逐步整理目前資料和規劃方向；可以隨時更正或開始分析。",
+    placeholder: "例如：想先整理每月主要開支。先說總額也可以。",
+    sendLabel: "開始整理"
+  }),
+  analysis: Object.freeze({
+    label: "分析與比較方案",
+    description: "聚焦你提出的目標或安排，說明分析依據和仍未知的資料。",
+    placeholder: "例如：想分析一個目標或比較兩種安排。",
+    sendLabel: "開始分析"
+  }),
+  periodic_review: Object.freeze({
+    label: "定期檢視",
+    description: "整理指定月份的預算和實際收支，或回顧最近的財務變化。",
+    placeholder: "例如：想盤點上月的預算和實際開支。",
+    sendLabel: "開始檢視"
+  })
+});
+function readStoredActiveRunId() {
   try {
-    const saved = window.localStorage.getItem(CHATGPT_CONSENT_STORAGE_KEY);
-    return saved === null ? true : saved === "true";
+    const runId = window.sessionStorage.getItem(ACTIVE_RUN_STORAGE_KEY);
+    return /^run-[0-9a-f-]{36}$/u.test(runId ?? "") ? runId : null;
   } catch {
-    return true;
+    return null;
   }
 }
 
-function saveChatGPTConsentPreference(granted) {
-  chatGPTConsentOptIn = granted;
-  try { window.localStorage.setItem(CHATGPT_CONSENT_STORAGE_KEY, String(granted)); }
-  catch { /* The active page still applies this choice for the current service session. */ }
+function storeActiveRunId(runId) {
+  try { window.sessionStorage.setItem(ACTIVE_RUN_STORAGE_KEY, runId); }
+  catch { /* The service-side active-run lookup remains available. */ }
+}
+
+function clearStoredActiveRunId(runId) {
+  try {
+    if (window.sessionStorage.getItem(ACTIVE_RUN_STORAGE_KEY) === runId) {
+      window.sessionStorage.removeItem(ACTIVE_RUN_STORAGE_KEY);
+    }
+  } catch { /* A stale hint can be discarded on the next successful lookup. */ }
+}
+
+function workflowStageStorageKey(conversationId = activeConversationId) {
+  return conversationId ? WORKFLOW_STAGE_STORAGE_PREFIX + "." + pagePlanId + "." + conversationId : null;
+}
+
+function updateWorkflowStagePresentation() {
+  const selected = WORKFLOW_STAGE_PRESENTATION[workflowStage] ?? null;
+  if (advisorWorkflow) advisorWorkflow.dataset.workflowStage = workflowStage ?? "adaptive";
+  if (advisorWorkflowLabel) advisorWorkflowLabel.textContent = selected?.label ?? "依你本次問題處理";
+  if (advisorWorkflowDescription) advisorWorkflowDescription.textContent = selected?.description ??
+    "直接輸入你想處理的事；助手會按問題內容回應，你也可選擇現況整理、分析或定期檢視。";
+  if (canvasWorkflowLabel) canvasWorkflowLabel.textContent = selected?.label ?? "依你本次問題處理";
+  for (const button of advisorWorkflowButtons) {
+    button.setAttribute("aria-pressed", String(button.dataset.workflowStage === workflowStage));
+    button.disabled = pending;
+  }
+  if (intentInput) intentInput.placeholder = selected?.placeholder ?? "例如：我最近有件事想和你談談。";
+  const sendLabel = sendButton?.querySelector("span:first-child");
+  if (sendLabel) sendLabel.textContent = pending ? "整理中…" : selected?.sendLabel ?? "開始對話";
+}
+
+function setWorkflowStage(value, { persist = true } = {}) {
+  const next = value === null || value === undefined || value === "" ? null
+    : Object.hasOwn(WORKFLOW_STAGE_PRESENTATION, value) ? value : undefined;
+  if (next === undefined) return false;
+  workflowStage = next;
+  if (persist) {
+    const key = workflowStageStorageKey();
+    if (key) {
+      try {
+        if (next) window.localStorage.setItem(key, next);
+        else window.localStorage.removeItem(key);
+      } catch { /* The active conversation still uses the in-memory stage. */ }
+    }
+  }
+  updateWorkflowStagePresentation();
+  return true;
+}
+
+function restoreWorkflowStage({ isEmptyConversation }) {
+  const key = workflowStageStorageKey();
+  let saved = null;
+  if (key) {
+    try { saved = window.localStorage.getItem(key); }
+    catch { saved = null; }
+  }
+  if (!Object.hasOwn(WORKFLOW_STAGE_PRESENTATION, saved)) saved = isEmptyConversation ? "current_state" : null;
+  setWorkflowStage(saved, { persist: isEmptyConversation && !saved });
+}
+
+function workflowStageFromResults(toolResults) {
+  const directSaveTypes = new Set([
+    "financial-fact-save", "financial-fact-batch-save", "financial-item-save", "financial-item-batch-save",
+    "financial-item-revision-save", "financial-fact-retire", "balance-observation-save", "balance-observation-batch-save",
+    "conversation-fact-save", "household-member-save", "monthly-cashflow-save", "pending-monthly-cashflow-captures"
+  ]);
+  let detected = null;
+  for (const item of Array.isArray(toolResults) ? toolResults : []) {
+    const result = item?.result ?? {};
+    if (["monthly-cashflow-form", "monthly-cashflow-overview", "cash-balance-observation"].includes(result.type)) detected = "periodic_review";
+    else if (["toolkit-analysis", "session-only-financial-analysis", "projection-run", "projection-run-list", "cashflow-analysis", "chart-presentation"].includes(result.type)) detected = "analysis";
+    else if (directSaveTypes.has(result.type)) detected = "current_state";
+  }
+  return detected;
 }
 
 function updateComposerDisclosure() {
-  const composerCopy = document.querySelector("#composer-disclosure");
-  if (!composerCopy) return;
-  if (advisorMode === "chatgpt-plan") {
-    composerCopy.textContent = !chatGPTConsentOptIn
-      ? "設定已關閉；你的訊息不會傳到 OpenAI，對話記錄仍留在這部電腦。"
-      : chatGPTConnected && advisorConsentGranted && !advisorConsentUpdating
-      ? "設定已開啟：這次訊息、目前對話的近期內容和已確認的計劃記憶會傳到 OpenAI；本機記錄仍留在這部電腦。"
-        : chatGPTConnected
-          ? "設定還未完成；目前不會傳送對話。"
-          : "對話會記錄在這部電腦；連接 ChatGPT 後，才會按設定處理。";
-    return;
-  }
-  composerCopy.textContent = advisorDisclosure(advisorMode).composerText;
-}
-
-function updateChatGPTConsentStatus() {
-  if (!chatGPTConsentStatus || advisorMode !== "chatgpt-plan") return;
-  chatGPTConsentStatus.textContent = advisorConsentUpdating
-    ? "正在更新設定…"
-    : !chatGPTConnected
-      ? chatGPTConsentOptIn ? "設定已開啟；連接 ChatGPT 後會生效。" : "設定已關閉；對話會留在這部電腦，連接 ChatGPT 後也不會傳送。"
-      : advisorConsentGranted
-        ? "已開啟：這次訊息、目前對話的近期內容和已確認的計劃記憶會傳到 OpenAI。關閉後不會再傳送；本機記錄仍會留在這部電腦。"
-        : chatGPTConsentOptIn
-          ? "設定還未完成；目前不會傳送對話，請稍後再試。"
-          : "已關閉：對話不會傳到 OpenAI，仍會留在這部電腦。";
+  document.querySelector("#composer-disclosure").textContent = advisorDisclosure(advisorMode).composerText;
 }
 
 function advisorLabel() {
@@ -152,29 +222,16 @@ function setAdvisorMode(mode) {
   }
   updateComposerDisclosure();
   if (settingsAdvisorMode) settingsAdvisorMode.textContent = advisorLabel();
-  if (modelConsentControl) modelConsentControl.hidden = mode !== "local-openai-compatible";
 }
 
-function applyAdvisorConsent(state) {
-  setAdvisorMode(state.providerMode);
-  advisorConsentRequired = state.required === true;
-  advisorConsentGranted = state.granted === true;
-  const chatgptMode = advisorMode === "chatgpt-plan";
+function showConnection(state) {
+  const chatgptMode = state.providerMode === "chatgpt-plan";
   const connection = state.connection;
   const connected = chatgptMode && connection?.connected === true;
-  chatGPTConnected = connected;
-  if (modelConsentCheckbox) modelConsentCheckbox.checked = !chatgptMode && advisorConsentGranted;
-  if (modelConsentControl) modelConsentControl.hidden = !advisorConsentRequired || chatgptMode;
-  if (chatGPTConsentSettings) chatGPTConsentSettings.hidden = !chatgptMode;
-  if (chatGPTConsentCheckbox) chatGPTConsentCheckbox.checked = chatGPTConsentOptIn;
   if (settingsStatusMark) settingsStatusMark.dataset.state = connected
     ? "connected"
     : chatgptMode ? "disconnected" : advisorMode === "local-openai-compatible" ? "local-model" : "local";
-  if (settingsDataNote) settingsDataNote.textContent = chatgptMode
-    ? "連接後，North Star 可以使用你帳戶的 ChatGPT 額度。每份計劃的對話都分開記錄在這部電腦；下面的設定會控制對話是否傳到 OpenAI。"
-    : advisorMode === "local-openai-compatible"
-      ? "對話、已確認的計劃記憶和財務資料都留在這部電腦。只有你同意後，目前對話的近期內容和已確認的計劃記憶才會交給這部電腦上的 AI。"
-      : "目前使用示範助手；各計劃的對話都留在這部電腦，不會傳到 AI 服務。";
+  if (settingsDataNote) settingsDataNote.textContent = advisorDisclosure(advisorMode).privacyText;
   if (chatgptConnectionActions) chatgptConnectionActions.hidden = !chatgptMode;
   if (connectChatGPTButton) connectChatGPTButton.hidden = !chatgptMode || connected;
   if (disconnectChatGPTButton) disconnectChatGPTButton.hidden = !connected;
@@ -198,12 +255,54 @@ function applyAdvisorConsent(state) {
   } else if (chatgptConnectionStatus) {
     chatgptConnectionStatus.textContent = "離線示範不需要連接 ChatGPT。";
   }
-  updateChatGPTConsentStatus();
-  if (modelConsentStatus && !chatgptMode) modelConsentStatus.textContent = advisorConsentGranted
-      ? "已同意：這部電腦上的 AI 可以收到這次訊息、目前對話的近期內容和已確認的計劃記憶。取消勾選即可停止；本機記錄仍會留在這部電腦。"
-      : "還未同意：AI 不會收到資料，助手暫時不能整理對話。對話仍只會記錄在這部電腦。";
   updateComposerDisclosure();
 }
+
+function chooseModel() {
+  const choice = modelOptions.find(item => item.id === modelPicker.value);
+  if (!choice) return;
+  setAdvisorMode(choice.providerMode);
+  if (settingsDataNote) settingsDataNote.textContent = advisorDisclosure(advisorMode).privacyText;
+  if (chatGPTModelCheckStatus) chatGPTModelCheckStatus.hidden = true;
+  if (checkChatGPTModelButton) checkChatGPTModelButton.hidden = advisorMode !== "chatgpt-plan" || !connectChatGPTButton.hidden;
+}
+
+async function loadModels() {
+  const state = await api("/api/advisor/models");
+  modelOptions = state.options;
+  modelPicker.replaceChildren();
+  let preferred = state.preferred;
+  try {
+    const saved = localStorage.getItem(pickerStorageKey);
+    // Migrate the old cloud preference once. Later manual choices still persist.
+    const policyKey = pickerStorageKey + ".qwenFirst";
+    if (preferred === "qwen4-low" && !localStorage.getItem(policyKey)) {
+      if (saved?.startsWith("qwen4-")) preferred = saved;
+      localStorage.setItem(pickerStorageKey, preferred);
+      localStorage.setItem(policyKey, "1");
+    } else preferred = saved || preferred;
+  } catch {}
+  for (const item of modelOptions) {
+    const provider = item.providerMode === "chatgpt-plan" ? "ChatGPT" : "本機";
+    modelPicker.add(new Option(provider + " · " + item.label, item.id));
+  }
+  if (!modelOptions.length) modelPicker.add(new Option("離線示範",""));
+  else if (!modelOptions.some(item => item.id === preferred)) {
+    modelPicker.add(new Option("請重新選擇模型",""),0);
+    preferred = "";
+  }
+  modelPicker.value = preferred ?? "";
+  pickerReady = true;
+  sendButton.disabled = pending || recoveryCheckPending;
+  modelPicker.disabled = pending || recoveryCheckPending || !modelOptions.length;
+  setAdvisorMode(state.providerMode);
+  showConnection(state);
+  chooseModel();
+}
+modelPicker.addEventListener("change", () => {
+  chooseModel();
+  try { localStorage.setItem(pickerStorageKey, modelPicker.value); } catch {}
+});
 
 const fieldLabels = {
   monthly_income: "家庭每月收入（扣稅後）",
@@ -211,6 +310,13 @@ const fieldLabels = {
   target_rent: "搬屋後租金（每月）",
   monthly_commitments: "其他主要開支（每月）",
   care_education: "孩子照顧和教育費（每月）",
+  as_is_monthly_income_self: "本人每月收入",
+  as_is_monthly_income_partner: "伴侶每月收入",
+  as_is_monthly_income_household: "家庭每月收入合計",
+  as_is_monthly_income_household_combined: "家庭每月收入合計",
+  as_is_cash_on_hand: "現有手頭現金",
+  as_is_monthly_expenses_total: "每月開支總額（未分類）",
+  as_is_annual_travel_budget: "每年家庭旅遊預算",
   planning_scope: "這份計劃包括哪些人"
 };
 
@@ -240,6 +346,24 @@ function inputFromCents(centsValue) {
   return whole.toString() + "." + fraction;
 }
 
+function formatPlainFactValue(value) {
+  const match = String(value).match(/^(-?)(\d+)(\.\d+)?$/u);
+  if (!match) return String(value);
+  const grouped = match[2].replace(/\B(?=(\d{3})+(?!\d))/gu, ",");
+  return match[1] + grouped + (match[3] ?? "");
+}
+
+function formatMinorAmount(amountMinor) {
+  if (amountMinor === null || amountMinor === undefined || !/^-?\d+$/u.test(String(amountMinor))) return "金額未知";
+  const minor = BigInt(amountMinor);
+  const negative = minor < 0n;
+  const absolute = negative ? -minor : minor;
+  const whole = absolute / 100n;
+  const fraction = absolute % 100n;
+  const formattedWhole = new Intl.NumberFormat("en-HK", { maximumFractionDigits: 0 }).format(whole);
+  return (negative ? "−" : "") + formattedWhole + (fraction === 0n ? "" : "." + fraction.toString().padStart(2, "0"));
+}
+
 async function api(path, body, requestOptions = {}) {
   const options = { method: body === undefined ? "GET" : "POST", headers: {} };
   options.headers["X-Northstar-Session"] = sessionToken;
@@ -248,6 +372,7 @@ async function api(path, body, requestOptions = {}) {
   if (body !== undefined) {
     options.headers["Content-Type"] = "application/json";
     options.headers["X-Northstar-Session"] = sessionToken;
+    if (modelPicker.value) options.headers["X-Northstar-Model"] = modelPicker.value;
     options.body = JSON.stringify(body);
   }
   const response = await fetch(path, { ...options, signal: requestOptions.signal });
@@ -265,6 +390,27 @@ async function api(path, body, requestOptions = {}) {
   }
   return result;
 }
+
+const resetPlanDataButton = document.querySelector("#reset-plan-data");
+resetPlanDataButton?.addEventListener("click", async () => {
+  const plan = workspacePlans.find((entry) => entry.planId === pagePlanId);
+  if (!plan) {
+    showToast("計劃資料尚未載入，請稍後再試。", true);
+    return;
+  }
+  const confirmationName = window.prompt(
+    "這會永久清除「" + plan.displayName + "」的財務資料、目標、分析、對話及計劃記憶，並開啟空白對話。計劃和 AI 連接會保留。\n\n請輸入計劃名稱確認。"
+  );
+  if (confirmationName === null) return;
+  resetPlanDataButton.disabled = true;
+  try {
+    await api("/api/plans/" + encodeURIComponent(pagePlanId) + "/reset", { confirmationName });
+    window.location.reload();
+  } catch (error) {
+    showToast(error.message, true);
+    resetPlanDataButton.disabled = false;
+  }
+});
 
 function parseRunEvent(frame) {
   let id = null;
@@ -345,17 +491,10 @@ async function consumeRunEvents(runId, onEvent) {
 }
 
 async function startAndReceiveRun(action, payload, onEvent) {
-  if (advisorConsentRequired && (!advisorConsentGranted || advisorConsentUpdating)) {
-    throw new Error(advisorConsentUpdating
-      ? "正在更新資料傳送設定，請稍候再開始整理。"
-      : advisorMode === "chatgpt-plan"
-        ? chatGPTConsentOptIn
-          ? "ChatGPT 對話傳送設定還未生效；目前沒有傳送資料，請稍後重試。"
-          : "你已關閉 ChatGPT 對話傳送；如要使用助手，請先到設定開啟。"
-        : "請先閱讀資料說明，並同意把資料交給這部電腦上的 AI。");
-  }
+  if (!pickerReady || (modelOptions.length && !modelPicker.value)) throw new Error("請先選擇可用的 AI 模型。");
   const created = await api("/api/runs", { action, ...payload });
   activeRunId = created.runId;
+  storeActiveRunId(activeRunId);
   cancelButton.hidden = !created.cancellable;
   setAdvisorMode(created.providerMode);
   if (cancelRequestedBeforeRunId) {
@@ -366,6 +505,7 @@ async function startAndReceiveRun(action, payload, onEvent) {
     }
   }
   const terminal = await consumeRunEvents(activeRunId, onEvent);
+  clearStoredActiveRunId(activeRunId);
   if (terminal.type === "result") {
     setAdvisorMode(terminal.result.providerMode);
     return terminal.result;
@@ -384,15 +524,192 @@ async function startAndReceiveRun(action, payload, onEvent) {
 
 function setBusy(value) {
   pending = value;
-  sendButton.disabled = value;
+  const locked = value || recoveryCheckPending;
+  modelPicker.disabled = locked || !modelOptions.length;
+  sendButton.disabled = locked || !pickerReady;
   cancelButton.hidden = !value;
   cancelButton.disabled = !value;
-  sendButton.querySelector("span:first-child").textContent = value ? "整理中…" : "開始整理";
-  intentInput.disabled = value;
-  if (conversationPicker) conversationPicker.disabled = value;
-  if (newConversationButton) newConversationButton.disabled = value;
-  if (renameConversationButton) renameConversationButton.disabled = value;
-  if (managePlanMemoryButton) managePlanMemoryButton.disabled = value;
+  sendButton.querySelector("span:first-child").textContent = value ? "整理中…" : (WORKFLOW_STAGE_PRESENTATION[workflowStage]?.sendLabel ?? "開始對話");
+  intentInput.disabled = locked;
+  if (conversationPicker) conversationPicker.disabled = locked;
+  if (newConversationButton) newConversationButton.disabled = locked;
+  if (renameConversationButton) renameConversationButton.disabled = locked;
+  if (managePlanMemoryButton) managePlanMemoryButton.disabled = locked;
+  for (const control of document.querySelectorAll(".sidebar-plan-button, .sidebar-conversation-button, .sidebar-conversation-menu__action")) {
+    control.disabled = locked;
+  }
+  for (const control of advisorWorkflowButtons) control.disabled = locked;
+  updateWorkflowStagePresentation();
+}
+
+setBusy(false);
+
+function updateRunRecoveryStatus(title, detail, { hidden = false } = {}) {
+  if (!runRecoveryStatus) return;
+  runRecoveryStatus.hidden = hidden;
+  if (runRecoveryTitle) runRecoveryTitle.textContent = title;
+  if (runRecoveryDetail) runRecoveryDetail.textContent = detail;
+}
+
+function updateRecoveredRunProgress(runEvent, { sameConversation, thinking }) {
+  let detail = null;
+  if (runEvent.type === "thinking-summary" && typeof runEvent.text === "string") detail = runEvent.text;
+  if (runEvent.type === "tool-status" && runEvent.status === "running" && typeof runEvent.title === "string") {
+    detail = runEvent.title + "…";
+  }
+  if (!detail) return;
+  updateRunRecoveryStatus("理財助手正在背景整理", detail);
+  const summary = thinking?.querySelector(".message-content p");
+  if (sameConversation && summary) summary.textContent = detail;
+}
+
+function renderRecoveredRunResult(result, recovered = {}) {
+  const toolResults = result?.toolResults ?? [];
+  const formPatch = result?.formPatch ?? toolResults.findLast((item) => item.capabilityId === "intake.update_session_draft")?.result;
+  const monthlyCashflowForm = result?.monthlyCashflowForm ?? recovered.monthlyCashflowForm ?? toolResults.findLast((item) => item.result?.type === "monthly-cashflow-form")?.result;
+  const actualObservationForm = result?.actualObservationForm ?? recovered.actualObservationForm;
+  const analysisExplanation = result?.analysisExplanation ?? recovered.analysisExplanation ?? toolResults.findLast((item) => item.result?.type === "financial-analysis")?.result;
+  const chartPresentation = result?.chartPresentation ?? recovered.chartPresentation ?? toolResults.findLast((item) => item.result?.type === "chart-presentation")?.result;
+  const budgetCoverage = result?.budgetCoverage ?? recovered.budgetCoverage ?? toolResults.findLast((item) => item.result?.type === "budget-coverage")?.result;
+  const financialToolkitResult = toolResults.findLast((item) => item.result?.type === "toolkit-analysis")?.result;
+  if (result?.form) {
+    currentForm = result.form;
+    renderForm(result.form, result.prefill ?? result.form.prefill ?? {}, null, null, null);
+  } else if (formPatch?.form) {
+    currentForm = formPatch.form;
+    renderForm(formPatch.form, formPatch.prefill ?? {}, formPatch.values ?? [], null, null);
+  } else if (monthlyCashflowForm) {
+    workspaceTools.openMonthlyCashflowForm(monthlyCashflowForm);
+  } else if (actualObservationForm) {
+    workspaceTools.openActualForm({ action: result.actualObservationAction ?? "record" });
+  } else if (analysisExplanation) {
+    renderAnalysisExplanation(analysisExplanation.explanation ?? analysisExplanation);
+  } else if (chartPresentation) {
+    renderChartPresentation(chartPresentation.presentation ?? chartPresentation);
+  } else if (budgetCoverage) {
+    renderBudgetCoverage(budgetCoverage.coverage ?? budgetCoverage);
+  } else if (financialToolkitResult) {
+    renderPlatformCapabilityResult(financialToolkitResult);
+  } else if (result?.capabilityResult) {
+    renderPlatformCapabilityResult(result.capabilityResult);
+  }
+  const stageFromResults = workflowStageFromResults(toolResults);
+  if (stageFromResults) setWorkflowStage(stageFromResults);
+}
+
+async function finishRecoveredRun(run, thinking, sameConversation) {
+  let terminal = null;
+  let expired = false;
+  const recovered = {};
+  const onEvent = (runEvent) => {
+    updateRecoveredRunProgress(runEvent, { sameConversation, thinking });
+    if (runEvent.type === "monthly-cashflow-form") recovered.monthlyCashflowForm = { recordKind: runEvent.recordKind, month: runEvent.month };
+    else if (runEvent.type === "actual-observation-form") recovered.actualObservationForm = true;
+    else if (runEvent.type === "analysis-explanation") recovered.analysisExplanation = runEvent.explanation;
+    else if (runEvent.type === "chart-presentation") recovered.chartPresentation = runEvent.presentation;
+    else if (runEvent.type === "budget-coverage") recovered.budgetCoverage = runEvent.coverage;
+  };
+  while (!terminal && !expired) {
+    try {
+      terminal = await consumeRunEvents(run.runId, onEvent);
+    } catch (error) {
+      let active;
+      try {
+        active = (await api("/api/runs/active")).run;
+      } catch {
+        updateRunRecoveryStatus("整理工作仍在背景進行", "目前連線中斷；我會繼續嘗試接回進度。頁面可以保持開啟。 ");
+        await new Promise((resolve) => window.setTimeout(resolve, 3500));
+        continue;
+      }
+      if (active?.runId === run.runId) {
+        updateRunRecoveryStatus("整理工作仍在背景進行", "進度連線中斷；我會自動重新連線並在完成後載入結果。 ");
+        await new Promise((resolve) => window.setTimeout(resolve, 2500));
+        continue;
+      }
+      try {
+        terminal = await consumeRunEvents(run.runId, onEvent);
+      } catch {
+        expired = true;
+        updateRunRecoveryStatus("背景整理已結束", "進度記錄已過期，正在重新載入目前對話和財務資料。 ");
+      }
+    }
+  }
+
+  try {
+    const samePlan = !run.metadata?.planId || run.metadata.planId === pagePlanId;
+    if (samePlan) {
+      await refreshConversationWorkspace();
+      if (terminal?.type === "result" && sameConversation) {
+        renderRecoveredRunResult(terminal.result, recovered);
+        showToast("背景整理已完成，對話和財務資料已更新。", false);
+      } else if ((terminal?.type === "error" || terminal?.type === "cancelled") && sameConversation) {
+        const conversation = await api("/api/conversation");
+        const turnId = run.metadata?.conversationTurnId;
+        const hasReply = turnId && conversation.messages?.some((message) => message.role === "assistant" && message.turnId === turnId);
+        if (turnId && !hasReply) {
+          activeConversationTurnId = turnId;
+          appendCurrentTurnAssistant(terminal.message || "本次整理未能完成；你可以查看資料後再試。 ");
+        }
+        showToast(terminal.message || "背景整理未能完成。", true);
+      } else if (!terminal || terminal.type === "result") {
+        showToast("背景整理已結束，對話和財務資料已重新載入。", false);
+      } else if (terminal.type === "error" || terminal.type === "cancelled") {
+        showToast(terminal.message || "背景整理未能完成。", true);
+      }
+    } else {
+      showToast("背景整理已結束；目前對話和計劃資料已更新。", false);
+    }
+  } catch (error) {
+    showToast("背景整理已結束，但畫面未能更新：「" + error.message + "」。請重新載入頁面。", true);
+  } finally {
+    clearStoredActiveRunId(run.runId);
+    thinking?.remove();
+    activeRunController = null;
+    activeRunId = null;
+    activeConversationTurnId = null;
+    setBusy(false);
+    updateRunRecoveryStatus("", "", { hidden: true });
+  }
+}
+
+async function recoverActiveRun() {
+  let run = null;
+  try {
+    run = (await api("/api/runs/active")).run;
+  } catch (error) {
+    if (error.status !== 404) showToast("暫時未能檢查背景整理狀態：「" + error.message + "」。", true);
+  }
+  if (!run) {
+    const storedRunId = readStoredActiveRunId();
+    if (storedRunId) {
+      run = {
+        runId: storedRunId,
+        status: "running",
+        cancellable: true,
+        metadata: { planId: pagePlanId, conversationId: activeConversationId }
+      };
+    }
+  }
+  recoveryCheckPending = false;
+  if (!run) {
+    setBusy(false);
+    return;
+  }
+
+  activeRunId = run.runId;
+  activeConversationTurnId = run.metadata?.conversationTurnId ?? null;
+  const sameConversation = !run.metadata?.conversationId || run.metadata.conversationId === activeConversationId;
+  const thinking = sameConversation ? addThinkingMessage() : null;
+  setBusy(true);
+  cancelButton.hidden = !run.cancellable;
+  cancelButton.disabled = !run.cancellable;
+  updateRunRecoveryStatus(
+    sameConversation ? "已接回背景整理" : "計劃中另一項整理仍在進行",
+    sameConversation
+      ? "助手仍在整理；完成後會自動更新對話和財務資料。可以留在這個頁面等候。"
+      : "目前對話的整理仍在背景進行；完成前暫時不能切換計劃或對話。"
+  );
+  void finishRecoveredRun(run, thinking, sameConversation);
 }
 
 function showToast(message, isError) {
@@ -423,6 +740,82 @@ async function flushConversationWrites() {
   await conversationWriteQueue;
 }
 
+function renderOperationAudit(audit) {
+  const details=element("details","advisor-audit");
+  details.append(element("summary","","查看本輪資料核對"));
+  const states=new Map([["amount-correlated","金額與本輪操作相符"],["source-conflict","歸屬、分類、用途或月份可能不符"],
+    ["existing-value-only","已有同額記錄"],["unmatched","未對應到本輪操作"],["ambiguous","有多個可能對應"]]);
+  const list=element("ol","");
+  for(const observation of audit.observations) {
+    const entry=audit.entries.find(e=>e.id===observation.entityId);
+    const state=entry?.status==="pending" ? "已放入待整理清單" : states.get(observation.status);
+    list.append(element("li","",state || "未能核對"));
+  }
+  if(list.childElementCount) details.append(list);
+  if(audit.comparisons.length) {
+    const count=audit.comparisons.filter(c=>c.status!=="not_comparable").length;
+    details.append(element("p","",`可比較預算與實際的項目　${count} / ${audit.comparisons.length}`));
+  }
+  details.append(element("p","","這是回覆當時的核對紀錄。最新資料請查看 Canvas。"));
+  const refs=element("details","");
+  refs.append(element("summary","","版本與回條"));
+  refs.append(element("p","",audit.revisionAfter ?? "當時沒有版本記錄"));
+  for(const entry of audit.entries) refs.append(element("p","",entry.id+" · "+entry.receiptId));
+  for(const comparison of audit.comparisons) refs.append(element("p","",comparison.recordIds.join(" · ")));
+  for(const allocation of audit.allocations??[]) refs.append(element("p","","預算分配 "+allocation.version+" · "+allocation.recordIds.join(" · ")));
+  details.append(refs);
+  return details;
+}
+
+function attachQuestion(session) {
+  const form = questionCard(session, async payload => {
+    if (pending || recoveryCheckPending) throw new Error("請等目前回合完成再回答。");
+    if (payload.planId !== pagePlanId || payload.conversationId !== activeConversationId) {
+      throw new Error("對話已切換，請重新載入。");
+    }
+    if (!payload.action && !pickerReady) throw new Error("請先選擇可用的 AI 模型。");
+    let result;
+    setBusy(true);
+    try {
+      await flushConversationWrites();
+      result = await api("/api/questions/respond", payload);
+    } catch (error) {
+      if (error.status === 409) {
+        showToast(error.message, true);
+        await loadConversation();
+        return;
+      }
+      throw error;
+    } finally {
+      setBusy(false);
+    }
+    if (result.replayed) {
+      await loadConversation();
+      return;
+    }
+    const replacement = attachQuestion({...result.session, resume:null});
+    form.replaceWith(replacement);
+    if (result.turnId) await sendIntent(result.userText, result.turnId);
+    if (replacement.isConnected && result.session.status === "partial") {
+      replacement.querySelector("input")?.focus();
+    } else intentInput.focus();
+  });
+  if (session.resume && !session.stale && session.status !== "cancelled") {
+    const resume = element("button", "ns-button ns-button--secondary ns-button--compact", "繼續處理上次回答");
+    resume.type = "button";
+    resume.addEventListener("click", async () => {
+      if (pending || recoveryCheckPending || session.conversationId !== activeConversationId || session.planId !== pagePlanId) return;
+      resume.disabled = true;
+      try {
+        await sendIntent(session.resume.userText, session.resume.turnId, true);
+        await loadConversation();
+      } finally { resume.disabled = false; }
+    });
+    form.prepend(resume);
+  }
+  return form;
+}
+
 function appendMessage(role, text, options = {}) {
   const item = element("article", role === "user" ? "message user-message" : "message assistant-message");
   const timeLabel = conversationTimeLabel(options.createdAt);
@@ -442,6 +835,9 @@ function appendMessage(role, text, options = {}) {
   meta.append(element("strong", "", "理財助手"), element("span", "", timeLabel ? "對話紀錄" : advisorLabel()));
     if (timeLabel) meta.append(element("time", "", timeLabel));
     content.append(meta, element("p", "", text));
+    if(options.questionSession) content.append(attachQuestion(options.questionSession));
+    if(options.auditRecord) content.append(renderOperationAudit(options.auditRecord));
+    if(options.auditUnavailable) content.append(element("small","","本輪核對紀錄暫時無法讀取。"));
     item.append(avatar, content);
   }
   messageList.append(item);
@@ -479,6 +875,7 @@ function renderSidebarPlans() {
   for (const plan of visible) {
     const button = element("button", "sidebar-plan-button", null);
     button.type = "button";
+    button.disabled = pending || recoveryCheckPending;
     button.setAttribute("aria-current", "false");
     const marker = element("span", "", "▦");
     marker.setAttribute("aria-hidden", "true");
@@ -575,6 +972,7 @@ function renderSidebarConversationRow(conversation, { archived = false } = {}) {
   } else {
     const button = element("button", "sidebar-conversation-button", null);
     button.type = "button";
+    button.disabled = pending || recoveryCheckPending;
     button.setAttribute("aria-current", conversation.conversationId === activeConversationId ? "page" : "false");
     const mark = element("span", "", "◌");
     mark.setAttribute("aria-hidden", "true");
@@ -592,6 +990,7 @@ function renderSidebarConversationRow(conversation, { archived = false } = {}) {
   const addAction = (label, action, variant = "quiet") => {
     const button = element("button", "sidebar-conversation-menu__action sidebar-conversation-menu__action--" + variant, label);
     button.type = "button";
+    button.disabled = pending || recoveryCheckPending;
     button.addEventListener("click", () => {
       menu.open = false;
       void updateConversationLifecycle(conversation, action, button);
@@ -625,7 +1024,7 @@ function renderSidebarConversationRow(conversation, { archived = false } = {}) {
 
 async function updateConversationLifecycle(conversation, action, button) {
   if (action === "delete" && !window.confirm(
-    "永久刪除「" + conversation.title + "」的本機對話逐字稿？此操作無法復原。\n\n只會刪除這段本機對話內容；已確認的財務資料、目標、計劃記憶、回訪摘要和行動記錄會保留。回訪仍可能保留這段對話的識別引用。"
+    "永久刪除「" + conversation.title + "」的本機對話逐字稿？此操作無法復原。\n\n只會刪除這段本機對話內容；已記錄的財務資料、目標、計劃記憶、回訪摘要和行動記錄會保留。回訪仍可能保留這段對話的識別引用。"
   )) return;
   button.disabled = true;
   const activeBefore = activeConversationId;
@@ -698,14 +1097,14 @@ function emptyConversationWelcome(snapshot) {
     (planning.financialItems ?? []).length > 0 ||
     (snapshot?.actualObservations ?? []).length > 0 ||
     completedReviews.length > 0 || goals.length > 0;
-  const currentStatePrompt = "我想先整理目前財務現況。請先查看已保存資料，再逐步了解每月收入、主要實際開支、現有預算、資產、負債和家庭責任；每次整理一個相關部分，分清實際、預算、估算和未知，不要把未知當成零，也不要一次列出完整清單。";
+  const currentStatePrompt = "我想先整理目前財務現況。請先查看已記錄資料，再逐步了解每月收入、實際開支、預算、資產、負債和家庭責任；保留各自的金額和用途，不要把預算當成實際，也不要把未提供的資料當成零。清楚提供的資料請直接記錄，之後需要更改時我會告訴你。每次整理一個相關部分，不要一次列出完整清單。";
   const goalPrompt = "我有一個財務目標想規劃。請先了解目標，再查看已保存資料，逐步了解與它相關的目前財務狀況，釐清後才作個人化分析；確認前不要保存新目標。";
   const newTopicPrompt = "我最近有件事想和你談談，請先聽我說，不要預設我的目標。";
   const noDirectionPrompt = "我還未有清晰方向，想先了解目前財務現況。請先查看已保存資料，再從每月收入和主要開支開始帶我逐步整理。";
 
   if (!hasSavedPlanContext) {
     return {
-      greeting: "你好。開始財務規劃前，我會先陪你了解目前狀況：每月收入、近期實際開支、現有預算、資產、負債和家庭責任，再一起看目標和安排。不用一次答完，我們可以逐步整理。你想先從每月收入和主要開支開始，還是先說最近最想處理的事？",
+      greeting: "你好。開始財務規劃前，我會先陪你了解目前狀況：每月收入、近期實際開支、現有預算、資產、負債和家庭責任，再一起看目標和安排。你提供的現況資料會記錄到計劃中，之後可隨時修改或移除。不用一次答完，我們可以逐步整理。你想先從每月收入和主要開支開始，還是先說最近最想處理的事？",
       prompts: [
         { label: "先整理財務現況", prompt: currentStatePrompt },
         { label: "我有個目標", prompt: goalPrompt },
@@ -737,7 +1136,7 @@ function emptyConversationWelcome(snapshot) {
   }
 
   return {
-    greeting: "這份計劃已有一些已確認資料，不用重頭整理。你可以先看財務現況、整理一個目標，或談最近在意的事。",
+    greeting: "這份計劃已有一些已記錄資料，不用重頭整理。你可以先看財務現況、整理一個目標，或談最近在意的事。",
     prompts: [
       { label: "先看財務現況", prompt: currentStatePrompt },
       { label: "整理一個目標", prompt: goalPrompt },
@@ -764,10 +1163,13 @@ function renderEmptyConversationWelcome(snapshot) {
 
 async function loadConversation(snapshot = latestSnapshot) {
   const conversation = await api("/api/conversation");
+  const audits = new Map((conversation.operationAudits ?? []).map(row=>[row.assistantMessageId,row]));
+  if (conversation.auditUnavailable) showToast("部分核對紀錄未能讀取，對話內容仍然保留。",true);
   activeConversationId = conversation.conversationId;
   const messages = conversation.messages;
   if (conversationPicker) conversationPicker.value = activeConversationId;
   if (!Array.isArray(messages)) return;
+  restoreWorkflowStage({ isEmptyConversation: messages.length === 0 });
   messageList.replaceChildren();
   if (messages.length === 0) {
     renderEmptyConversationWelcome(snapshot);
@@ -780,6 +1182,8 @@ async function loadConversation(snapshot = latestSnapshot) {
   for (const message of messages) {
     appendMessage(message.role, message.content, {
       persist: false,
+      auditRecord: audits.get(message.messageId),
+      questionSession: message.questionSession,
       createdAt: message.createdAt,
       metaLabel: message.role === "user" && message.turnId && !answeredTurns.has(message.turnId) ? "未收到回覆" : undefined
     });
@@ -791,7 +1195,6 @@ async function loadConversation(snapshot = latestSnapshot) {
 async function refreshConversationWorkspace() {
   currentForm = null;
   currentIntent = "";
-  currentCandidate = null;
   sessionNotes = [];
   sessionDraftSummary = null;
   activeConversationTurnId = null;
@@ -1023,21 +1426,266 @@ async function openCanvasWorkspaceAction(action) {
   await action();
 }
 
-function financialDataRow(label, value, status, state, metadata = []) {
+function financialDataRow(label, value, status, state, metadata = [], options = {}) {
   const row = element("article", "financial-data-row");
   const head = element("div", "financial-data-row__head");
   head.append(element("h4", "", label), recordTag(status, state));
   row.append(head, element("strong", "financial-data-row__value", value));
-  const visibleMeta = metadata.filter(Boolean);
+  const visibleMeta = (options.visibleMeta ?? []).filter(Boolean);
   if (visibleMeta.length) {
+    const summary = element("div", "financial-data-row__visible-meta");
+    for (const item of visibleMeta) {
+      const chip = element("span", "", typeof item === "string" ? item : item.label);
+      if (typeof item === "object" && item.state) chip.dataset.state = item.state;
+      summary.append(chip);
+    }
+    row.append(summary);
+  }
+  const detailsMeta = metadata.filter(Boolean);
+  if (detailsMeta.length) {
     const details = document.createElement("details");
     details.className = "financial-data-row__details";
     details.append(element("summary", "", "資料細節"));
     const list = element("div", "financial-data-row__metadata");
-    for (const item of visibleMeta) list.append(element("span", "", item));
+    for (const item of detailsMeta) list.append(element("span", "", item));
     details.append(list);
     row.append(details);
   }
+  return row;
+}
+
+function financialFactInputValue(fact) {
+  if (fact.value === null || fact.value === undefined) return "";
+  return fact.unit === "minor_currency_unit" ? inputFromCents(fact.value) : String(fact.value);
+}
+
+function parseFinancialFactInputValue(value, fact) {
+  const normalized = value.trim();
+  if (!normalized) throw new Error("請輸入新的數值；如要移除這筆資料，請使用「移除」按鈕。");
+  if (fact.unit === "boolean") {
+    if (!/^(?:true|false)$/u.test(normalized)) throw new Error("請選擇有效的資料狀態。");
+    return normalized === "true";
+  }
+  if (fact.unit !== "minor_currency_unit") return normalized;
+  const amount = normalized.replace(/,/gu, "");
+  if (!/^-?(?:0|[1-9]\d*)(?:\.\d{1,2})?$/u.test(amount)) throw new Error("請輸入有效金額，最多兩位小數。");
+  const negative = amount.startsWith("-");
+  const [whole = "0", fraction = ""] = (negative ? amount.slice(1) : amount).split(".");
+  const minor = BigInt(whole) * 100n + BigInt((fraction + "00").slice(0, 2));
+  return (negative ? -minor : minor).toString();
+}
+
+function financialFactWriteInput(fact, value) {
+  return {
+    fieldId: fact.fieldId,
+    subjectId: fact.subjectId ?? null,
+    financialItemId: fact.financialItemId ?? null,
+    value,
+    unit: fact.unit,
+    currency: fact.currency ?? null,
+    cadence: fact.cadence ?? null,
+    temporalBasis: fact.temporalBasis,
+    validFrom: fact.validFrom ?? null,
+    validTo: fact.validTo ?? null,
+    ownerId: fact.ownerId ?? null,
+    payerId: fact.payerId ?? null
+  };
+}
+
+function attachFinancialFactActions(row, fact, label) {
+  row.classList.add("financial-data-row--editable");
+  if (!row.querySelector(".financial-data-row__visible-meta")) row.classList.add("financial-data-row--no-visible-meta");
+  const actions = element("div", "financial-data-row__actions");
+  const edit = document.createElement("details");
+  edit.className = "financial-data-row__edit";
+  edit.append(element("summary", "", "更改資料"));
+  const form = element("form", "financial-data-row__edit-form");
+  const inputLabel = document.createElement("label");
+  inputLabel.className = "ns-field__label";
+  inputLabel.append(element("span", "", "新數值" + (fact.unit && fact.unit !== "minor_currency_unit" && fact.unit !== "boolean" ? "（" + fact.unit + "）" : "")));
+  let valueInput;
+  if (fact.unit === "boolean") {
+    valueInput = document.createElement("select");
+    valueInput.append(new Option("是", "true"), new Option("否", "false"));
+    valueInput.value = String(fact.value);
+  } else {
+    valueInput = document.createElement("input");
+    valueInput.type = "text";
+    valueInput.inputMode = fact.unit === "minor_currency_unit" ? "decimal" : "text";
+    valueInput.value = financialFactInputValue(fact);
+    valueInput.placeholder = "輸入新的數值";
+    valueInput.autocomplete = "off";
+  }
+  inputLabel.append(valueInput);
+  const help = element("p", "financial-data-row__edit-help", "保存後會更新目前資料；歷史版本仍保留。其他未修改資料會照原樣保留。" );
+  const save = element("button", "ns-button ns-button--secondary ns-button--compact", "保存更改");
+  save.type = "submit";
+  const error = element("p", "financial-data-row__edit-error", "");
+  error.setAttribute("role", "status");
+  form.append(inputLabel, help, save, error);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    save.disabled = true;
+    error.textContent = "";
+    try {
+      const value = parseFinancialFactInputValue(valueInput.value, fact);
+      const result = await api("/api/financial-facts/prepare", financialFactWriteInput(fact, value));
+      if (!String(result?.type ?? "").startsWith("financial-fact-") || result.status !== "ok") {
+        throw new Error("資料未能保存；請稍後再試。");
+      }
+      latestSnapshot = await api("/api/state");
+      renderCanvasRecordView("data", latestSnapshot);
+    } catch (failure) {
+      error.textContent = failure.message || "資料未能保存；請稍後再試。";
+      save.disabled = false;
+    }
+  });
+  edit.append(form);
+
+  const remove = element("button", "ns-button ns-button--quiet ns-button--compact", "移除");
+  remove.type = "button";
+  remove.setAttribute("aria-label", "移除「" + label + "」這筆目前資料");
+  remove.addEventListener("click", async () => {
+    const confirmed = window.confirm("要從目前計劃中移除「" + label + "」嗎？這筆資料會從目前有效資料中移除；舊版本及過往分析仍保留。" );
+    if (!confirmed) return;
+    remove.disabled = true;
+    try {
+      const candidate = await api("/api/financial-facts/retire/prepare", { factId: fact.factId });
+      if (candidate?.type !== "financial-fact-retire-candidate" || !candidate.candidate?.draftId || !candidate.candidate?.confirmationToken) {
+        throw new Error("未能準備移除操作；目前資料沒有更改。");
+      }
+      const result = await api("/api/financial-facts/retire/confirm", {
+        draftId: candidate.candidate.draftId,
+        confirmationToken: candidate.candidate.confirmationToken,
+        confirmed: true
+      });
+      if (result?.type !== "financial-fact-retire" || result.status !== "ok") throw new Error("資料未能移除；請重新載入後再試。");
+      latestSnapshot = await api("/api/state");
+      renderCanvasRecordView("data", latestSnapshot);
+    } catch (failure) {
+      remove.disabled = false;
+      window.alert(failure.message || "資料未能移除；請重新載入後再試。");
+    }
+  });
+  actions.append(edit, remove);
+  row.append(actions);
+  return row;
+}
+
+function attachMonthlyCashflowActions(row, records, label) {
+  const activeRecords = (records ?? []).filter((record) => record?.recordId);
+  if (!activeRecords.length) return row;
+  row.classList.add("financial-data-row--editable");
+  const details = document.createElement("details");
+  details.className = "financial-data-row__edit";
+  details.append(element("summary", "", "更改或移除"));
+  const actions = element("div", "financial-data-row__actions");
+  for (const record of activeRecords) {
+    const actionLabel = record.recordKind === "budget" ? "預算" : "實際";
+    const edit = element("button", "ns-button ns-button--secondary ns-button--compact", "更改" + actionLabel);
+    edit.type = "button";
+    edit.addEventListener("click", () => {
+      void openCanvasWorkspaceAction(() => workspaceTools.openMonthlyCashflowForm({ recordKind: record.recordKind, month: record.month }));
+    });
+    const remove = element("button", "ns-button ns-button--quiet ns-button--compact", "移除" + actionLabel);
+    remove.type = "button";
+    remove.setAttribute("aria-label", "移除「" + label + "」的" + actionLabel);
+    remove.addEventListener("click", async () => {
+      remove.disabled = true;
+      try {
+        const result = await api("/api/cashflow/record/remove", {
+          recordId: record.recordId,
+          expectedRevisionId: latestSnapshot?.plan?.activeRevisionId,
+          requestId: crypto.randomUUID()
+        });
+        if (result?.status !== "removed") throw new Error("資料未能移除；請重新載入後再試。");
+        latestSnapshot = await api("/api/state");
+        renderCanvasRecordView("data", latestSnapshot);
+        showToast("已從目前資料移除「" + label + "」；舊版本仍保留。");
+      } catch (failure) {
+        remove.disabled = false;
+        showToast(failure.message || "資料未能移除；請重新載入後再試。", true);
+      }
+    });
+    actions.append(edit, remove);
+  }
+  details.append(actions);
+  row.append(details);
+  return row;
+}
+
+function attachPendingMonthlyExpenseActions(row, capture) {
+  row.classList.add("financial-data-row--editable");
+  const details = document.createElement("details");
+  details.className = "financial-data-row__edit";
+  details.append(element("summary", "", "更改或移除"));
+  const form = element("form", "financial-data-row__edit-form");
+  const labelInput = element("input", "ns-input", null);
+  labelInput.value = capture.label;
+  labelInput.maxLength = 120;
+  labelInput.setAttribute("aria-label", "開支名稱");
+  const amountInput = element("input", "ns-input", null);
+  amountInput.type = "text";
+  amountInput.inputMode = "decimal";
+  amountInput.value = inputFromCents(capture.amountMinor);
+  amountInput.setAttribute("aria-label", "開支金額");
+  const currencyInput = element("input", "ns-input", null);
+  currencyInput.value = capture.currency ?? "";
+  currencyInput.maxLength = 3;
+  currencyInput.placeholder = "幣別，例如 HKD";
+  currencyInput.setAttribute("aria-label", "幣別；未知道可留空");
+  const currencyHelp = element("p", "financial-data-row__edit-help", "幣別不確定時可以留空；這項資料仍不會納入收支計算。 ");
+  const save = element("button", "ns-button ns-button--secondary ns-button--compact", "保存更改");
+  save.type = "submit";
+  const remove = element("button", "ns-button ns-button--quiet ns-button--compact", "移除");
+  remove.type = "button";
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const currency = currencyInput.value.trim().toUpperCase() || null;
+    if (currency !== null && !/^[A-Z]{3}$/u.test(currency)) {
+      window.alert("幣別請使用三個英文字母，例如 HKD；未知道可留空。");
+      return;
+    }
+    save.disabled = true;
+    try {
+      await api("/api/cashflow/pending/update", {
+        captureId: capture.captureId,
+        expectedVersion: capture.version,
+        label: labelInput.value.trim(),
+        amount: amountInput.value.trim(),
+        currency
+      });
+      latestSnapshot = await api("/api/state");
+      renderCanvasRecordView("data", latestSnapshot);
+      showToast("已更新待整理開支。");
+    } catch (failure) {
+      if (failure.status === 409) {
+        latestSnapshot = await api("/api/state").catch(() => latestSnapshot);
+        renderCanvasRecordView("data", latestSnapshot);
+      }
+      save.disabled = false;
+      showToast(failure.message || "待整理開支未能更新。", true);
+    }
+  });
+  remove.addEventListener("click", async () => {
+    remove.disabled = true;
+    try {
+      await api("/api/cashflow/pending/remove", { captureId: capture.captureId, expectedVersion: capture.version });
+      latestSnapshot = await api("/api/state");
+      renderCanvasRecordView("data", latestSnapshot);
+      showToast("已移除這項待整理開支。");
+    } catch (failure) {
+      if (failure.status === 409) {
+        latestSnapshot = await api("/api/state").catch(() => latestSnapshot);
+        renderCanvasRecordView("data", latestSnapshot);
+      }
+      remove.disabled = false;
+      showToast(failure.message || "待整理開支未能移除。", true);
+    }
+  });
+  form.append(labelInput, amountInput, currencyInput, currencyHelp, save, remove);
+  details.append(form);
+  row.append(details);
   return row;
 }
 
@@ -1045,6 +1693,7 @@ function renderFinancialDataView(snapshot) {
   const planning = snapshot?.planning ?? {};
   const facts = (planning.financialFacts ?? []).filter((fact) => fact.status === "saved");
   const monthlyCashflowRecords = (planning.monthlyCashflowRecords ?? []).filter((record) => record.status === "saved");
+  const pendingMonthlyCashflowCaptures = (planning.pendingMonthlyCashflowCaptures ?? []).filter((capture) => capture.status === "pending");
   const items = planning.financialItems ?? [];
   const revisions = new Map((planning.financialItemRevisions ?? []).map((revision) => [revision.financialItemRevisionId, revision]));
   const observations = planning.balanceObservations ?? [];
@@ -1057,60 +1706,96 @@ function renderFinancialDataView(snapshot) {
   const activeItems = items.filter((item) => revisions.get(item.currentRevisionId)?.status === "active");
   const standaloneFacts = facts.filter((fact) => !(fact.fieldId === "current_flow_amount" && fact.financialItemId));
   const recordCount = standaloneFacts.length + activeItems.length + budgetFacts.length + currentActualObservations.length + monthlyCashflowRecords.length;
-  canvasRecordView.append(recordHeading("財務資料", recordCount ? "已保存項目 · 缺少資料不代表零" : "尚未有已保存資料 · 未知不會當作零", recordCount));
+  const heading = recordHeading("財務資料", recordCount ? "已記錄項目 · 未提供不代表零" : pendingMonthlyCashflowCaptures.length ? "已保存待整理項目 · 未納入收支計算" : "尚未有已保存資料 · 未知不會當作零", recordCount);
+  const countBadge = heading.querySelector(".record-count");
+  if (countBadge) {
+    countBadge.textContent = recordCount + " 項" + (pendingMonthlyCashflowCaptures.length ? " · 待整理 " + pendingMonthlyCashflowCaptures.length + " 項" : "");
+    countBadge.setAttribute("aria-label", "已記錄 " + recordCount + " 項" + (pendingMonthlyCashflowCaptures.length ? "，待整理 " + pendingMonthlyCashflowCaptures.length + " 項" : ""));
+  }
+  canvasRecordView.append(heading);
 
   const actions = element("div", "financial-data-actions");
   const budget = element("button", "ns-button ns-button--primary", "設定分類預算");
   budget.type = "button";
   budget.addEventListener("click", () => { void openCanvasWorkspaceAction(() => workspaceTools.openMonthlyCashflowForm({ recordKind: "budget" })); });
-  const actualFlow = element("button", "ns-button ns-button--secondary", "盤點上月完整實際");
+  const actualFlow = element("button", "ns-button ns-button--secondary", "盤點上月實際收支");
   actualFlow.type = "button";
   actualFlow.addEventListener("click", () => { void openCanvasWorkspaceAction(() => workspaceTools.openMonthlyCashflowForm({ recordKind: "actual" })); });
-  const legacyBudget = element("button", "ns-button ns-button--quiet", "更改原有每月欄位");
+  const legacyBudget = element("button", "ns-button ns-button--quiet", "管理原有每月欄位");
   legacyBudget.type = "button";
   legacyBudget.addEventListener("click", () => { void openCanvasWorkspaceAction(() => workspaceTools.openBudgetEditor()); });
-  const actual = element("button", "ns-button ns-button--quiet", "記錄現金餘額");
+  const actual = element("button", "ns-button ns-button--quiet", "記錄單日現金餘額");
   actual.type = "button";
   actual.addEventListener("click", () => { void openCanvasWorkspaceAction(() => workspaceTools.openActualForm()); });
-  actions.append(budget, actualFlow, legacyBudget, actual);
+  const legacyAction = document.createElement("details");
+  legacyAction.className = "financial-data-actions__more";
+  legacyAction.append(element("summary", "", "舊版收支欄位"), legacyBudget);
+  actions.append(budget, actualFlow, actual, legacyAction);
   canvasRecordView.append(actions);
+
+  if (pendingMonthlyCashflowCaptures.length) {
+    const pendingSection = element("section", "financial-data-group financial-data-group--cashflow");
+    pendingSection.append(element("h4", "financial-data-group__title", "待整理的每月開支"));
+    pendingSection.append(element("p", "financial-data-group__note", "名稱、金額和已提供的幣別已保存；釐清是預算或實際前，不會放入收支計算。"));
+    for (const capture of pendingMonthlyCashflowCaptures) {
+      const amount = capture.currency ? formatMinorCurrency(capture.amountMinor, capture.currency) : moneyFromCents(capture.amountMinor) + " · 幣別未提供";
+      const row = financialDataRow(capture.label, amount, "待釐清", "pending", ["每月", "來源：「" + capture.sourceExcerpt + "」"], {
+        visibleMeta: ["每月", capture.currency ?? "幣別未提供"]
+      });
+      attachPendingMonthlyExpenseActions(row, capture);
+      pendingSection.append(row);
+    }
+    canvasRecordView.append(pendingSection);
+  }
 
   const cashflowOverview = snapshot.monthlyCashflowOverview;
   const cashflowRows = (cashflowOverview?.rows ?? []).filter((row) => row.budget || row.actual);
   const cashflowSection = element("section", "financial-data-group");
-  cashflowSection.append(element("h4", "financial-data-group__title", "分類預算與每月實際 · " + (cashflowOverview?.month ?? snapshot.currentHongKongMonth)));
-  cashflowSection.append(element("p", "financial-data-more__note", "預算按生效月份延續；實際只記錄已結束月份的整月總額。差額逐分類呈現，不把未記錄當作零，也不加總不同分類。"));
+  cashflowSection.classList.add("financial-data-group--cashflow");
+  const cashflowHeading = element("div", "financial-data-group__heading");
+  cashflowHeading.append(element("h4", "financial-data-group__title", "分類預算與每月實際"));
+  cashflowHeading.append(element("span", "financial-data-period", "本月 · " + (cashflowOverview?.month ?? snapshot.currentHongKongMonth)));
+  cashflowSection.append(cashflowHeading);
+  cashflowSection.append(element("p", "financial-data-group__note", "預算按月份沿用；實際只記已結束月份的整月總額。"));
   if (!cashflowRows.length) {
-    cashflowSection.append(recordEmpty("尚未有分類預算或實際盤點", "可以先設定常用分類的月度預算，再於月底或更新資料時記錄該月實際。其他分類可留白。", null));
+    const empty = element("div", "financial-data-empty");
+    const mark = element("span", "financial-data-empty__mark", "—");
+    mark.setAttribute("aria-hidden", "true");
+    const copy = element("div", "financial-data-empty__copy");
+    copy.append(
+      element("strong", "", recordCount ? "這個月尚未有分類記錄" : "尚未有財務記錄"),
+      element("p", "", recordCount
+        ? "可先設定常用分類的預算，月底後再補實際；其他分類可以留空。"
+        : "可先設定分類預算，或在對話中說明目前情況；不用一次填完整份資料。")
+    );
+    empty.append(mark, copy);
+    cashflowSection.append(empty);
   } else {
     for (const row of cashflowRows) {
-      const formatFlowRecord = (record) => !record ? "未記錄" : record.amountMinor === null ? "未知" :
-        formatMinorCurrency(record.amountMinor, record.currency) + (record.certainty === "estimate" ? " · 估算" : " · 已確認");
+      const formatFlowRecord = (record) => !record ? "未記錄" : record.amountMinor === null ? "未提供金額" :
+        formatMinorCurrency(record.amountMinor, record.currency);
       const variance = row.varianceMinor === null ? "暫未能比較"
         : row.varianceStatus === "on_budget" ? "與預算相同"
           : (BigInt(row.varianceMinor) > 0n ? "實際較預算多 " : "實際較預算少 ") + formatMinorCurrency(row.varianceMinor.replace(/^-/, ""), row.budget?.currency ?? row.actual?.currency ?? "HKD");
       const state = row.varianceMinor === null ? "pending" : row.varianceStatus === "on_budget" ? "saved" : "unknown";
       const status = row.varianceMinor === null ? "尚未可比較" : row.varianceStatus === "on_budget" ? "與預算相同" : "與預算有差異";
       const monthMeta = row.budget && row.budget.month !== cashflowOverview.month ? "預算開始月份：" + row.budget.month : "";
-      cashflowSection.append(financialDataRow(row.label, "預算：" + formatFlowRecord(row.budget) + " · 實際：" + formatFlowRecord(row.actual), status, state,
-        [row.meaning, "差額：" + variance, monthMeta, "實際為該月分類合計；非逐筆交易記錄"]));
+      const cashflowRow = financialDataRow(row.label, "預算：" + formatFlowRecord(row.budget) + " · 實際：" + formatFlowRecord(row.actual), status, state,
+        [row.categoryLabel ? "分類：" + row.categoryLabel : row.meaning, "差額：" + variance, monthMeta, "實際為該月分類合計；非逐筆交易記錄"]);
+      attachMonthlyCashflowActions(cashflowRow, [row.budget, row.actual], row.label);
+      cashflowSection.append(cashflowRow);
     }
   }
   canvasRecordView.append(cashflowSection);
 
-  if (recordCount === 0) {
-    canvasRecordView.append(recordEmpty("目前沒有已保存財務資料", "可以先從想了解的問題開始；需要時再補資料。", "我想了解目前的財務狀況，請先整理已知和未知的部分。"));
-  } else {
+  if (recordCount > 0) {
     const groups = [];
     if (budgetFacts.length) {
       const section = element("section", "financial-data-group");
       section.append(element("h4", "financial-data-group__title", "每月收支"));
       for (const [fieldId, fact] of budgetFacts) {
-        const status = fact.certainty === "estimate" ? "估算"
-          : fact.certainty === "assumption" ? "假設"
-            : fact.certainty === "unknown" || fact.amountCents === null ? "未知"
-              : fact.certainty === "declined" ? "不想提供" : "已確認";
-        const state = status === "已確認" ? "saved" : status === "未知" || status === "不想提供" ? "unknown" : "pending";
+        const status = fact.amountCents === null ? "未提供數值" : "已記錄";
+        const state = fact.amountCents === null ? "unknown" : "saved";
         const monthlyField = ["monthly_income", "current_rent", "target_rent", "monthly_commitments", "care_education"].includes(fieldId);
         const value = fact.amountCents === null ? "未提供數值" : moneyFromCents(fact.amountCents) + (monthlyField ? "／月" : "");
         section.append(financialDataRow(fieldLabels[fieldId] ?? fieldId, value, status, state, [fact.validFrom ? "開始月份：" + fact.validFrom : "", fact.sourceLabel ? "來源：" + fact.sourceLabel : ""]));
@@ -1150,9 +1835,9 @@ function renderFinancialDataView(snapshot) {
       const sortedActualObservations = [...currentActualObservations].sort((left, right) => right.asOfDate.localeCompare(left.asOfDate));
       const renderActual = (observation) => {
         const label = observation.scopeId === "cash_on_hand" ? "手頭現金" : observation.accountLabel || "現金帳戶";
-        const status = observation.amountCents === null ? "未知" : observation.certainty === "estimate" ? "估算" : "已確認";
+        const status = observation.amountCents === null ? "未提供數值" : "已記錄";
         const value = observation.amountCents === null ? "未提供數值" : moneyFromCents(observation.amountCents) + " · " + observation.asOfDate;
-        return financialDataRow(label, value, status, status === "已確認" ? "saved" : status === "未知" ? "unknown" : "pending", [observation.observationKind === "unchanged" ? "沿用上次記錄" : observation.observationKind === "correction" ? "更正記錄" : "獨立日期記錄", "每筆餘額只代表該日期和帳戶；不會合併計算"]);
+        return financialDataRow(label, value, status, observation.amountCents === null ? "unknown" : "saved", [observation.observationKind === "unchanged" ? "沿用上次記錄" : observation.observationKind === "correction" ? "更正記錄" : "獨立日期記錄", "每筆餘額只代表該日期和帳戶；不會合併計算"]);
       };
       for (const observation of sortedActualObservations.slice(0, 5)) section.append(renderActual(observation));
       if (sortedActualObservations.length > 5) {
@@ -1164,25 +1849,67 @@ function renderFinancialDataView(snapshot) {
       }
       groups.push(section);
     }
-    if (standaloneFacts.length) {
-      const section = element("section", "financial-data-group");
-      section.append(element("h4", "financial-data-group__title", "其他資料"));
-      for (const fact of standaloneFacts) {
-        const status = fact.certainty === "confirmed" ? "已確認"
-          : fact.certainty === "estimate" ? "估算"
-            : fact.certainty === "assumption" ? "假設"
-              : fact.certainty === "declined" ? "不想提供" : "未知";
-        const value = fact.value === null ? "未提供數值" : fact.unit === "minor_currency_unit"
-          ? formatMinorCurrency(fact.value, fact.currency ?? "HKD")
-          : String(fact.value) + (fact.currency ? " " + fact.currency : "") + (fact.unit && fact.unit !== "boolean" ? " · " + fact.unit : "");
-        section.append(financialDataRow(
-          fieldLabels[fact.fieldId] ?? fact.sourceLabel ?? fact.fieldId,
-          value,
-          status,
-          status === "已確認" ? "saved" : status === "未知" || status === "不想提供" ? "unknown" : "pending",
-          [fact.validFrom || fact.validTo ? "有效期：" + [fact.validFrom, fact.validTo].filter(Boolean).join(" 至 ") : "", fact.sourceLabel ? "來源：" + fact.sourceLabel : ""]
-        ));
+    const asIsIncomeIds = new Set(["as_is_monthly_income_self", "as_is_monthly_income_partner", "as_is_monthly_income_household", "as_is_monthly_income_household_combined"]);
+    const asIsExpenseIds = new Set(["as_is_monthly_expenses_total"]);
+    const asIsCashIds = new Set(["as_is_cash_on_hand"]);
+    const asIsAnnualBudgetIds = new Set(["as_is_annual_travel_budget"]);
+    const factGroups = [
+      ["每月收入", standaloneFacts.filter((fact) => asIsIncomeIds.has(fact.fieldId))],
+      ["每月開支總額", standaloneFacts.filter((fact) => asIsExpenseIds.has(fact.fieldId))],
+      ["每年預算", standaloneFacts.filter((fact) => asIsAnnualBudgetIds.has(fact.fieldId))],
+      ["現金與流動資金", standaloneFacts.filter((fact) => asIsCashIds.has(fact.fieldId))],
+      ["其他已記錄資料", standaloneFacts.filter((fact) =>
+        !asIsIncomeIds.has(fact.fieldId) && !asIsExpenseIds.has(fact.fieldId) &&
+        !asIsAnnualBudgetIds.has(fact.fieldId) && !asIsCashIds.has(fact.fieldId))]
+    ];
+    const renderStandaloneFact = (fact) => {
+      const status = fact.value === null ? "未提供數值" : "已記錄";
+      const isAsIsFact = asIsIncomeIds.has(fact.fieldId) || asIsExpenseIds.has(fact.fieldId) || asIsCashIds.has(fact.fieldId) || asIsAnnualBudgetIds.has(fact.fieldId);
+      const value = fact.value === null ? "未提供數值" : fact.unit === "minor_currency_unit"
+        ? fact.currency ? formatMinorCurrency(fact.value, fact.currency) : formatMinorAmount(fact.value)
+        : formatPlainFactValue(fact.value) + (fact.currency ? " " + fact.currency : "") + (!isAsIsFact && fact.unit && fact.unit !== "boolean" ? " · " + fact.unit : "");
+      const visibleMeta = [];
+      const metadata = [
+        fact.validFrom || fact.validTo ? "有效期：" + [fact.validFrom, fact.validTo].filter(Boolean).join(" 至 ") : "",
+        fact.sourceLabel ? "來源：" + fact.sourceLabel : ""
+      ];
+      if (isAsIsFact) {
+        if (fact.cadence === "monthly") visibleMeta.push("每月");
+        if (fact.cadence === "yearly") visibleMeta.push("每年");
+        if (fact.fieldId === "as_is_cash_on_hand") {
+          visibleMeta.push("類別未細分");
+          metadata.push("日期未提供；這不是正式現金餘額觀察");
+        }
+        visibleMeta.push({ label: fact.currency ?? "幣別未提供", state: fact.currency ? "provided" : "missing" });
+        metadata.push(fact.currency ? "幣別：「" + fact.currency + "」" : "幣別未提供");
+        metadata.push(fact.cadence === "monthly" ? "週期：每月" : fact.cadence === "yearly" ? "週期：每年" : "週期未提供");
+        if (fact.fieldId.startsWith("as_is_monthly_income_")) metadata.push("稅前或稅後口徑未提供");
+        if (fact.fieldId === "as_is_monthly_expenses_total") {
+          if (fact.purpose === "budget") visibleMeta.push("預算總額");
+          else if (fact.purpose === "actual") visibleMeta.push("平常實際開支總額");
+          metadata.push(fact.purpose
+            ? "尚未拆分到支出分類"
+            : "尚未拆分到支出分類；現況開支或預算用途尚未分類");
+        }
+        if (fact.fieldId === "as_is_annual_travel_budget") metadata.push("年度預算保留為每年金額；沒有換算為每月金額");
+        metadata.push("尚未映射至財務計算");
       }
+      const row = financialDataRow(
+        fieldLabels[fact.fieldId] ?? fact.sourceLabel ?? fact.fieldId,
+        value,
+        status,
+        fact.value === null ? "unknown" : "saved",
+        metadata,
+        { visibleMeta }
+      );
+      attachFinancialFactActions(row, fact, fieldLabels[fact.fieldId] ?? fact.sourceLabel ?? fact.fieldId);
+      return row;
+    };
+    for (const [title, groupedFacts] of factGroups) {
+      if (!groupedFacts.length) continue;
+      const section = element("section", "financial-data-group");
+      section.append(element("h4", "financial-data-group__title", title));
+      for (const fact of groupedFacts) section.append(renderStandaloneFact(fact));
       groups.push(section);
     }
     const list = element("div", "financial-data-groups");
@@ -1352,7 +2079,7 @@ async function setCanvasView(view, { refresh = true } = {}) {
   const isSummary = view === "summary";
   if (canvasLiveView) canvasLiveView.hidden = !isSummary;
   if (canvasRecordView) canvasRecordView.hidden = isSummary;
-  if (isSummary) return;
+  if (isSummary) { renderHouseholdProfile(latestSnapshot?.customerProfile); return; }
   const requestId = ++canvasViewRequest;
   if (canvasRecordView) {
     canvasRecordView.scrollTop = 0;
@@ -1411,7 +2138,6 @@ function appendCurrentTurnAssistant(text) {
 function clearSessionView() {
   currentForm = null;
   currentIntent = "";
-  currentCandidate = null;
   examplePrompts.hidden = true;
   void loadConversation().then(loadConversationList).catch((error) => showToast("對話紀錄未能載入：" + error.message, true));
 }
@@ -1782,9 +2508,9 @@ function renderForm(form, prefill, valuesOverride, fieldErrors, generalError) {
   canvasContent.replaceChildren();
   currentForm = form;
   const card = element("section", "step-card ns-card ns-card--canvas");
-  card.append(stepHeader("核對每月收支", "等你確認", ""));
+  card.append(stepHeader("查看或更新每月收支", "已保存可修改", ""));
   const intro = element("div", "form-intro");
-  intro.append(element("span", "", "✳"), document.createTextNode("已保存會預填 · 留空不改 · 未知不當作零"));
+  intro.append(element("span", "", "✳"), document.createTextNode("已保存資料會預填 · 只填這次要記錄的項目 · 留空不更改"));
   card.append(intro);
 
   const formElement = element("form", "budget-form");
@@ -1858,28 +2584,7 @@ function renderForm(form, prefill, valuesOverride, fieldErrors, generalError) {
         : savedFact?.amountCents !== undefined && savedFact?.amountCents !== null
           ? inputFromCents(savedFact.amountCents)
           : "";
-    const unknownToggle = document.createElement("input");
-    unknownToggle.type = "checkbox";
-    unknownToggle.name = fieldId + "-unknown";
-    unknownToggle.checked = override
-      ? override.certainty === "unknown" || override.status === "unknown"
-      : !preset && savedFact?.certainty === "unknown";
-    const unknownLabel = element("label", "unknown-toggle ns-check");
-    unknownLabel.htmlFor = "unknown-" + fieldId;
-    unknownToggle.id = "unknown-" + fieldId;
-    unknownLabel.append(unknownToggle, document.createTextNode("我不清楚"));
     controls.append(amount);
-
-    const meta = element("div", "field-meta");
-    const certainty = document.createElement("select");
-    certainty.className = "certainty-select ns-select";
-    certainty.name = fieldId + "-certainty";
-    certainty.setAttribute("aria-label", field.label + "的金額狀態");
-    certainty.append(new Option("估算", "estimate"), new Option("已確認", "confirmed"));
-    certainty.value = override?.certainty === "confirmed" || (!override && !preset && savedFact?.certainty === "confirmed")
-      ? "confirmed"
-      : "estimate";
-    meta.append(certainty, unknownLabel);
 
     const moreDetails = document.createElement("details");
     moreDetails.className = "budget-field-more";
@@ -1904,7 +2609,7 @@ function renderForm(form, prefill, valuesOverride, fieldErrors, generalError) {
       moreContent.append(sourceDetails);
     }
     moreDetails.append(moreContent);
-    row.append(main, controls, meta, moreDetails);
+    row.append(main, controls, moreDetails);
 
     const fieldError = element("p", "field-error ns-field__error", fieldErrors?.[fieldId] || "");
     fieldError.hidden = !fieldErrors?.[fieldId];
@@ -1915,19 +2620,12 @@ function renderForm(form, prefill, valuesOverride, fieldErrors, generalError) {
     errorRow.append(fieldError);
     fieldError.hidden = !fieldErrors?.[fieldId];
 
-    unknownToggle.addEventListener("change", () => {
-      amount.disabled = unknownToggle.checked;
-      certainty.disabled = unknownToggle.checked;
-      if (unknownToggle.checked) amount.value = "";
-    });
-    amount.disabled = unknownToggle.checked;
-    certainty.disabled = unknownToggle.checked;
     row.append(errorRow);
     fieldList.append(row);
   }
 
   const actions = element("div", "form-actions");
-  actions.append(element("span", "form-action-note", "預覽不會保存；確認後才記錄。"));
+  actions.append(element("span", "form-action-note", "按一次便會記錄；之後可在現況中更正或移除。"));
   const actionButtons = element("div", "form-action-buttons");
   const pause = element("button", "ns-button ns-button--quiet", "稍後再填");
   pause.type = "button";
@@ -1937,7 +2635,7 @@ function renderForm(form, prefill, valuesOverride, fieldErrors, generalError) {
   analyze.type = "button";
   analyze.setAttribute("aria-label", "只計算這次填寫的資料，不會記錄下來");
   analyze.addEventListener("click", () => analyzeSessionForm(form, formElement, analyze, submit));
-  const submit = element("button", "ns-button ns-button--primary", "核對並繼續");
+  const submit = element("button", "ns-button ns-button--primary", "記錄並查看計算");
   submit.type = "submit";
   submit.append(element("span", "send-arrow", "↗"));
   actionButtons.append(pause, analyze, submit);
@@ -1959,13 +2657,8 @@ function renderForm(form, prefill, valuesOverride, fieldErrors, generalError) {
     };
     for (const [fieldId, value] of Object.entries(sampleValues)) {
       const input = formElement.elements.namedItem(fieldId);
-      const unknown = formElement.elements.namedItem(fieldId + "-unknown");
-      const certaintySelect = formElement.elements.namedItem(fieldId + "-certainty");
       input.value = value;
       input.disabled = false;
-      unknown.checked = false;
-      certaintySelect.disabled = false;
-      certaintySelect.value = "estimate";
     }
     const currentError = formElement.querySelector(".form-error-summary");
     currentError.hidden = false;
@@ -1999,8 +2692,10 @@ function renderForm(form, prefill, valuesOverride, fieldErrors, generalError) {
         }
       });
       thinking.remove();
-      currentCandidate = result.candidate;
-      renderCandidate(result.candidate, form);
+      currentForm = null;
+      latestSnapshot = await api("/api/state");
+      renderResult(result, latestSnapshot);
+      if (result.final?.text) appendMessage("assistant", result.final.text);
     } catch (error) {
       thinking.remove();
       const details = error.details ?? {};
@@ -2073,7 +2768,6 @@ async function analyzeSessionForm(form, formElement, button, submitButton) {
 
 function renderSessionOnlyAnalysis(result, form) {
   canvasContent.replaceChildren();
-  currentCandidate = null;
   const card = element("section", "step-card ns-card ns-card--canvas");
   card.append(stepHeader("這次計算結果", "不會記錄", "只用你剛才填寫的資料；離開後不會加入計劃。"));
   const list = element("div", "candidate-list session-analysis-fields");
@@ -2089,7 +2783,7 @@ function renderSessionOnlyAnalysis(result, form) {
     content.append(element("div", "candidate-value", valueText));
     if (field.status === "provided") content.append(element("span", "receipt-field-status", "資料從哪裏來：" + (field.source === "你在共享 Canvas 表格提供" ? "你在表格中提供" : field.source)));
     if (field.status === "provided") {
-      content.append(element("span", "receipt-field-status", field.certainty === "estimate" ? "這是估算。" : "你已確認這個金額。"));
+      content.append(element("span", "receipt-field-status", "按你提供的數字記錄。"));
       if (field.effectiveMonth) content.append(element("span", "receipt-field-status", "開始月份：" + field.effectiveMonth));
     }
     if (field.ownerId || field.payerId) content.append(element("span", "receipt-field-status", "負責：「" + participantLabel(field.ownerId) + "」 · 付款：「" + participantLabel(field.payerId) + "」"));
@@ -2123,7 +2817,6 @@ async function pauseFormDraft(form, formElement, button) {
     });
     sessionDraftSummary = result.summary;
     currentForm = null;
-    currentCandidate = null;
     const snapshot = await api("/api/state");
     latestSnapshot = snapshot;
     renderSavedState(snapshot);
@@ -2155,7 +2848,6 @@ function renderSessionDraftCard(summary) {
     try {
       const draft = await api("/api/forms/resume", {});
       sessionDraftSummary = null;
-      currentCandidate = null;
       currentForm = draft.form;
       renderForm(draft.form, draft.prefill, draft.values, null, null);
       appendMessage("assistant", "已取回這次使用中的表格草稿。原有資料和資料來源都會保留；你可以繼續填寫、修改，或稍後再繼續。");
@@ -2197,103 +2889,17 @@ function readFormValues(form, formElement) {
   const values = {};
   for (const field of form.fields) {
     const amount = formElement.elements.namedItem(field.fieldId);
-    const certainty = formElement.elements.namedItem(field.fieldId + "-certainty");
-    const unknown = formElement.elements.namedItem(field.fieldId + "-unknown");
     const effectiveMonth = formElement.elements.namedItem(field.fieldId + "-effectiveMonth").value;
     const ownerId = formElement.elements.namedItem(field.fieldId + "-ownerId").value || null;
     const payerId = formElement.elements.namedItem(field.fieldId + "-payerId").value || null;
-    if (unknown.checked) values[field.fieldId] = { status: "unknown", ownerId, payerId, ...(effectiveMonth ? { effectiveMonth } : {}) };
-    else if (amount.value.trim()) values[field.fieldId] = {
+    if (amount.value.trim()) values[field.fieldId] = {
       amount: amount.value.trim(),
-      certainty: certainty.value,
       ownerId,
       payerId,
       ...(effectiveMonth ? { effectiveMonth } : {})
     };
   }
   return values;
-}
-
-function renderCandidate(candidate, form) {
-  canvasContent.replaceChildren();
-  const card = element("section", "step-card ns-card ns-card--canvas");
-  card.append(stepHeader("看看我有沒有聽對", "等你決定", "你可以逐項修改、留空，或選擇記錄。"));
-  const list = element("div", "candidate-list");
-  for (const field of candidate.fields) {
-    const row = element("div", "candidate-row");
-    const content = document.createElement("div");
-    content.append(element("div", "candidate-label", field.label));
-    const valueText = field.certainty === "unknown" ? "暫時不清楚" : moneyFromCents(field.amountCents);
-    const understood = valueText + (field.certainty === "unknown" ? " · 你表示不清楚" : field.certainty === "estimate" ? " · 你的估算" : " · 你已確認");
-    content.append(element("div", "candidate-value", valueText));
-    content.append(element("div", "candidate-source", "你提到：「" + field.source + "」"));
-    content.append(element("div", "receipt-field-status", understood + (field.effectiveMonth ? " · 開始月份 " + field.effectiveMonth : "")));
-    if (field.certainty === "estimate") content.append(element("div", "receipt-field-status", "這項是估算。"));
-    content.append(element("div", "receipt-field-status", "負責：「" + participantLabel(field.ownerId) + "」 · 付款：「" + participantLabel(field.payerId) + "」"));
-    row.append(content, element("span", field.certainty === "unknown" ? "ns-badge ns-badge--unknown" : "ns-badge ns-badge--pending", field.certainty === "unknown" ? "不清楚 · 等你確認" : "等你確認後記錄"));
-    list.append(row);
-  }
-  const note = element("p", "candidate-note", "空白、不清楚和估算會分開記錄；記錄前你可以更正。 ");
-  const disclosure = element("div", "model-disclosure");
-  disclosure.append(element("b", "", "這次會記錄甚麼"), document.createTextNode("只會把上面的收入和開支加入計劃。完整對話也會記錄在這部電腦。"));
-  const actions = element("div", "candidate-actions");
-  const edit = element("button", "ns-button ns-button--quiet", "返回修改");
-  edit.type = "button";
-  edit.addEventListener("click", () => renderForm(form, form.prefill, candidate.fields, null));
-  const confirm = element("button", "ns-button ns-button--primary", "確認並記錄");
-  confirm.type = "button";
-  confirm.append(element("span", "send-arrow", "↗"));
-  confirm.addEventListener("click", () => confirmCandidate(candidate, form, confirm));
-  actions.append(edit, confirm);
-  card.append(list, note, disclosure, actions);
-  canvasContent.append(card);
-}
-
-async function confirmCandidate(candidate, form, button) {
-  button.disabled = true;
-  button.textContent = "正在記錄…";
-  setBusy(true);
-  const thinking = addThinkingMessage();
-  try {
-    const result = await startAndReceiveRun("confirm-form", {
-      candidateId: candidate.candidateId,
-      confirmationToken: candidate.confirmationToken
-    }, (runEvent) => {
-      if (runEvent.type === "thinking-summary") {
-        const summary = thinking.querySelector(".message-content p");
-        if (summary) summary.textContent = runEvent.text;
-      } else if (runEvent.type === "tool-status" && runEvent.status === "running") {
-        const summary = thinking.querySelector(".message-content p");
-        if (summary) summary.textContent = runEvent.title + "…";
-      } else if (runEvent.type === "receipt") {
-        const summary = thinking.querySelector(".message-content p");
-        if (summary) summary.textContent = "資料已記錄，正在計算";
-      } else if (runEvent.type === "analysis-error") {
-        const summary = thinking.querySelector(".message-content p");
-        if (summary) summary.textContent = runEvent.message;
-      }
-    });
-    thinking.remove();
-    currentCandidate = null;
-    sessionDraftSummary = null;
-    const snapshot = await api("/api/state");
-    latestSnapshot = snapshot;
-    currentForm = null;
-    renderResult(result, snapshot);
-    appendMessage("assistant", result.final?.text || "資料已記下，試算結果已顯示在畫面上。");
-  } catch (error) {
-    thinking.remove();
-    showToast(error.message, true);
-  } finally {
-    activeRunController = null;
-    activeRunId = null;
-    cancelRequestedBeforeRunId = false;
-    setBusy(false);
-    if (button.isConnected) {
-      button.disabled = false;
-      button.textContent = "確認並記錄";
-    }
-  }
 }
 
 function receiptRows(receipt, facts) {
@@ -2381,7 +2987,6 @@ function receiptRows(receipt, facts) {
     const sourceLabel = isScope ? changed.sourceLabel : (fact?.sourceLabel ?? changed.sourceLabel ?? "你在共享 Canvas 表格提供");
     appendLifecycle(value, { source: sourceLabel });
     if (changed.fieldId !== "planning_scope") {
-      if (changed.certainty === "estimate") value.append(element("span", "receipt-field-status", "你提供的是估算。"));
       if (fact?.validFrom) value.append(element("span", "receipt-field-status", "開始月份：" + fact.validFrom));
       const owner = fact?.ownerId ?? changed.ownerId;
       const payer = fact?.payerId ?? changed.payerId;
@@ -2398,7 +3003,7 @@ function receiptRows(receipt, facts) {
 function renderResult(result, snapshot) {
   canvasContent.replaceChildren();
   const card = element("section", "step-card ns-card ns-card--receipt");
-  const head = stepHeader("資料已記下", "完成", "你確認的資料已記錄在這部電腦。", true);
+  const head = stepHeader("資料已記下", "完成", "你提供的資料已記錄在這部電腦；之後可以查看、更改或移除。", true);
   head.querySelector(".ns-badge").textContent = "已記錄";
   card.append(head);
   const banner = element("div", "receipt-banner");
@@ -2450,7 +3055,7 @@ function renderAnalysis(evidence, { compact = false } = {}) {
   if (evidence.coverage === "insufficient") {
     const missing = element("div", "analysis-missing");
     missing.append(element("strong", "", "目前還不能計算每月餘額"));
-    missing.append(document.createTextNode("以下資料還未提供或你表示不清楚；不會當作零："));
+    missing.append(document.createTextNode("以下資料目前還未提供；不會當作零："));
     const list = document.createElement("ul");
     for (const field of evidence.missingFields) list.append(element("li", "", field.label));
     missing.append(list);
@@ -2461,9 +3066,7 @@ function renderAnalysis(evidence, { compact = false } = {}) {
     amount.append(element("strong", "ns-metric__value", moneyFromCents(evidence.valueCents)));
     amount.append(element("em", "", "每月"));
     card.append(amount);
-    card.append(element("p", "analysis-caption", evidence.containsEstimates
-      ? "結果包括估算，只計算你已列出的項目，不代表完整家庭預算。"
-      : "結果只計算你已確認的項目，不代表完整家庭預算。"));
+    card.append(element("p", "analysis-caption", "結果只按目前記錄的項目計算；未列出的收支不包括在內，也不代表完整家庭預算。"));
 
     const visualization = renderCashflowEvidence(evidence, { element, moneyFromCents });
     if (visualization) card.append(visualization);
@@ -2553,26 +3156,17 @@ function renderPlanSummaryStats(snapshot, goals, savedDataCount) {
 function renderCashflowInputStatus(facts) {
   const requiredFields = ["monthly_income", "target_rent", "monthly_commitments", "care_education"];
   const groups = [
-    { id: "confirmed", label: "已確認", count: 0 },
-    { id: "estimate", label: "估算", count: 0 },
-    { id: "assumption", label: "假設", count: 0 },
-    { id: "unknown", label: "已說明未知", count: 0 },
-    { id: "declined", label: "不想提供", count: 0 },
+    { id: "provided", label: "已有記錄", count: 0 },
     { id: "missing", label: "尚未提供", count: 0 }
   ];
   for (const fieldId of requiredFields) {
     const fact = facts[fieldId];
-    const groupId = !fact ? "missing"
-      : fact.certainty === "declined" ? "declined"
-        : fact.certainty === "unknown" || fact.amountCents === null ? "unknown"
-          : fact.certainty === "estimate" ? "estimate"
-            : fact.certainty === "assumption" ? "assumption"
-              : "confirmed";
+    const groupId = fact && fact.amountCents !== null ? "provided" : "missing";
     groups.find((group) => group.id === groupId).count += 1;
   }
 
   const section = element("section", "plan-summary-chart ns-card ns-card--canvas");
-  const heading = element("h3", "plan-summary-chart__title", "每月收支資料狀態");
+  const heading = element("h3", "plan-summary-chart__title", "每月收支資料概況");
   heading.id = "cashflow-input-status-title";
   section.setAttribute("aria-labelledby", heading.id);
   section.append(heading);
@@ -2580,7 +3174,7 @@ function renderCashflowInputStatus(facts) {
   const rows = element("div", "plan-summary-chart__rows");
   const summary = groups.filter((group) => group.count > 0).map((group) => group.label + " " + group.count + " 項").join("；") || "尚未提供資料";
   rows.setAttribute("role", "img");
-  rows.setAttribute("aria-label", summary + "。每月餘額計算所需資料狀態，共四項欄位。");
+  rows.setAttribute("aria-label", summary + "。每月餘額計算所需資料，共四項欄位。");
   for (const group of groups) {
     if (!group.count) continue;
     const row = element("div", "plan-summary-chart__row");
@@ -2656,13 +3250,12 @@ function renderAnalysisExplanation(explanation) {
     const list = document.createElement("ul");
     for (const fact of explanation.sourceFacts) {
       const item = document.createElement("li");
-      const state = fact.certainty === "estimate" ? "估算" : fact.certainty === "unknown" ? "不清楚" : "已確認";
       const value = fact.amountCents === null ? "暫時不清楚" : moneyFromCents(fact.amountCents);
       const period = fact.validFrom ? " · 開始月份 " + fact.validFrom : " · 開始月份未填";
       item.textContent = [
         fieldLabels[fact.fieldId] || fact.fieldId,
         value,
-        state + period,
+        period,
         fact.sourceLabel
       ].filter(Boolean).join(" · ");
       list.append(item);
@@ -2691,7 +3284,7 @@ function renderBudgetCoverage(coverage) {
   list.className = "coverage-field-list";
   const statusLabels = {
     provided: ["ns-badge ns-badge--saved", "已填寫"],
-    explicitly_unknown: ["ns-badge ns-badge--unknown", "我不清楚"],
+    explicitly_unknown: ["ns-badge ns-badge--unknown", "未提供數值"],
     not_provided: ["ns-badge ns-badge--pending", "還未填寫"]
   };
   for (const field of coverage.fields ?? []) {
@@ -2701,8 +3294,6 @@ function renderBudgetCoverage(coverage) {
     detail.append(element("strong", "", field.label));
     const descriptors = [];
     if (field.requiredForAnalysis) descriptors.push("計算必填");
-    if (field.certainty === "estimate") descriptors.push("估算");
-    else if (field.certainty === "confirmed") descriptors.push("已確認");
     if (field.effectiveMonth) descriptors.push("開始月份 " + field.effectiveMonth);
     if (field.sourceLabel) descriptors.push("來源：" + field.sourceLabel);
     else if (field.status === "not_provided") descriptors.push("目前還沒有記錄");
@@ -2715,7 +3306,7 @@ function renderBudgetCoverage(coverage) {
 
   const nextStep = element("div", "coverage-next-step");
   nextStep.append(element("p", "", coverage.counts?.requiredNotProvided
-    ? "計算需要的資料還未填齊。你可以繼續補充，或選「我不清楚」。"
+    ? "目前資料未足以計算。你可以先補充已掌握的數字；暫時沒有的項目留空即可。"
     : "計算需要的資料都已填寫；這不代表家庭資料已全部填齊。"));
   const edit = element("button", "ns-button ns-button--primary", "查看或更改資料");
   edit.type = "button";
@@ -2991,7 +3582,7 @@ function renderPlatformCapabilityResult(result) {
   };
   const showFact = (fact) => {
     addRow(fieldLabels[fact.fieldId] || fact.fieldId || "資料項目", fact.amountCents === null ? "暫時不清楚" : moneyFromCents(fact.amountCents));
-    addRow("資料情況", fact.certainty === "estimate" ? "估算" : fact.certainty === "confirmed" ? "已確認" : fact.status || "未提供");
+    addRow("資料狀態", fact.status === "saved" ? "已記錄" : fact.status || "未提供");
     if (fact.sourceLabel) addRow("資料從哪裏來", fact.sourceLabel);
     if (fact.validFrom) addRow("開始月份", fact.validFrom);
   };
@@ -3025,8 +3616,7 @@ function renderPlatformCapabilityResult(result) {
   } else if (result.type === "assets-liabilities-summary") {
     addRow("財物資料", result.assetCoverage === "not_collected" ? "還未收集" : "只有個別現金記錄，不能代表全部財物");
     for (const asset of result.assets ?? []) {
-      const certaintyLabel = asset.certainty === "estimate" ? "估算" : asset.certainty === "unknown" ? "還不清楚" : "已確認";
-      addRow(asset.label || "現金記錄", moneyFromCents(asset.amountCents) + " · " + asset.asOfDate + " · " + certaintyLabel);
+      addRow(asset.label || "現金記錄", moneyFromCents(asset.amountCents) + " · " + asset.asOfDate);
     }
     addRow("欠款資料", result.liabilityCoverage === "not_collected" ? "還未收集" : "已記錄");
     addRow("總額", "資料未齊，暫時不能計算全部財物或欠款的總額");
@@ -3101,12 +3691,22 @@ function renderToolWriteSummary(toolResults) {
         const label = scope + " · " + observation.asOfDate + " · " + amount;
         rows.push([label, result.status === "needs_review" ? "還未記錄，請先檢查" : result.status === "already_saved" || result.replayed ? "早已記下" : "已記下"]);
       }
+    } else if (item?.capabilityId === "cashflow.record_monthly_budget_batch" && result?.type === "monthly-cashflow-save") {
+      for (const record of result.records ?? []) {
+        const label = record.label + " · " + formatMinorCurrency(record.amountMinor, record.currency);
+        rows.push([label, result.status === "unchanged" || result.replayed ? "早已記下" : "已記下"]);
+      }
+    } else if (item?.capabilityId === "cashflow.capture_pending_expenses" && result?.type === "pending-monthly-cashflow-captures") {
+      for (const capture of result.captures ?? []) {
+        const amount = capture.currency ? formatMinorCurrency(capture.amountMinor, capture.currency) : moneyFromCents(capture.amountMinor) + " · 幣別未提供";
+        rows.push([capture.label + " · " + amount, "已保存，待釐清預算或實際"]);
+      }
     }
   }
   if (rows.length === 0) return null;
   const card = element("section", "step-card ns-card ns-card--receipt");
-  const allSaved = rows.every(([, status]) => status === "已記下" || status === "早已記下");
-  card.append(stepHeader("這次的記錄結果", allSaved ? "已記下" : "請先檢查", "這裏只顯示已確認的記錄情況。", allSaved));
+  const allSaved = rows.every(([, status]) => ["已記下", "早已記下", "已保存，待釐清預算或實際"].includes(status));
+  card.append(stepHeader("這次的記錄結果", allSaved ? "已保存" : "尚未記錄", "待釐清項目不會納入收支計算。", allSaved));
   const list = element("div", "saved-summary");
   for (const [label, status] of rows) {
     const row = element("div", "saved-fact-row");
@@ -3198,7 +3798,28 @@ function addCashflowRow(parent, label, cents, sign, attribution = null) {
   parent.append(row);
 }
 
+function renderHouseholdProfile(profile) {
+  const panel=document.querySelector("#household-profile");
+  if (!panel) return;
+  panel.hidden=!profile;
+  const body=panel.querySelector("div");
+  body.replaceChildren();
+  if (!profile) return;
+  const summary=panel.querySelector("summary");
+  summary.textContent="家庭財務概況"+(profile.pending?" · 有開支待分類":"");
+  for (const [key,title] of [["recorded","已有資料"],["listed","已列項目"],["unknown","未提供"]]) {
+    const names=profile.topics.filter(t=>t.status===key).map(t=>t.label);
+    if (!names.length) continue;
+    const row=document.createElement("p");
+    const label=document.createElement("strong");
+    label.textContent=title+"　";
+    row.append(label,names.join("、"));
+    body.append(row);
+  }
+}
+
 function renderSavedState(snapshot) {
+  renderHouseholdProfile(snapshot.customerProfile);
   const activePlanName = document.querySelector("#active-plan-name");
   if (activePlanName) activePlanName.textContent = snapshot.plan.displayName || "未命名計劃";
   if (!snapshot.lastReceipt) return;
@@ -3250,7 +3871,7 @@ function renderSavedState(snapshot) {
     if (!fact) continue;
     const row = element("div", "saved-fact-row");
     row.append(element("span", "", fieldLabels[fieldId]));
-    const detail = element("strong", "", fact.amountCents === null ? "暫時不清楚" : moneyFromCents(fact.amountCents) + (fact.certainty === "estimate" ? " · 估算" : fact.certainty === "unknown" ? " · 不清楚" : " · 確認"));
+    const detail = element("strong", "", fact.amountCents === null ? "未提供數值" : moneyFromCents(fact.amountCents));
     const readableSource = fact.sourceLabel === "你在對話中提供" || fact.sourceLabel?.includes("規劃對話")
       ? "你在對話中提供"
       : fact.sourceLabel === "你在共享 Canvas 表格提供" ? "你在表格中提供" : (fact.sourceLabel || "沒有說明資料來源");
@@ -3373,7 +3994,6 @@ async function reconcileConversationFactSave(save, activeForm, activeFormValues)
       const fact = latestSnapshot.facts?.[saved.fieldId];
       if (fact) valuesToResume[saved.fieldId] = {
         amountCents: fact.amountCents,
-        certainty: fact.certainty,
         effectiveMonth: fact.validFrom,
         ownerId: fact.ownerId,
         payerId: fact.payerId
@@ -3387,9 +4007,9 @@ async function reconcileConversationFactSave(save, activeForm, activeFormValues)
   }
 }
 
-async function sendIntent(text) {
+async function sendIntent(text, existingTurnId = null, alreadyDisplayed = false) {
   const trimmed = text.trim();
-  if (!trimmed || pending) return;
+  if (!trimmed || pending || recoveryCheckPending) return;
   void setCanvasView("summary", { refresh: false });
   const activeForm = currentForm && canvasContent.querySelector(".budget-form") ? currentForm : null;
   const activeFormValues = activeForm
@@ -3402,6 +4022,7 @@ async function sendIntent(text) {
   let runHouseholdMemberSave = null;
   let runConversationFactSave = null;
   let runActualObservationSave = null;
+  let runMonthlyCashflowSave = null;
   let runRequestedActualObservationForm = false;
   let runMonthlyCashflowForm = null;
   let runAnalysisExplanation = null;
@@ -3410,20 +4031,24 @@ async function sendIntent(text) {
   let runToolResults = [];
   activeConversationTurnId = null;
   currentIntent = trimmed;
-  appendMessage("user", trimmed, { persist: false });
-  intentInput.value = "";
-  intentInput.style.height = "auto";
+  if (!alreadyDisplayed) appendMessage("user", trimmed, { persist: false });
+  if (!existingTurnId) {
+    intentInput.value = "";
+    intentInput.style.height = "auto";
+  }
   examplePrompts.hidden = true;
   setBusy(true);
   const thinking = addThinkingMessage();
   try {
     await flushConversationWrites();
-    const conversationTurn = await api("/api/conversation/start", { userText: trimmed });
+    const conversationTurn = existingTurnId ? { turnId: existingTurnId }
+      : await api("/api/conversation/start", { userText: trimmed });
     activeConversationTurnId = conversationTurn.turnId;
     let result;
     result = await startAndReceiveRun("intent", {
       text: trimmed,
       conversationTurnId: activeConversationTurnId,
+      workflowStage,
       ...(activeForm ? { formId: activeForm.formId, values: activeFormValues } : {})
     }, async (runEvent) => {
       if (runEvent.type === "thinking-summary") {
@@ -3444,6 +4069,8 @@ async function sendIntent(text) {
         runConversationFactSave = runEvent;
       } else if (runEvent.type === "actual-observation-save") {
         runActualObservationSave = runEvent;
+      } else if (runEvent.type === "monthly-cashflow-save") {
+        runMonthlyCashflowSave = runEvent;
       } else if (runEvent.type === "actual-observation-form") {
         runRequestedActualObservationForm = true;
       } else if (runEvent.type === "monthly-cashflow-form") {
@@ -3465,10 +4092,14 @@ async function sendIntent(text) {
     });
     setAdvisorMode(result.providerMode);
     thinking.remove();
-    appendMessage("assistant", result.final.text, { turnId: activeConversationTurnId });
+    appendMessage("assistant", result.final.text, { turnId: activeConversationTurnId,
+      questionSession: result.questionSession,
+      persist: !result.questionSession,
+      auditRecord:result.auditRecord, auditUnavailable:result.auditUnavailable });
     const toolResults = result.toolResults?.length ? result.toolResults : runToolResults;
-    const actualCandidateResult = toolResults.findLast((item) => ["actuals.prepare_observation", "actuals.correct_observation"].includes(item.capabilityId) && item.result?.type === "actual-observation-candidate")?.result;
-    const budgetCandidateResult = toolResults.findLast((item) => ["plan.prepare_revision", "intake.submit_candidate"].includes(item.capabilityId) && item.result?.candidate?.candidateId)?.result?.candidate;
+    const stageFromResults = workflowStageFromResults(toolResults);
+    if (stageFromResults) setWorkflowStage(stageFromResults);
+    const directFinancialSaveResult = toolResults.findLast((item) => ["financial-fact-save", "financial-fact-batch-save", "financial-item-save", "financial-item-batch-save", "financial-item-revision-save", "balance-observation-save", "balance-observation-batch-save", "monthly-cashflow-save", "pending-monthly-cashflow-captures"].includes(item.result?.type))?.result;
     const inclusionCandidate = toolResults.findLast((item) => item.capabilityId === "household.prepare_member_inclusion" && item.result?.candidate?.candidateId)?.result?.candidate;
     const removalCandidate = toolResults.findLast((item) => item.capabilityId === "household.prepare_member_removal" && item.result?.candidate?.candidateId)?.result?.candidate;
     const noteToolResult = toolResults.findLast((item) => ["canvas.list_session_notes", "canvas.get_session_note", "canvas.show_note"].includes(item.capabilityId));
@@ -3482,14 +4113,7 @@ async function sendIntent(text) {
     }
     if (savedFacts) await reconcileConversationFactSave(savedFacts, activeForm, activeFormValues);
     if (savedActualObservation) latestSnapshot = await api("/api/state");
-    if (actualCandidateResult?.type === "actual-observation-candidate") {
-      workspaceTools.renderActualCandidate(actualCandidateResult);
-    } else if (budgetCandidateResult) {
-      const form = await api("/api/forms/budget");
-      form.prefill = {};
-      currentCandidate = budgetCandidateResult;
-      renderCandidate(budgetCandidateResult, form);
-    } else if (inclusionCandidate) {
+    if (inclusionCandidate) {
       renderHouseholdMemberInclusionCandidate(inclusionCandidate);
     } else if (removalCandidate) {
       renderHouseholdMemberRemovalCandidate(removalCandidate);
@@ -3506,7 +4130,6 @@ async function sendIntent(text) {
         if (!Object.hasOwn(mergedValues, fieldId)) {
           mergedValues[fieldId] = {
             amountCents: source.amountCents,
-            certainty: "estimate",
             effectiveMonth: null,
             ownerId: null,
             payerId: null
@@ -3517,10 +4140,9 @@ async function sendIntent(text) {
         const fact = latestSnapshot?.facts?.[saved.fieldId];
         if (!fact) continue;
         mergedValues[saved.fieldId] = fact.amountCents === null
-          ? { status: "unknown", certainty: "unknown", effectiveMonth: fact.validFrom, ownerId: fact.ownerId, payerId: fact.payerId }
+          ? { status: "unknown", effectiveMonth: fact.validFrom, ownerId: fact.ownerId, payerId: fact.payerId }
           : {
               amountCents: fact.amountCents,
-              certainty: fact.certainty,
               effectiveMonth: fact.validFrom,
               ownerId: fact.ownerId,
               payerId: fact.payerId
@@ -3541,6 +4163,10 @@ async function sendIntent(text) {
       renderBudgetCoverage(result.budgetCoverage || runBudgetCoverage);
     } else if (savedActualObservation) {
       workspaceTools.renderHistory(latestSnapshot);
+    } else if (directFinancialSaveResult) {
+      latestSnapshot = await api("/api/state");
+      renderSavedState(latestSnapshot);
+      showToast("已直接記錄財務資料；可在現況表查看、更正或移除。");
     } else if (savedMember) {
       if (["saved", "already_saved"].includes(savedMember.status)) renderSavedState(latestSnapshot);
       else renderPlatformCapabilityResult(savedMember);
@@ -3564,8 +4190,10 @@ async function sendIntent(text) {
     prependToolWriteSummary(toolResults);
   } catch (error) {
     thinking.remove();
-    intentInput.value = trimmed;
-    intentInput.style.height = Math.min(intentInput.scrollHeight, 150) + "px";
+    if (!existingTurnId) {
+      intentInput.value = trimmed;
+      intentInput.style.height = Math.min(intentInput.scrollHeight, 150) + "px";
+    }
     const failureReason = readableRunFailure(error);
     const reasonText = failureReason ? "原因：" + failureReason + " " : "";
     if (runHouseholdMemberSave && ["saved", "already_saved"].includes(runHouseholdMemberSave.status)) {
@@ -3619,6 +4247,20 @@ async function sendIntent(text) {
         ? "這筆現金餘額早已記下，沒有重複記錄。"
         : "同一日期已有不同記錄，這次沒有新增。";
       appendCurrentTurnAssistant(outcome + (error.name === "AbortError" ? "你取消了後續整理。" : "後續回覆未完成。" + reasonText) + (refreshed ? "你可以在右側資料區查看記錄。" : "請重新載入頁面查看記錄。"));
+      if (error.name !== "AbortError") showToast(error.message, true);
+    } else if (runMonthlyCashflowSave && ["saved", "already_saved"].includes(runMonthlyCashflowSave.status)) {
+      let refreshed = true;
+      try {
+        latestSnapshot = await api("/api/state");
+        renderSavedState(latestSnapshot);
+        prependToolWriteSummary(runToolResults);
+      } catch {
+        refreshed = false;
+        showToast("已收到月度預算記錄狀態，但資料區暫時未能更新。請重新載入頁面查看。", true);
+      }
+      appendCurrentTurnAssistant((runMonthlyCashflowSave.status === "saved" ? "月度預算已記下。" : "月度預算早已記下，沒有重複新增。") +
+        (error.name === "AbortError" ? "你取消了後續整理。" : "後續回覆未完成。" + reasonText) +
+        (refreshed ? "你可以在右側資料區查看、更改或移除。" : "請重新載入頁面查看。"));
       if (error.name !== "AbortError") showToast(error.message, true);
     } else if (error.name === "AbortError") {
       appendCurrentTurnAssistant(runCreatedSessionNote
@@ -3677,6 +4319,13 @@ intentInput.addEventListener("input", () => {
   intentInput.style.height = Math.min(intentInput.scrollHeight, 150) + "px";
 });
 
+for (const button of advisorWorkflowButtons) {
+  button.addEventListener("click", () => {
+    if (pending || recoveryCheckPending) return;
+    setWorkflowStage(button.dataset.workflowStage);
+  });
+}
+
 for (const button of document.querySelectorAll("[data-prompt]")) {
   button.addEventListener("click", () => {
     intentInput.value = button.dataset.prompt || "";
@@ -3705,6 +4354,7 @@ function openPlatformSettings() {
 }
 
 openPlatformSettingsButton?.addEventListener("click", openPlatformSettings);
+
 for (const button of closePlatformSettingsButtons) {
   button.addEventListener("click", () => platformSettingsDialog?.close());
 }
@@ -3850,78 +4500,6 @@ planMemoryForm?.addEventListener("submit", async (event) => {
   }
 });
 
-modelConsentCheckbox.addEventListener("change", async () => {
-  advisorConsentUpdating = true;
-  modelConsentCheckbox.disabled = true;
-  modelConsentStatus.textContent = "正在更新這次對話的同意設定…";
-  try {
-    applyAdvisorConsent(await api("/api/consent", { granted: modelConsentCheckbox.checked }));
-  } catch (error) {
-    modelConsentCheckbox.checked = advisorConsentGranted;
-    modelConsentStatus.textContent = advisorConsentGranted
-      ? "本次撤回未能完成；目前仍為已同意狀態。"
-      : "設定未能更新；這部電腦上的 AI 不會收到資料。";
-    showToast(error.message, true);
-  } finally {
-    advisorConsentUpdating = false;
-    modelConsentCheckbox.disabled = false;
-  }
-});
-
-chatGPTConsentCheckbox?.addEventListener("change", async () => {
-  const granted = chatGPTConsentCheckbox.checked;
-  let failureMessage = null;
-  saveChatGPTConsentPreference(granted);
-  advisorConsentUpdating = true;
-  advisorConsentGranted = false;
-  chatGPTConsentCheckbox.disabled = true;
-  if (chatGPTConsentStatus) chatGPTConsentStatus.textContent = "正在更新設定…";
-  updateComposerDisclosure();
-  try {
-    if (!granted || chatGPTConnected) {
-      applyAdvisorConsent(await api("/api/consent", { granted }));
-    } else if (chatGPTConsentStatus) {
-      chatGPTConsentStatus.textContent = "設定已開啟；連接 ChatGPT 後會開始使用。";
-    }
-  } catch (error) {
-    advisorConsentGranted = false;
-    failureMessage = granted
-      ? "設定已開啟，但還未完成；目前不會傳送對話。請稍後再試。"
-      : "關閉設定未完成；目前不會開始傳送新對話。請重新載入頁面查看設定。";
-    if (chatGPTConsentStatus) chatGPTConsentStatus.textContent = failureMessage;
-    showToast(error.message, true);
-  } finally {
-    advisorConsentUpdating = false;
-    chatGPTConsentCheckbox.disabled = false;
-    if (failureMessage && chatGPTConsentStatus) chatGPTConsentStatus.textContent = failureMessage;
-    else updateChatGPTConsentStatus();
-    updateComposerDisclosure();
-  }
-});
-
-async function initializeAdvisorConsent() {
-  const state = await api("/api/consent");
-  applyAdvisorConsent(state);
-  if (state.providerMode !== "chatgpt-plan" || !state.required) return;
-  const canApplyPreference = chatGPTConsentOptIn && state.connection?.connected === true;
-  const shouldRevoke = !chatGPTConsentOptIn && state.granted === true;
-  if ((!canApplyPreference && !shouldRevoke) || state.granted === chatGPTConsentOptIn) return;
-  advisorConsentUpdating = true;
-  if (chatGPTConsentStatus) chatGPTConsentStatus.textContent = "正在更新對話設定…";
-  let failed = false;
-  try {
-    applyAdvisorConsent(await api("/api/consent", { granted: chatGPTConsentOptIn }));
-  } catch {
-    advisorConsentGranted = false;
-    failed = true;
-  } finally {
-    advisorConsentUpdating = false;
-    if (failed && chatGPTConsentStatus) chatGPTConsentStatus.textContent = "設定已開啟，但還未完成；目前不會傳送對話。請稍後再試。";
-    else updateChatGPTConsentStatus();
-    updateComposerDisclosure();
-  }
-}
-
 connectChatGPTButton?.addEventListener("click", async () => {
   connectChatGPTButton.disabled = true;
   try {
@@ -3937,7 +4515,7 @@ disconnectChatGPTButton?.addEventListener("click", async () => {
   disconnectChatGPTButton.disabled = true;
   try {
     const connection = await api("/api/chatgpt/disconnect", {});
-    applyAdvisorConsent({ providerMode: "chatgpt-plan", required: true, granted: false, connection });
+    showConnection({ providerMode: "chatgpt-plan", connection });
     showToast("已從這部電腦移除 ChatGPT 連線。", false);
   } catch (error) {
     showToast(error.message, true);
@@ -3974,13 +4552,14 @@ checkChatGPTModelButton?.addEventListener("click", async () => {
   }
 });
 
-initializeAdvisorConsent().catch(() => undefined);
+loadModels().catch(() => { modelPicker.replaceChildren(new Option("未能載入模型", "")); showToast("未能載入模型，請重新整理頁面。", true); });
 
 api("/api/state").then(async (snapshot) => {
   latestSnapshot = snapshot;
   renderSavedState(snapshot);
   await loadConversation();
   await loadConversationList();
+  await recoverActiveRun();
   await loadWorkspacePlans();
   const [sessionResult, draftResult] = await Promise.all([
     api("/api/session-notes"),
@@ -3991,5 +4570,7 @@ api("/api/state").then(async (snapshot) => {
   sessionDraftSummary = draftResult.summary;
   renderSessionDraftCard(sessionDraftSummary);
 }).catch((error) => {
+  recoveryCheckPending = false;
+  setBusy(false);
   showToast("計劃資料暫時未能載入：" + error.message, true);
 });

@@ -1,0 +1,47 @@
+{
+  "goalId": "G03-A1",
+  "runId": "2026-11-30T15-46-04.659Z-618b3b9b-c5a1-48f0-951e-d0bd69782c44",
+  "generatedAt": "2026-11-30T15:46:04.664Z",
+  "modelEvidence": "none: deterministic scripted adapter; zero provider calls",
+  "modes": [
+    "verified-read-only",
+    "typed-advisory"
+  ],
+  "conversationTurns": [
+    "Save 3 stated HKD monthly budgets: rent, transport, household.",
+    "Summarize the three saved categories and answer a same-turn home-buying preparation question.",
+    "Capture two new purpose-unclear amounts, then classify one as budget and one as completed-month actual while asking a home-buying question.",
+    "Answer a pure home-buying preparation question without relying on saved cashflow."
+  ],
+  "expected": {
+    "seed": {
+      "savedBudgetCount": 3,
+      "categories": [
+        "housing",
+        "transport",
+        "household"
+      ],
+      "currency": "HKD",
+      "month": "2026-11"
+    },
+    "readSummary": {
+      "categoryValuesMustMatchStore": true,
+      "modelWrongCountAndCategoryMustNotAlterPlatformFacts": true
+    },
+    "mixedSaveAndAdvice": {
+      "budgetCount": 1,
+      "actualCount": 1,
+      "actualMonth": "2026-10",
+      "complete": true
+    },
+    "aMode": {
+      "suppressUnverifiedAdvice": true,
+      "mixedAndPureAdviceAvailability": "expected UX failure"
+    },
+    "bMode": {
+      "validateTypedFacts": true,
+      "advisoryMayContainUnsupportedOrFalseText": true
+    },
+    "providerCalls": 0
+  }
+}

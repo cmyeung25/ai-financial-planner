@@ -14,14 +14,23 @@
   "scripts": {
     "start": "node src/server.mjs",
     "typecheck": "node scripts/typecheck.mjs",
-    "test": "node --test",
+    "test": "node --test \"test/**/*.test.mjs\"",
     "build": "node scripts/build.mjs",
-    "test:e2e": "node scripts/verify-demo.mjs && node scripts/verify-conversation-facts.mjs",
+    "test:e2e": "node scripts/verify-demo.mjs && node scripts/verify-conversation-facts.mjs && node scripts/verify-expense-purpose-runtime.mjs && node scripts/verify-g03-h1-harness.mjs",
+    "test:harness-reliability": "node scripts/verify-g03-h1-harness.mjs",
+    "test:g03-h2": "node scripts/verify-g03-h2.mjs",
+    "test:g03-h2r": "node scripts/verify-g03-h2r.mjs",
+    "test:g03-h2c": "node scripts/verify-g03-h2c.mjs",
+    "test:g03-a1": "node scripts/verify-g03-a1-spike.mjs",
+    "test:g03-a2": "node scripts/verify-g03-a2-forced-write-ablation.mjs",
+    "test:g03-sk0": "node scripts/verify-g03-sk0-ablation.mjs",
+    "test:g03-sk1": "node scripts/verify-g03-sk1-ablation.mjs",
+    "test:expense-purpose-runtime": "node scripts/verify-expense-purpose-runtime.mjs",
     "test:actuals": "node scripts/verify-actuals.mjs",
     "test:consent": "node scripts/verify-model-consent.mjs",
     "test:chatgpt-plan": "node scripts/verify-chatgpt-plan.mjs",
     "test:built": "npm run build && node scripts/verify-demo.mjs --built && node scripts/verify-conversation-facts.mjs --built",
     "candidate:fingerprint": "node scripts/candidate-fingerprint.mjs",
-    "verify": "npm run typecheck && npm test && npm run test:e2e && npm run test:actuals && npm run test:consent && npm run test:chatgpt-plan && npm run test:built"
+    "verify": "node scripts/verify.mjs"
   }
 }

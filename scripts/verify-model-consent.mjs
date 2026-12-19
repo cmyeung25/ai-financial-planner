@@ -97,7 +97,7 @@ const provider = createServer(async (request, response) => {
     choices: [{ message: { role: "assistant", content: "我已整理目前需要核對的每月資料，尚未保存。" } }]
   }));
 });
-const portlessPort = Number(process.env.NORTHSTAR_E2E_PORTLESS_PORT ?? "1377");
+const portlessPort = Number(process.env.NORTHSTAR_E2E_PORTLESS_PORT ?? "1457");
 const providerRouteName = "northstar-v4-consent-provider";
 const providerUrl = "http://127.0.0.1:" + portlessPort + "/v1/chat/completions";
 const providerHostHeader = providerRouteName + ".localhost:" + portlessPort;
@@ -189,6 +189,17 @@ try {
   assert.equal(blocked.response.status, 403, "API blocks AI runs before session consent");
   assert.equal(modelRequests.length, 0, "unconsented text never reaches the model endpoint");
 
+  const choices=await request(baseUrl+"/api/advisor/models",{headers:authHeaders});
+  assert.equal(choices.body.preferred,"local");
+  assert.equal(choices.body.options.length,1);
+  async function sendWithProfile(profile) {
+    return request(baseUrl+"/api/runs",{
+      method:"POST",headers:{...authHeaders,Origin:origin,"Content-Type":"application/json","X-Northstar-Model":profile},
+      body:JSON.stringify({action:"intent",text:"請整理搬屋後的每月收支"})
+    });
+  }
+  assert.equal((await sendWithProfile("unlisted")).response.status,400);
+  assert.equal(modelRequests.length,0);
   const grant = await post("/api/consent", token, origin, { granted: true });
   assert.equal(grant.response.status, 200);
   assert.equal(grant.body.granted, true);
@@ -218,7 +229,9 @@ try {
   assert.equal(modelRequests[1].tools.some((tool) => tool.function?.name === "canvas_present_intake_form"), false,
     "the form follow-up cannot replace the already-open form");
 
-  const candidateRun = await runOperation(token, origin, {
+  const beforeSubmit = await request(baseUrl + "/api/state", { headers: authHeaders });
+  assert.equal(beforeSubmit.body.plan.revisionNumber, 0, "opening the form does not write a plan revision");
+  const submissionRun = await runOperation(token, origin, {
     action: "submit-form",
     formId: "family-budget-v2",
     values: {
@@ -229,35 +242,27 @@ try {
       care_education: { amount: "12000", certainty: "estimate", effectiveMonth: "2026-10" }
     }
   });
-  assert.equal(candidateRun.result.status, "validated_pending_confirmation");
-  assert.ok(candidateRun.events.some((event) => event.type === "form-candidate"), "platform form validation publishes a Canvas review candidate");
-  const beforeConfirm = await request(baseUrl + "/api/state", { headers: authHeaders });
-  assert.equal(beforeConfirm.body.plan.revisionNumber, 0, "validated framework-run candidates are not persistent before user confirmation");
-  const candidate = candidateRun.result.candidate;
-  const confirmationRun = await runOperation(token, origin, {
-    action: "confirm-form",
-    candidateId: candidate.candidateId,
-    confirmationToken: candidate.confirmationToken
-  });
-  assert.equal(confirmationRun.result.receipt.status, "saved", "explicit confirmation commits the typed platform candidate locally");
+  assert.equal(submissionRun.result.receipt.status, "saved", "one deliberate form submission saves the typed platform data locally");
+  assert.equal(submissionRun.events.some((event) => event.type === "form-candidate"), false,
+    "one deliberate form submission does not create a second review step");
   assert.deepEqual(
-    confirmationRun.events.filter((event) => ["receipt", "analysis", "final"].includes(event.type)).map((event) => event.type),
+    submissionRun.events.filter((event) => ["receipt", "analysis", "final"].includes(event.type)).map((event) => event.type),
     ["receipt", "analysis", "final"],
-    "the confirmed harness-to-Canvas flow emits its save receipt, deterministic evidence, and final response"
+    "the one-submit harness-to-Canvas flow emits its save receipt, deterministic evidence, and final response"
   );
-  assert.equal(confirmationRun.result.evidence?.valueCents, "1900000", JSON.stringify({
-    result: confirmationRun.result,
-    events: confirmationRun.events.map(({ type, status, title, message, capabilityId }) => ({ type, status, title, message, capabilityId })),
+  assert.equal(submissionRun.result.evidence?.valueCents, "1900000", JSON.stringify({
+    result: submissionRun.result,
+    events: submissionRun.events.map(({ type, status, title, message, capabilityId }) => ({ type, status, title, message, capabilityId })),
     modelTurns: modelRequests.slice(2).map((entry) => ({
       choice: entry.tool_choice,
       toolNames: entry.tools.map((tool) => tool.function?.name),
       lastMessage: entry.messages.at(-1)?.content?.slice(0, 160)
     }))
   }));
-  assert.equal(confirmationRun.result.evidence?.calcPolicyId, "hk-monthly-cashflow-demo-0.1.0");
+  assert.equal(submissionRun.result.evidence?.calcPolicyId, "hk-monthly-cashflow-demo-0.1.0");
   const persisted = await request(baseUrl + "/api/state", { headers: authHeaders });
-  assert.equal(persisted.body.plan.revisionNumber, 1, "confirmed framework-run data is persisted as one local revision");
-  assert.equal(persisted.body.lastReceipt.revisionId, confirmationRun.result.receipt.revisionId);
+  assert.equal(persisted.body.plan.revisionNumber, 1, "one deliberate form submission persists one local revision");
+  assert.equal(persisted.body.lastReceipt.revisionId, submissionRun.result.receipt.revisionId);
   assert.equal(modelRequests.length, 4, "only the harness's analysis-tool selection adds another model cycle");
   assert.deepEqual(modelRequests[2].tools.map((tool) => tool.function?.name), ["finance_project_monthly_cashflow"],
     "the model receives only one deterministic finance capability after the confirmed write");
@@ -328,6 +333,13 @@ try {
     false,
     "withdrawal clears prior conversation context before any later consented run"
   );
+  await post("/api/consent",token,origin,{granted:false});
+  const picked = await sendWithProfile("local");
+  assert.equal(picked.response.status,202);
+  const final = await request(baseUrl+"/api/runs/"+picked.body.runId+"/events",{headers:authHeaders,rawText:true});
+  assert.equal(parseSse(final.body).at(-1).type,"result");
+  assert.equal(modelRequests[10].model,"consent-integration-synthetic-model");
+  assert.equal((await request(baseUrl+"/api/consent",{headers:authHeaders})).body.granted,false);
   process.stdout.write("Local model consent and Agents SDK → typed Canvas → local revision → deterministic analysis → read-only evidence and coverage checks passed.\n");
 } finally {
   if (provider.listening) await new Promise((resolve) => provider.close(resolve));

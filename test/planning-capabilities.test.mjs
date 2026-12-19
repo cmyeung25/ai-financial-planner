@@ -27,6 +27,13 @@ function context(runId, extra = {}) {
   return { planId: "plan-local-default", runId, ...extra };
 }
 
+function hongKongToday() {
+  const values = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(new Date()).filter((part) => part.type !== "literal").map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+}
+
 test("coverage reports holistic and Goal readiness as not assessed while no approved policy exists", async () => {
   await mkdir(temporaryRoot, { recursive: true });
   const directory = await mkdtemp(path.join(temporaryRoot, "coverage-no-approved-policy-"));
@@ -37,7 +44,7 @@ test("coverage reports holistic and Goal readiness as not assessed while no appr
     const initial = await catalog.execute("planning.get_coverage", {}, context("coverage-empty-policy-registry"));
     assert.equal(initial.result.analysisReadiness.resultAuthority, "data_requirement_coverage_only");
     assert.equal(initial.result.analysisReadiness.policyRegistryId, "northstar-financial-data-requirement-policies");
-    assert.equal(initial.result.analysisReadiness.policyRegistryVersion, "1.0.0");
+    assert.equal(initial.result.analysisReadiness.policyRegistryVersion, "1.1.0");
     assert.equal(initial.result.analysisReadiness.holisticReview.status, "not_assessed");
     assert.equal(initial.result.analysisReadiness.holisticReview.reasonCode, "no_approved_profile_readiness_policy");
     assert.equal(initial.result.financialProfile.completenessAssessment.status, "not_assessed");
@@ -148,7 +155,7 @@ test("Goal review history filters explicit links, limits summaries, and pages wi
   }
 });
 
-test("a goal-led review links multiple confirmed goals and a saved insufficient projection", async () => {
+test("a goal-led review links its goals and saved insufficient projection", async () => {
   await mkdir(temporaryRoot, { recursive: true });
   const directory = await mkdtemp(path.join(temporaryRoot, "review-goal-projection-"));
   const conversationId = "conversation-synthetic-planning-lifecycle";
@@ -189,31 +196,20 @@ test("a goal-led review links multiple confirmed goals and a saved insufficient 
     assert.equal(goalState.result.goalDiscoveryState, "goal_led");
     assert.equal(goalState.result.goals.length, 2);
 
-    const itemDraft = await catalog.execute("financial_items.prepare", {
+    const itemSave = await catalog.execute("financial_items.prepare", {
       kind: "asset", category: "deposit", label: "Synthetic reserve", currency: "HKD",
       liquidityClass: "immediate", investabilityClass: "unknown", encumbranceStatus: "unencumbered",
       securedByFinancialItemId: null
     }, context("asset-prepare"));
-    assert.equal(itemDraft.result.persisted, false);
-    await assert.rejects(catalog.execute("financial_items.confirm", {
-      draftId: itemDraft.result.candidate.draftId, confirmationToken: itemDraft.result.candidate.confirmationToken
-    }, context("asset-confirm-denied")), (error) => error instanceof CapabilityError && error.status === "invalid");
-    const itemSave = await catalog.execute("financial_items.confirm", {
-      draftId: itemDraft.result.candidate.draftId, confirmationToken: itemDraft.result.candidate.confirmationToken
-    }, context("asset-confirm", { userConfirmed: true }));
+    assert.equal(itemSave.result.type, "financial-item-save");
     const financialItem = itemSave.result.financialItem;
 
-    const observationDraft = await catalog.execute("balance_observations.prepare", {
+    const observationSave = await catalog.execute("balance_observations.prepare_batch", { observations: [{
       financialItemId: financialItem.financialItemId, amountMinor: "15000000", currency: "HKD",
-      asOfDate: "2026-10-31", precision: "rounded", certainty: "estimate", ownerId: "person-self",
-      payerId: null, observationKind: "reported", supersedesObservationId: null
-    }, context("balance-prepare"));
-    assert.equal(observationDraft.result.persisted, false);
-    const observationSave = await catalog.execute("balance_observations.confirm", {
-      draftId: observationDraft.result.candidate.draftId,
-      confirmationToken: observationDraft.result.candidate.confirmationToken
-    }, context("balance-confirm", { userConfirmed: true }));
-    const observation = observationSave.result.observation;
+      asOfDate: "2026-10-31", ownerId: "person-self", payerId: null
+    }] }, context("balance-prepare"));
+    assert.equal(observationSave.result.type, "balance-observation-batch-save");
+    const observation = observationSave.result.observations[0];
 
     const projectionDraft = await catalog.execute("projection.prepare", {
       variant: "portfolio", startMonth: "2026-10", endMonth: "2026-12",
@@ -764,7 +760,7 @@ test("Goal dependencies allow links between goals but reject cycles before savin
   }
 });
 
-test("generic financial facts require confirmation, supersede prior values, and retain history when retired", async () => {
+test("generic financial facts save directly, supersede prior values, and retain history when retired", async () => {
   await mkdir(temporaryRoot, { recursive: true });
   const directory = await mkdtemp(path.join(temporaryRoot, "generic-financial-facts-"));
   try {
@@ -772,29 +768,23 @@ test("generic financial facts require confirmation, supersede prior values, and 
     const catalog = makeCatalog(store, "conversation-synthetic-financial-facts");
     const input = (value) => ({
       fieldId: "annual_bonus_amount", subjectId: null, financialItemId: null, value,
-      unit: "minor_currency_unit", currency: "HKD", cadence: "yearly", certainty: "estimate",
+      unit: "minor_currency_unit", currency: "HKD", cadence: "yearly",
       temporalBasis: "user-stated-calendar-year", validFrom: "2026-01", validTo: null,
       ownerId: null, payerId: null
     });
 
-    const firstDraft = await catalog.execute("financial_facts.prepare", input("4800000"), context("fact-prepare-1"));
-    assert.equal(firstDraft.result.persisted, false);
-    assert.equal((await store.getSnapshot()).planning.financialFacts.length, 0);
-    const firstSaved = await catalog.execute("financial_facts.confirm", {
-      draftId: firstDraft.result.candidate.draftId,
-      confirmationToken: firstDraft.result.candidate.confirmationToken
-    }, context("fact-confirm-1", { userConfirmed: true }));
-    assert.equal(firstSaved.result.financialFact.status, "saved");
+    const firstSaved = await catalog.execute("financial_facts.prepare", input("4800000"), context("fact-save-1"));
+    assert.equal(firstSaved.result.type, "financial-fact-save");
+    assert.equal(firstSaved.result.fact.status, "saved");
+    assert.equal(firstSaved.result.fact.certainty, undefined);
+    assert.equal((await store.getSnapshot()).planning.financialFacts.length, 1);
 
-    const secondDraft = await catalog.execute("financial_facts.prepare", input("5200000"), context("fact-prepare-2"));
-    const secondSaved = await catalog.execute("financial_facts.confirm", {
-      draftId: secondDraft.result.candidate.draftId,
-      confirmationToken: secondDraft.result.candidate.confirmationToken
-    }, context("fact-confirm-2", { userConfirmed: true }));
-    assert.equal(secondSaved.result.financialFact.status, "saved");
+    const secondSaved = await catalog.execute("financial_facts.prepare", input("5200000"), context("fact-save-2"));
+    assert.equal(secondSaved.result.type, "financial-fact-save");
+    assert.equal(secondSaved.result.fact.status, "saved");
     let snapshot = await store.getSnapshot();
     assert.deepEqual(snapshot.planning.financialFacts.map((fact) => fact.status), ["superseded", "saved"]);
-    assert.deepEqual((await store.getActiveRevision()).financialFactIds, [secondSaved.result.financialFact.factId]);
+    assert.deepEqual((await store.getActiveRevision()).financialFactIds, [secondSaved.result.fact.factId]);
 
     const listed = await catalog.execute("financial_facts.list", {}, context("fact-list"));
     assert.equal(listed.result.facts.length, 1);
@@ -803,7 +793,7 @@ test("generic financial facts require confirmation, supersede prior values, and 
     assert.equal(listed.result.facts[0].freshnessStatus, "not_assessed");
 
     const retireDraft = await catalog.execute("financial_facts.prepare_retire", {
-      factId: secondSaved.result.financialFact.factId
+      factId: secondSaved.result.fact.factId
     }, context("fact-retire-prepare", { explicitUserAction: true }));
     assert.equal(retireDraft.result.persisted, false);
     const retired = await catalog.execute("financial_facts.confirm_retire", {
@@ -821,19 +811,19 @@ test("generic financial facts require confirmation, supersede prior values, and 
   }
 });
 
-test("a grouped financial fact intake is reviewed together and commits one atomic Plan revision", async () => {
+test("a grouped financial fact intake saves together in one atomic Plan revision", async () => {
   await mkdir(temporaryRoot, { recursive: true });
   const directory = await mkdtemp(path.join(temporaryRoot, "financial-fact-batch-"));
   try {
     const store = await createLocalStore(directory);
     const catalog = makeCatalog(store, "conversation-synthetic-fact-batch");
     const baseline = await store.getSnapshot();
-    const makeFact = (fieldId, value, certainty = "estimate") => ({
+    const makeFact = (fieldId, value) => ({
       fieldId, subjectId: null, financialItemId: null, value,
-      unit: value === null ? "unknown_amount" : "minor_currency_unit", currency: value === null ? null : "HKD", cadence: value === null ? null : "monthly", certainty,
+      unit: value === null ? "unknown_amount" : "minor_currency_unit", currency: value === null ? null : "HKD", cadence: value === null ? null : "monthly",
       temporalBasis: "user-stated-current-month", validFrom: null, validTo: null, ownerId: null, payerId: null
     });
-    const facts = [makeFact("monthly_giving", "250000"), makeFact("irregular_costs", null, "unknown")];
+    const facts = [makeFact("monthly_giving", "250000"), makeFact("irregular_costs", null)];
 
     await assert.rejects(catalog.execute("financial_facts.prepare_batch", {
       facts: [facts[0], { ...facts[0], value: "300000" }]
@@ -841,37 +831,21 @@ test("a grouped financial fact intake is reviewed together and commits one atomi
     assert.equal((await store.getSnapshot()).plan.revisionNumber, baseline.plan.revisionNumber,
       "a repeated field scope does not create a candidate or write");
 
-    const prepared = await catalog.execute("financial_facts.prepare_batch", { facts }, context("fact-batch-prepare"));
-    assert.equal(prepared.result.type, "financial-fact-batch-candidate");
-    assert.equal(prepared.result.persisted, false);
-    assert.equal(prepared.result.candidate.facts.length, 2);
-    assert.equal(prepared.result.candidate.facts[1].value, null,
+    const prepared = await catalog.execute("financial_facts.prepare_batch", { facts }, context("fact-batch-save"));
+    assert.equal(prepared.result.type, "financial-fact-batch-save");
+    assert.equal(prepared.result.facts.length, 2);
+    assert.equal(prepared.result.facts[1].value, null,
       "unknown remains explicit and is never converted to zero");
-    assert.equal((await store.getSnapshot()).planning.financialFacts.length, 0);
-
-    await assert.rejects(catalog.execute("financial_facts.confirm_batch", {
-      draftId: prepared.result.candidate.draftId,
-      confirmationToken: prepared.result.candidate.confirmationToken
-    }, context("fact-batch-no-confirmation")), (error) => error instanceof CapabilityError && error.status === "invalid");
-    const saved = await catalog.execute("financial_facts.confirm_batch", {
-      draftId: prepared.result.candidate.draftId,
-      confirmationToken: prepared.result.candidate.confirmationToken
-    }, context("fact-batch-confirm", { userConfirmed: true }));
-    assert.equal(saved.result.type, "financial-fact-batch-save");
-    assert.equal(saved.result.financialFacts.length, 2);
-    assert.ok(saved.result.financialFacts.every((fact) => fact.status === "saved"));
+    assert.ok(prepared.result.facts.every((fact) => fact.status === "saved"));
     const after = await store.getSnapshot();
     assert.equal(after.plan.revisionNumber, baseline.plan.revisionNumber + 1,
       "the related facts commit with a single Plan revision");
     assert.equal(after.planning.receipts.filter((receipt) => receipt.command === "confirm-financial-fact-batch").length, 2);
     assert.deepEqual((await store.getActiveRevision()).financialFactIds,
-      saved.result.financialFacts.map((fact) => fact.factId).sort());
-    const replayed = await catalog.execute("financial_facts.confirm_batch", {
-      draftId: prepared.result.candidate.draftId,
-      confirmationToken: prepared.result.candidate.confirmationToken
-    }, context("fact-batch-confirm-retry", { userConfirmed: true }));
+      prepared.result.facts.map((fact) => fact.factId).sort());
+    const replayed = await catalog.execute("financial_facts.prepare_batch", { facts }, context("fact-batch-save"));
     assert.equal(replayed.result.replayed, true);
-    assert.deepEqual(replayed.result.financialFacts.map((fact) => fact.factId), saved.result.financialFacts.map((fact) => fact.factId));
+    assert.deepEqual(replayed.result.facts.map((fact) => fact.factId), prepared.result.facts.map((fact) => fact.factId));
     assert.equal((await store.getSnapshot()).plan.revisionNumber, after.plan.revisionNumber,
       "a retried confirmation returns the original save without another Plan revision");
   } finally {
@@ -881,7 +855,263 @@ test("a grouped financial fact intake is reviewed together and commits one atomi
   }
 });
 
-test("FinancialItem and BalanceObservation batches require confirmation and commit atomically", async () => {
+test("as-is financial facts preserve amounts without guessing an unstated currency", async () => {
+  await mkdir(temporaryRoot, { recursive: true });
+  const directory = await mkdtemp(path.join(temporaryRoot, "as-is-currency-source-"));
+  const conversationId = "conversation-synthetic-as-is-currency-source";
+  try {
+    const store = await createLocalStore(directory);
+    const catalog = makeCatalog(store, conversationId);
+    const fact = (fieldId, value, currency, sourceExcerpt) => ({
+      fieldId, subjectId: null, financialItemId: null, value, unit: "currency_amount", currency,
+      cadence: "monthly", certainty: "confirmed", temporalBasis: "current-state", validFrom: null,
+      validTo: null, ownerId: null, payerId: null, sourceExcerpt
+    });
+    const source = "太太每月收入 42,000；本人每月收入 USD 31,000";
+    const saved = await catalog.execute("financial_facts.prepare_batch", { facts: [
+      fact("as_is_monthly_income_partner", "42000", "HKD", "太太每月收入 42,000"),
+      fact("as_is_monthly_income_self", "31000", "USD", "本人每月收入 USD 31,000")
+    ] }, context("as-is-currency-source-save", { currentUserText: source }));
+
+    assert.deepEqual(saved.result.facts.map(({ value, currency }) => ({ value, currency })), [
+      { value: "42000", currency: null },
+      { value: "31000", currency: "USD" }
+    ]);
+    const persisted = await store.getSnapshot();
+    assert.deepEqual(persisted.planning.financialFacts.map(({ value, currency }) => ({ value, currency })), [
+      { value: "42000", currency: null },
+      { value: "31000", currency: "USD" }
+    ]);
+  } finally {
+    const resolvedRoot = path.resolve(temporaryRoot) + path.sep;
+    const resolvedDirectory = path.resolve(directory);
+    if (resolvedDirectory.startsWith(resolvedRoot)) await rm(resolvedDirectory, { recursive: true, force: true });
+  }
+});
+
+test("as-is facts map explicit Chinese currency names per amount instead of asking or carrying currency across lines", async () => {
+  await mkdir(temporaryRoot, { recursive: true });
+  const directory = await mkdtemp(path.join(temporaryRoot, "as-is-chinese-currency-source-"));
+  try {
+    const store = await createLocalStore(directory);
+    const catalog = makeCatalog(store, "conversation-synthetic-as-is-chinese-currencies");
+    const source = "本人每月收入 52,000 美元；太太每月收入港幣 40,000。";
+    const fact = (fieldId, value, sourceExcerpt) => ({
+      fieldId, subjectId: null, financialItemId: null, value, unit: "currency_amount", currency: null,
+      cadence: "monthly", certainty: "confirmed", temporalBasis: "current-state", validFrom: null,
+      validTo: null, ownerId: null, payerId: null, sourceExcerpt
+    });
+    const saved = await catalog.execute("financial_facts.prepare_batch", { facts: [
+      fact("as_is_monthly_income_self", "52000", "本人每月收入 52,000 美元"),
+      fact("as_is_monthly_income_partner", "40000", "太太每月收入港幣 40,000")
+    ] }, context("as-is-chinese-currency-save", { currentUserText: source }));
+
+    assert.equal(saved.result.status, "ok");
+    assert.deepEqual(saved.result.facts.map(({ fieldId, value, currency }) => ({ fieldId, value, currency })), [
+      { fieldId: "as_is_monthly_income_self", value: "52000", currency: "USD" },
+      { fieldId: "as_is_monthly_income_partner", value: "40000", currency: "HKD" }
+    ]);
+    const persisted = (await store.getSnapshot()).planning.financialFacts;
+    assert.deepEqual(persisted.map(({ value, currency }) => ({ value, currency })), [
+      { value: "52000", currency: "USD" },
+      { value: "40000", currency: "HKD" }
+    ]);
+  } finally {
+    const resolvedRoot = path.resolve(temporaryRoot) + path.sep;
+    const resolvedDirectory = path.resolve(directory);
+    if (resolvedDirectory.startsWith(resolvedRoot)) await rm(resolvedDirectory, { recursive: true, force: true });
+  }
+});
+
+test("a specific currency clarification updates only the fact named by the prior question", async () => {
+  await mkdir(temporaryRoot, { recursive: true });
+  const directory = await mkdtemp(path.join(temporaryRoot, "as-is-specific-currency-clarification-"));
+  const conversationId = "conversation-synthetic-specific-currency-clarification";
+  try {
+    const store = await createLocalStore(directory);
+    const catalog = makeCatalog(store, conversationId);
+    const originalMessage = "本人每月收入是港幣 52,000，太太每月收入是美元 4,600；另外手頭現金有 380,000。";
+    const fact = (fieldId, value, currency, sourceExcerpt, cadence) => ({
+      fieldId, subjectId: null, financialItemId: null, value, unit: "currency_amount", currency,
+      cadence, certainty: "confirmed", temporalBasis: "current-state", validFrom: null,
+      validTo: null, ownerId: null, payerId: null, sourceExcerpt
+    });
+    await catalog.execute("financial_facts.prepare_batch", { facts: [
+      fact("as_is_monthly_income_self", "52000", "HKD", "本人每月收入是港幣 52,000", "monthly"),
+      fact("as_is_monthly_income_partner", "4600", "USD", "太太每月收入是美元 4,600", "monthly"),
+      fact("as_is_cash_on_hand", "380000", null, "手頭現金有 380,000", null)
+    ] }, context("specific-currency-initial-save", { currentUserText: originalMessage }));
+
+    const answer = "只有手頭現金 380000 是港幣；太太收入仍是美元 4600。";
+    const clarified = await catalog.execute("financial_facts.prepare_batch", { facts: [
+      fact("as_is_monthly_income_self", "52000", "HKD", "本人每月收入是港幣 52,000", "monthly"),
+      fact("as_is_monthly_income_partner", "4600", "USD", "太太每月收入是美元 4,600", "monthly")
+    ] }, context("specific-currency-cash-answer", {
+      currentUserText: answer,
+      history: [
+        { role: "user", content: originalMessage },
+        { role: "assistant", content: "已記錄本人每月收入：52,000 HKD；伴侶每月收入：4,600 USD；現有手頭現金：380,000。現有手頭現金的幣別未提供；這筆金額是港幣嗎？" },
+        { role: "user", content: answer }
+      ]
+    }));
+
+    assert.equal(clarified.result.status, "ok");
+    const savedFacts = (await store.getSnapshot()).planning.financialFacts.filter((saved) => saved.status === "saved");
+    assert.deepEqual(savedFacts.map(({ fieldId, value, currency }) => ({ fieldId, value, currency })), [
+      { fieldId: "as_is_monthly_income_self", value: "52000", currency: "HKD" },
+      { fieldId: "as_is_monthly_income_partner", value: "4600", currency: "USD" },
+      { fieldId: "as_is_cash_on_hand", value: "380000", currency: "HKD" }
+    ]);
+  } finally {
+    const resolvedRoot = path.resolve(temporaryRoot) + path.sep;
+    const resolvedDirectory = path.resolve(directory);
+    if (resolvedDirectory.startsWith(resolvedRoot)) await rm(resolvedDirectory, { recursive: true, force: true });
+  }
+});
+
+test("a specific currency answer repairs a bad single-fact source from the already saved amount", async () => {
+  await mkdir(temporaryRoot, { recursive: true });
+  const directory = await mkdtemp(path.join(temporaryRoot, "as-is-specific-currency-recovery-"));
+  const conversationId = "conversation-synthetic-specific-currency-recovery";
+  try {
+    const store = await createLocalStore(directory);
+    const catalog = makeCatalog(store, conversationId);
+    const originalMessage = "本人每月收入是港幣 52,000，太太每月收入是美元 4,600；另外手頭現金有 380,000。";
+    const saved = await catalog.execute("financial_facts.prepare_batch", { facts: [
+      { fieldId: "as_is_cash_on_hand", subjectId: null, financialItemId: null, value: "380000", unit: "currency_amount", currency: null,
+        cadence: null, certainty: "confirmed", temporalBasis: "current-state", validFrom: null, validTo: null,
+        ownerId: null, payerId: null, sourceExcerpt: "手頭現金有 380,000" }
+    ] }, context("specific-currency-recovery-initial", { currentUserText: originalMessage }));
+    assert.equal(saved.result.status, "ok");
+
+    const answer = "只有手頭現金 380,000 是港幣；太太收入仍是美元 4,600。";
+    const clarified = await catalog.execute("financial_facts.prepare", {
+      fieldId: "as_is_cash_on_hand", subjectId: null, financialItemId: null,
+      value: "380000", unit: "currency_amount", currency: null, cadence: null,
+      certainty: "confirmed", temporalBasis: "current-state", validFrom: null, validTo: null,
+      ownerId: null, payerId: null, sourceExcerpt: "這不是有效的原文片段",
+      currencyClarificationExcerpt: answer
+    }, context("specific-currency-recovery-answer", {
+      currentUserText: answer,
+      history: [
+        { role: "user", content: originalMessage },
+        { role: "assistant", content: "現有手頭現金的幣別未提供；這筆金額是港幣嗎？" },
+        { role: "user", content: answer }
+      ]
+    }));
+
+    assert.equal(clarified.result.type, "financial-fact-save");
+    assert.equal(clarified.result.fact.fieldId, "as_is_cash_on_hand");
+    assert.equal(clarified.result.fact.value, "380000");
+    assert.equal(clarified.result.fact.currency, "HKD");
+    const active = (await store.getSnapshot()).planning.financialFacts.filter((fact) => fact.status === "saved");
+    assert.deepEqual(active.map(({ value, currency }) => ({ value, currency })), [{ value: "380000", currency: "HKD" }]);
+  } finally {
+    const resolvedRoot = path.resolve(temporaryRoot) + path.sep;
+    const resolvedDirectory = path.resolve(directory);
+    if (resolvedDirectory.startsWith(resolvedRoot)) await rm(resolvedDirectory, { recursive: true, force: true });
+  }
+});
+
+test("single as-is cash fact derives one source-backed amount and clarification currency", async () => {
+  await mkdir(temporaryRoot, { recursive: true });
+  const directory = await mkdtemp(path.join(temporaryRoot, "as-is-single-currency-source-"));
+  const conversationId = "conversation-synthetic-as-is-single-currency-source";
+  try {
+    const store = await createLocalStore(directory);
+    const catalog = makeCatalog(store, conversationId);
+    const source = "手頭上有約245萬現金。";
+    const saved = await catalog.execute("financial_facts.prepare", {
+      fieldId: "as_is_cash_on_hand", subjectId: null, financialItemId: null,
+      value: "245000000", unit: "currency_amount", currency: "HKD", cadence: null,
+      certainty: "confirmed", temporalBasis: "current-state", validFrom: null, validTo: null,
+      ownerId: null, payerId: null, sourceExcerpt: "245萬"
+    }, context("as-is-single-currency-source-save", { currentUserText: source }));
+
+    assert.equal(saved.result.type, "financial-fact-save");
+    assert.equal(saved.result.fact.value, "2450000");
+    assert.equal(saved.result.fact.currency, null,
+      "the model's locale-based HKD guess must not block the source-backed cash amount");
+    const persisted = await store.getSnapshot();
+    assert.equal(persisted.planning.financialFacts.length, 1);
+    assert.equal(persisted.planning.financialFacts[0].value, "2450000");
+    assert.equal(persisted.planning.financialFacts[0].currency, null);
+
+    const clarified = await catalog.execute("financial_facts.prepare", {
+      fieldId: "as_is_cash_on_hand", subjectId: null, financialItemId: null,
+      value: "245000000", unit: "currency_amount", currency: "HKD", cadence: null,
+      certainty: "confirmed", temporalBasis: "current-state", validFrom: null, validTo: null,
+      ownerId: null, payerId: null, sourceExcerpt: "245萬"
+    }, context("as-is-single-currency-source-clarified", {
+      currentUserText: "是港幣。",
+      history: [
+        { role: "user", content: source },
+        { role: "assistant", content: "這筆金額是港幣嗎？" }
+      ]
+    }));
+    assert.equal(clarified.result.fact.value, "2450000");
+    assert.equal(clarified.result.fact.currency, "HKD",
+      "a brief explicit answer to the assistant's currency question updates the fact currency");
+    const afterClarification = await store.getSnapshot();
+    assert.equal(afterClarification.planning.financialFacts.filter((fact) => fact.status === "saved").length, 1);
+    assert.equal(afterClarification.planning.financialFacts.find((fact) => fact.status === "saved").currency, "HKD");
+
+    await assert.rejects(catalog.execute("financial_facts.prepare", {
+      fieldId: "as_is_cash_on_hand", subjectId: null, financialItemId: null,
+      value: "2450000", unit: "currency_amount", currency: null, cadence: null,
+      certainty: "confirmed", temporalBasis: "current-state", validFrom: null, validTo: null,
+      ownerId: null, payerId: null, sourceExcerpt: "245萬"
+    }, context("as-is-ambiguous-source-rejected", {
+      currentUserText: "手頭現金245萬及定期存款400萬"
+    })), /原句中核對/u,
+    "multiple amounts in an inseparable clause are not guessed or selected by position");
+  } finally {
+    const resolvedRoot = path.resolve(temporaryRoot) + path.sep;
+    const resolvedDirectory = path.resolve(directory);
+    if (resolvedDirectory.startsWith(resolvedRoot)) await rm(resolvedDirectory, { recursive: true, force: true });
+  }
+});
+
+test("single balance tools can save distinct items in the same run and replay each item safely", async () => {
+  await mkdir(temporaryRoot, { recursive: true });
+  const directory = await mkdtemp(path.join(temporaryRoot, "single-balance-tools-multi-item-"));
+  const conversationId = "conversation-synthetic-single-balance-tools";
+  try {
+    const store = await createLocalStore(directory);
+    const catalog = makeCatalog(store, conversationId);
+    const itemSave = await catalog.execute("financial_items.prepare_batch", { items: [
+      { kind: "asset", category: "deposit", label: "Synthetic savings", currency: "HKD",
+        liquidityClass: "unknown", investabilityClass: "unknown", encumbranceStatus: "unknown", securedByFinancialItemId: null },
+      { kind: "liability", category: "loan", label: "Synthetic loan", currency: "HKD",
+        liquidityClass: "not_applicable", investabilityClass: "not_applicable", encumbranceStatus: "unknown", securedByFinancialItemId: null }
+    ] }, context("single-balance-items"));
+    const observations = itemSave.result.financialItems.map((item, index) => ({
+      financialItemId: item.financialItemId,
+      amountMinor: index === 0 ? "30000000" : "50000000",
+      currency: "HKD", asOfDate: hongKongToday(), precision: "rounded", certainty: "estimate",
+      ownerId: null, payerId: null, observationKind: "reported", supersedesObservationId: null
+    }));
+
+    const first = await catalog.execute("balance_observations.prepare", observations[0], context("same-llm-run"));
+    const second = await catalog.execute("balance_observations.prepare", observations[1], context("same-llm-run"));
+    const replay = await catalog.execute("balance_observations.prepare", observations[0], context("same-llm-run"));
+
+    assert.equal(first.result.type, "balance-observation-save");
+    assert.equal(second.result.type, "balance-observation-save",
+      "a second distinct item in the same run must not conflict with the first save");
+    assert.equal(replay.result.observation.observationId, first.result.observation.observationId,
+      "replaying the same item and payload returns the original observation");
+    const saved = await store.getSnapshot();
+    assert.equal(saved.planning.balanceObservations.length, 2);
+    assert.equal(saved.planning.receipts.filter(({ command }) => command === "record-balance-observation").length, 2);
+  } finally {
+    const resolvedRoot = path.resolve(temporaryRoot) + path.sep;
+    const resolvedDirectory = path.resolve(directory);
+    if (resolvedDirectory.startsWith(resolvedRoot)) await rm(resolvedDirectory, { recursive: true, force: true });
+  }
+});
+
+test("FinancialItem and BalanceObservation batches save directly and commit atomically", async () => {
   await mkdir(temporaryRoot, { recursive: true });
   const directory = await mkdtemp(path.join(temporaryRoot, "financial-record-batches-"));
   const conversationId = "conversation-synthetic-financial-record-batches";
@@ -898,21 +1128,7 @@ test("FinancialItem and BalanceObservation batches require confirmation and comm
       item("liability", "credit_card", "Synthetic card balance", "not_applicable", "not_applicable", "not_applicable")
     ];
 
-    const itemCandidate = await catalog.execute("financial_items.prepare_batch", { items: itemInputs }, context("item-batch-prepare"));
-    assert.equal(itemCandidate.result.type, "financial-item-batch-candidate");
-    assert.equal(itemCandidate.result.persisted, false);
-    assert.equal(itemCandidate.result.candidate.items.length, 2);
-    assert.equal((await store.getSnapshot()).planning.financialItems.length, 0,
-      "batch preparation keeps every item session-only");
-    await assert.rejects(catalog.execute("financial_items.confirm_batch", {
-      draftId: itemCandidate.result.candidate.draftId,
-      confirmationToken: itemCandidate.result.candidate.confirmationToken
-    }, context("item-batch-confirm-denied")), (error) => error instanceof CapabilityError && error.status === "invalid");
-
-    const itemSaved = await catalog.execute("financial_items.confirm_batch", {
-      draftId: itemCandidate.result.candidate.draftId,
-      confirmationToken: itemCandidate.result.candidate.confirmationToken
-    }, context("item-batch-confirm", { userConfirmed: true }));
+    const itemSaved = await catalog.execute("financial_items.prepare_batch", { items: itemInputs }, context("item-batch-save"));
     assert.equal(itemSaved.result.type, "financial-item-batch-save");
     assert.equal(itemSaved.result.financialItems.length, 2);
     assert.equal(itemSaved.result.financialItemRevisions.length, 2);
@@ -924,10 +1140,7 @@ test("FinancialItem and BalanceObservation batches require confirmation and comm
     assert.deepEqual(new Set((await store.getActiveRevision()).financialItemRevisionRefs.map(({ financialItemRevisionId }) => financialItemRevisionId)),
       new Set(itemSaved.result.financialItemRevisions.map(({ financialItemRevisionId }) => financialItemRevisionId)));
     assert.equal(afterItems.planning.receipts.filter(({ command }) => command === "confirm-financial-item-batch").length, 2);
-    const itemReplay = await catalog.execute("financial_items.confirm_batch", {
-      draftId: itemCandidate.result.candidate.draftId,
-      confirmationToken: itemCandidate.result.candidate.confirmationToken
-    }, context("item-batch-confirm-retry", { userConfirmed: true }));
+    const itemReplay = await catalog.execute("financial_items.prepare_batch", { items: itemInputs }, context("item-batch-save"));
     assert.equal(itemReplay.result.replayed, true);
     assert.deepEqual(itemReplay.result.financialItems.map(({ financialItemId }) => financialItemId),
       itemSaved.result.financialItems.map(({ financialItemId }) => financialItemId));
@@ -935,35 +1148,17 @@ test("FinancialItem and BalanceObservation batches require confirmation and comm
       "a retried item batch does not create another Plan revision");
 
     const makeObservation = (financialItemId, amountMinor) => ({
-      financialItemId, amountMinor, currency: "HKD", asOfDate: "2026-10-31", precision: "rounded",
-      certainty: "estimate", ownerId: "person-self", payerId: null
+      financialItemId, amountMinor, currency: "HKD", asOfDate: "2026-10-31", ownerId: "person-self", payerId: null
     });
     const observationInputs = itemSaved.result.financialItems.map((savedItem, index) => makeObservation(savedItem.financialItemId, String(245000 + index * 10000)));
+    observationInputs[0].asOfDate = null;
     await assert.rejects(catalog.execute("balance_observations.prepare_batch", {
       observations: [observationInputs[0], observationInputs[0]]
     }, context("observation-batch-duplicate-item")), (error) => error instanceof CapabilityError && error.status === "invalid");
     assert.equal((await store.getSnapshot()).planning.balanceObservations.length, 0,
       "duplicate item scopes reject the entire candidate");
 
-    const observationCandidate = await catalog.execute("balance_observations.prepare_batch", {
-      observations: observationInputs
-    }, context("observation-batch-prepare"));
-    assert.equal(observationCandidate.result.type, "balance-observation-batch-candidate");
-    assert.equal(observationCandidate.result.persisted, false);
-    assert.equal(observationCandidate.result.candidate.observations.length, 2);
-    assert.ok(observationCandidate.result.candidate.observations.every(({ observation }) =>
-      observation.observationKind === "reported" && observation.supersedesObservationId === null));
-    assert.equal((await store.getSnapshot()).planning.balanceObservations.length, 0,
-      "balance candidates are not written before confirmation");
-    await assert.rejects(catalog.execute("balance_observations.confirm_batch", {
-      draftId: observationCandidate.result.candidate.draftId,
-      confirmationToken: observationCandidate.result.candidate.confirmationToken
-    }, context("observation-batch-confirm-denied")), (error) => error instanceof CapabilityError && error.status === "invalid");
-
-    const observationsSaved = await catalog.execute("balance_observations.confirm_batch", {
-      draftId: observationCandidate.result.candidate.draftId,
-      confirmationToken: observationCandidate.result.candidate.confirmationToken
-    }, context("observation-batch-confirm", { userConfirmed: true }));
+    const observationsSaved = await catalog.execute("balance_observations.prepare_batch", { observations: observationInputs }, context("observation-batch-save"));
     assert.equal(observationsSaved.result.type, "balance-observation-batch-save");
     assert.equal(observationsSaved.result.observations.length, 2);
     assert.equal(observationsSaved.result.receipts.length, 2);
@@ -974,38 +1169,19 @@ test("FinancialItem and BalanceObservation batches require confirmation and comm
     assert.ok(observationsSaved.result.observations.every((observation, index) =>
       observation.financialItemId === observationInputs[index].financialItemId &&
       observation.amountMinor === observationInputs[index].amountMinor && observation.sourceRef === conversationId));
+    assert.equal(observationsSaved.result.observations[0].asOfDate, hongKongToday(),
+      "a null date on a present-tense current balance is stamped with today's Hong Kong date by the platform");
+    assert.equal(observationsSaved.result.observations[1].asOfDate, "2026-10-31",
+      "an explicitly stated historical balance date is preserved exactly");
     assert.equal(afterObservations.planning.receipts.filter(({ command }) => command === "record-balance-observation-batch").length, 2);
-    const replayed = await catalog.execute("balance_observations.confirm_batch", {
-      draftId: observationCandidate.result.candidate.draftId,
-      confirmationToken: observationCandidate.result.candidate.confirmationToken
-    }, context("observation-batch-confirm-retry", { userConfirmed: true }));
+    assert.ok(observationsSaved.result.observations.every((item) => !Object.hasOwn(item, "certainty") && !Object.hasOwn(item, "precision")));
+    const replayed = await catalog.execute("balance_observations.prepare_batch", { observations: observationInputs }, context("observation-batch-save"));
     assert.equal(replayed.result.replayed, true);
     assert.deepEqual(replayed.result.observations.map(({ observationId }) => observationId),
       observationsSaved.result.observations.map(({ observationId }) => observationId));
     assert.equal((await store.getSnapshot()).plan.revisionNumber, afterObservations.plan.revisionNumber,
       "a retried batch does not create another Plan revision");
 
-    const staleCandidate = await catalog.execute("balance_observations.prepare_batch", {
-      observations: observationInputs.map((observation) => ({ ...observation, asOfDate: "2026-11-19" }))
-    }, context("observation-batch-stale-prepare"));
-    const extraItem = await catalog.execute("financial_items.prepare_batch", {
-      items: [item("asset", "investment", "Synthetic investment", "unknown", "unknown", "unknown")]
-    }, context("concurrent-item-batch-prepare"));
-    await catalog.execute("financial_items.confirm_batch", {
-      draftId: extraItem.result.candidate.draftId,
-      confirmationToken: extraItem.result.candidate.confirmationToken
-    }, context("concurrent-item-batch-confirm", { userConfirmed: true }));
-    const afterConcurrentWrite = await store.getSnapshot();
-    await assert.rejects(catalog.execute("balance_observations.confirm_batch", {
-      draftId: staleCandidate.result.candidate.draftId,
-      confirmationToken: staleCandidate.result.candidate.confirmationToken
-    }, context("observation-batch-stale-confirm", { userConfirmed: true })),
-    (error) => error instanceof CapabilityError && error.status === "conflict");
-    const afterConflict = await store.getSnapshot();
-    assert.equal(afterConflict.plan.revisionNumber, afterConcurrentWrite.plan.revisionNumber,
-      "a stale batch adds no extra Plan revision");
-    assert.equal(afterConflict.planning.balanceObservations.length, 2,
-      "a stale batch writes none of its observations");
   } finally {
     const resolvedRoot = path.resolve(temporaryRoot) + path.sep;
     const resolvedDirectory = path.resolve(directory);

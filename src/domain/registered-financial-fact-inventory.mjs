@@ -2,7 +2,7 @@ import { z } from "zod";
 import { assessDeclaredValidityPeriod } from "./financial-data-validity.mjs";
 import { FINANCIAL_FIELD_DICTIONARIES } from "./financial-field-dictionary.mjs";
 
-export const REGISTERED_FINANCIAL_FACT_FIELD_INVENTORY_SCHEMA_VERSION = "1.0.0";
+export const REGISTERED_FINANCIAL_FACT_FIELD_INVENTORY_SCHEMA_VERSION = "1.1.0";
 
 const nonNegativeCount = z.number().int().nonnegative();
 const countRecord = z.object({
@@ -11,13 +11,6 @@ const countRecord = z.object({
   not_yet_valid: nonNegativeCount,
   no_declared_period: nonNegativeCount
 }).strict();
-const certaintyRecord = z.object({
-  confirmed: nonNegativeCount,
-  estimate: nonNegativeCount,
-  assumption: nonNegativeCount,
-  unknown: nonNegativeCount
-}).strict();
-
 export const REGISTERED_FINANCIAL_FACT_FIELD_SCHEMA = z.object({
   fieldId: z.string().min(1).max(160).regex(/^[a-z0-9][a-z0-9._-]*$/u),
   label: z.string().min(1).max(120),
@@ -33,24 +26,21 @@ export const REGISTERED_FINANCIAL_FACT_FIELD_SCHEMA = z.object({
   cadence: z.string().min(1).max(80).regex(/^[a-z][a-z0-9_]*$/u),
   dataState: z.enum(["recorded", "explicitly_unknown", "mixed", "not_recorded", "scenario_only"]),
   savedFactCount: nonNegativeCount,
-  certaintyCounts: certaintyRecord,
   declaredValidityCounts: countRecord,
   recordCollection: z.literal("planning.financialFacts"),
   calculationStatus: z.literal("not_mapped")
 }).strict().superRefine((field, context) => {
-  const certaintyCount = Object.values(field.certaintyCounts).reduce((sum, count) => sum + count, 0);
   const validityCount = Object.values(field.declaredValidityCounts).reduce((sum, count) => sum + count, 0);
-  if (certaintyCount !== field.savedFactCount || validityCount !== field.savedFactCount) {
-    context.addIssue({ code: "custom", message: "certainty and declared validity counts must match savedFactCount" });
+  if (validityCount !== field.savedFactCount) {
+    context.addIssue({ code: "custom", message: "declared validity counts must match savedFactCount" });
   }
-  const unknownCount = field.certaintyCounts.unknown;
   if (field.dataState === "not_recorded" && field.savedFactCount !== 0 ||
-      field.dataState === "explicitly_unknown" && (field.savedFactCount < 1 || unknownCount !== field.savedFactCount) ||
-      field.dataState === "recorded" && (field.savedFactCount < 1 || unknownCount !== 0) ||
-      field.dataState === "mixed" && (unknownCount < 1 || unknownCount >= field.savedFactCount) ||
+      field.dataState === "explicitly_unknown" && field.savedFactCount < 1 ||
+      field.dataState === "recorded" && field.savedFactCount < 1 ||
+      field.dataState === "mixed" && field.savedFactCount < 2 ||
       field.dataState === "scenario_only" && field.temporalRole !== "scenario_input" ||
       field.dataState !== "scenario_only" && field.temporalRole === "scenario_input") {
-    context.addIssue({ code: "custom", path: ["dataState"], message: "dataState must agree with saved certainty counts and temporal role" });
+    context.addIssue({ code: "custom", path: ["dataState"], message: "dataState must agree with saved value presence and temporal role" });
   }
 });
 
@@ -72,14 +62,12 @@ export function buildRegisteredFinancialFactFieldInventory(financialFacts, asOfD
   const savedFacts = financialFacts.filter((fact) => fact.status === "saved");
   const fields = FINANCIAL_FIELD_DICTIONARIES.flatMap((dictionary) => dictionary.fields.map((definition) => {
     const facts = savedFacts.filter((fact) => fact.fieldId === definition.fieldId);
-    const certaintyCounts = { confirmed: 0, estimate: 0, assumption: 0, unknown: 0 };
     const declaredValidityCounts = { within_declared_period: 0, expired: 0, not_yet_valid: 0, no_declared_period: 0 };
     for (const fact of facts) {
-      certaintyCounts[fact.certainty] += 1;
       declaredValidityCounts[assessDeclaredValidityPeriod(fact, asOfDate)] += 1;
     }
     const scenarioOnly = definition.temporalRole === "scenario_input";
-    const unknownCount = certaintyCounts.unknown;
+    const unknownCount = facts.filter((fact) => fact.value === null).length;
     const dataState = scenarioOnly ? "scenario_only" : facts.length === 0 ? "not_recorded" :
       unknownCount === facts.length ? "explicitly_unknown" : unknownCount > 0 ? "mixed" : "recorded";
     return {
@@ -97,7 +85,6 @@ export function buildRegisteredFinancialFactFieldInventory(financialFacts, asOfD
       cadence: definition.cadence,
       dataState,
       savedFactCount: facts.length,
-      certaintyCounts,
       declaredValidityCounts,
       recordCollection: "planning.financialFacts",
       calculationStatus: "not_mapped"

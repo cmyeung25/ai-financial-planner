@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://northstar.local/schemas/analysis-requirement-policy-1.0.0.schema.json",
+  "$id": "https://northstar.local/schemas/analysis-requirement-policy-1.1.0.schema.json",
   "title": "North Star Financial Data Requirement Policy",
   "description": "Platform-managed policy for checking whether saved FinancialFacts, FinancialItems, and BalanceObservations cover either a holistic review or a Goal category. This does not authorize calculations or recommendations. No policy instances are currently approved or active.",
   "type": "object",
@@ -115,7 +115,7 @@
     "Requirement": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["requirementId", "label", "requiredness", "minimumCount", "dataKind", "selector", "acceptedCertainty", "acceptedValidityStatuses"],
+      "required": ["requirementId", "label", "requiredness", "minimumCount", "dataKind", "selector", "acceptedValidityStatuses"],
       "properties": {
         "requirementId": { "$ref": "#/$defs/Id" },
         "label": { "type": "string", "minLength": 1, "maxLength": 120 },
@@ -129,11 +129,6 @@
             { "$ref": "#/$defs/BalanceObservationSelector" }
           ]
         },
-        "acceptedCertainty": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": { "type": "string", "enum": ["confirmed", "estimate", "assumption"] }
-        },
         "acceptedValidityStatuses": {
           "type": "array",
           "uniqueItems": true,
@@ -146,7 +141,6 @@
           "then": {
             "properties": {
               "selector": { "$ref": "#/$defs/FinancialFactSelector" },
-              "acceptedCertainty": { "minItems": 1 },
               "acceptedValidityStatuses": { "minItems": 1 }
             }
           }
@@ -156,7 +150,6 @@
           "then": {
             "properties": {
               "selector": { "$ref": "#/$defs/FinancialItemSelector" },
-              "acceptedCertainty": { "maxItems": 0 },
               "acceptedValidityStatuses": { "maxItems": 0 }
             }
           }
@@ -166,7 +159,6 @@
           "then": {
             "properties": {
               "selector": { "$ref": "#/$defs/BalanceObservationSelector" },
-              "acceptedCertainty": { "minItems": 1 },
               "acceptedValidityStatuses": { "maxItems": 0 }
             }
           }

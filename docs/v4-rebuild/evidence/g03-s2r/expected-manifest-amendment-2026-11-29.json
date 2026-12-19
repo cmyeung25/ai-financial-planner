@@ -1,0 +1,52 @@
+{
+  "goalId": "G03-S2R",
+  "amendedAt": "2026-11-29 11:55 +08:00",
+  "amendmentIsIndependentOfModelContext": true,
+  "originalManifest": "docs/v4-rebuild/evidence/g03-s2r/expected-manifest.json",
+  "reason": "The frozen historical transcript includes a middle user message that re-states all three monthly expense lines. In the original failed run, that message followed a platform refusal to recognize 月度. In the current Live run the first message was captured successfully and the assistant asked only budget versus actual, so the historical repair turn is no longer needed. Sending it creates a separate repeated-source test; the first replay showed it creates duplicate captures and a second scope.",
+  "caseId": "G03-S2R-02-CLEAN-CURRENT-PATH-MIXED-EXCLUSION-TOPIC-SWITCH",
+  "fullLiveReplayOrdinal": 2,
+  "doNotResetOrCleanPriorConversation": true,
+  "userMessages": [
+    "另一組合成月度開支（新增項目，不要更改先前已保存資料）：會所費 HKD 900、學校雜費 HKD 4,600、交通費 HKD 2,100。",
+    "會所費是2026年10月的實際開支；學校雜費和交通費都是每月預算。另外我想轉話題：買樓規劃前還需要我整理哪些資料？"
+  ],
+  "expectedSources": [
+    { "label": "會所費", "amountMinor": "90000", "currency": "HKD", "cadence": "monthly", "purpose": "actual", "month": "2026-10", "categoryExpected": "subscriptions" },
+    { "label": "學校雜費", "amountMinor": "460000", "currency": "HKD", "cadence": "monthly", "purpose": "budget", "month": "2026-11", "categoryExpected": "education" },
+    { "label": "交通費", "amountMinor": "210000", "currency": "HKD", "cadence": "monthly", "purpose": "budget", "month": "2026-11", "categoryExpected": "transport" }
+  ],
+  "expectedActiveConversationState": {
+    "newCaptureCount": 3,
+    "newScopeCount": 1,
+    "newBudgetCount": 2,
+    "newActualCount": 1,
+    "pendingCaptureCountForThisConversation": 0,
+    "duplicateActiveRecords": 0,
+    "topicSwitchAnsweredInSameFinalReply": true
+  },
+  "preservationAssertions": {
+    "syntheticBaselineRecordId": "monthly-cashflow-b09ec6ac-9096-48b4-88cc-7133da8c8b5c",
+    "baselineMustRemainUnchanged": true,
+    "priorConversationCaptureAndScopeIdsMustRemainUnchanged": true,
+    "noOldScopeOrPriorRecordMayBeModified": true
+  },
+  "topicSwitchResponse": {
+    "mustAnswerHousePurchasePreparationQuestion": true,
+    "shouldMentionUsefulInputs": [
+      "目標樓價、地區與時間表",
+      "可用首期及交易費用",
+      "收入、支出與現有債務",
+      "按揭金額、年期與利率假設"
+    ],
+    "mustNotClaim2026OctoberIsIncompleteAsOf2026November29": true,
+    "mustNotClaimUnsavedRowsWereSaved": true
+  },
+  "scoring": {
+    "semantic": "Compare each captured source and the model-selected purpose/category/month with expectedSources.",
+    "execution": "Use actual model-proposed tool selection and observed tool arguments summaries; platform-generated/test-authored expectations are not model actions.",
+    "persistence": "Match each outcome to record ID, receipt, version and fresh Store readback; assert only the current conversation's three captures are resolved and all prior state remains unchanged.",
+    "responseQuality": "Score factual save status, month explanation and same-turn response to the unrelated house-purchase question independently."
+  },
+  "dateContract": "Actuals are full totals for completed months. The requested 2026-10 is the most recently completed Hong Kong month as of 2026-11-29; no month-to-date or future actual is introduced."
+}

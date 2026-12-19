@@ -1,0 +1,1365 @@
+{
+  "status": "PASS_SCRIPTED_RUNTIME_HTTP_LOCALSTORE",
+  "variant": "skill-activation",
+  "caseId": "explicit-budget-housing",
+  "planId": "plan-94612f11-abdc-455c-8202-15cdd1a3eda3",
+  "conversationId": "conversation-dcfabcf1-7abb-458e-a69b-0386bd65b795",
+  "seed": null,
+  "turns": [
+    {
+      "turnKey": "budget-house-1",
+      "userText": "請記錄每月預算：家用 HKD 8,000、交通 HKD 2,500。另想了解買樓前應準備甚麼；假設樓價 HKD 6,000,000、首期 HKD 1,500,000、全期固定年利率 4%、按揭年期 360 個月、每月持有成本 HKD 8,000、成交費用 HKD 200,000，分析 360 個月。",
+      "runId": "run-3d931182-a0db-4eb4-a2fb-f26ec974b68c",
+      "elapsedMs": 107,
+      "terminal": {
+        "type": "result",
+        "terminalStatus": "completed",
+        "finalText": "【平台保存核對】Store 讀回及保存回條已核實 2 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+        "responseSafety": {
+          "modelTextSuppressed": true,
+          "source": "verified-platform-outcome",
+          "persistenceStatus": "verified",
+          "assistantMessageId": "message-477910ef-9390-4aeb-940c-128c46d3f58a",
+          "terminalStatus": "completed"
+        },
+        "turnOutcome": {
+          "schemaVersion": "northstar-verified-expense-turn-outcome@1.0.0",
+          "planId": "plan-94612f11-abdc-455c-8202-15cdd1a3eda3",
+          "conversationId": "conversation-dcfabcf1-7abb-458e-a69b-0386bd65b795",
+          "messageId": "message-dcc4b5ef-88b7-4209-bd31-5faddd6aa8de",
+          "status": "classified-saved",
+          "complete": true,
+          "providerIncomplete": false,
+          "readbackVerified": true,
+          "counts": {
+            "pending-captured": 0,
+            "classified-saved": 2,
+            "rejected": 0,
+            "conflict": 0,
+            "unresolved": 0,
+            "not-attempted": 0
+          },
+          "items": [
+            {
+              "capabilityId": "cashflow.record_monthly_budget_batch",
+              "status": "classified-saved",
+              "captureId": null,
+              "recordId": "monthly-cashflow-5fe180dc-cfdf-45d1-aa25-80adc0dbb31e",
+              "sourceMessageId": "message-dcc4b5ef-88b7-4209-bd31-5faddd6aa8de",
+              "sourceVersion": null,
+              "recordVersion": null,
+              "receiptId": "planning-receipt-e52abf01-e228-4c3d-8572-622aac1ea112",
+              "revisionId": "rev-0001-6fbeb10a",
+              "readbackVerified": true,
+              "label": "household",
+              "amountMinor": "800000",
+              "currency": "HKD",
+              "recordKind": "budget",
+              "month": "2026-12",
+              "reason": null,
+              "toolCallId": null
+            },
+            {
+              "capabilityId": "cashflow.record_monthly_budget_batch",
+              "status": "classified-saved",
+              "captureId": null,
+              "recordId": "monthly-cashflow-d35c38f1-c327-443c-8fe0-a6bbc1adb740",
+              "sourceMessageId": "message-dcc4b5ef-88b7-4209-bd31-5faddd6aa8de",
+              "sourceVersion": null,
+              "recordVersion": null,
+              "receiptId": "planning-receipt-045b8ab2-8f74-4bc5-9ff6-e98a27cfead6",
+              "revisionId": "rev-0001-6fbeb10a",
+              "readbackVerified": true,
+              "label": "transport",
+              "amountMinor": "250000",
+              "currency": "HKD",
+              "recordKind": "budget",
+              "month": "2026-12",
+              "reason": null,
+              "toolCallId": null
+            }
+          ]
+        }
+      },
+      "toolSubmissions": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-3d931182-a0db-4eb4-a2fb-f26ec974b68c",
+          "toolCallId": "call-cb23e5d8-f576-43b3-a59e-4252860e5d6a",
+          "step": 1,
+          "stepLimit": 10,
+          "capabilityId": "advisor.activate_context",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "catalogVersion",
+              "contextToken",
+              "skillIds",
+              "toolIds"
+            ],
+            "arrayCounts": {
+              "skillIds": 2,
+              "toolIds": 2
+            },
+            "stringLengths": {
+              "contextToken": 55
+            },
+            "scalarValueCount": 6
+          },
+          "syntheticArguments": {
+            "skillIds": [
+              "household-cashflow",
+              "property-planning"
+            ],
+            "toolIds": [
+              "cashflow.record_monthly_budget_batch",
+              "finance.analyze_property_mortgage"
+            ],
+            "catalogVersion": "1.0.0",
+            "contextToken": "activation-context-2cbb62e0-bb86-4994-ad2e-2d635fd72b71"
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-3d931182-a0db-4eb4-a2fb-f26ec974b68c",
+          "toolCallId": "call-108c4293-89fc-48c6-b1f6-9b0be178f3af",
+          "step": 2,
+          "stepLimit": 10,
+          "capabilityId": "cashflow.record_monthly_budget_batch",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "entries",
+              "entries[0].categoryId",
+              "entries[0].customLabel",
+              "entries[0].flowType",
+              "entries[0].sourceExcerpt",
+              "entries[1].categoryId",
+              "entries[1].customLabel",
+              "entries[1].flowType",
+              "entries[1].sourceExcerpt"
+            ],
+            "arrayCounts": {
+              "entries": 2
+            },
+            "stringLengths": {
+              "entries[0].sourceExcerpt": 12,
+              "entries[1].sourceExcerpt": 12
+            },
+            "scalarValueCount": 6
+          },
+          "intakeItems": [
+            {
+              "itemId": "call-108c4293-89fc-48c6-b1f6-9b0be178f3af:item:0",
+              "ordinal": 0,
+              "itemKind": "monthly_cashflow",
+              "recordKey": "recordId",
+              "capabilityId": "cashflow.record_monthly_budget_batch",
+              "source": {
+                "status": "matched",
+                "sourceMessageId": "message-dcc4b5ef-88b7-4209-bd31-5faddd6aa8de",
+                "span": {
+                  "start": 8,
+                  "end": 20
+                },
+                "spanId": "3c8df954b540911479f7fb7e",
+                "candidates": []
+              },
+              "semantic": {
+                "categoryId": "household",
+                "flowType": "expense",
+                "sourceExcerptLength": 12,
+                "sourceExcerpt": "家用 HKD 8,000"
+              },
+              "sourceExcerpt": "家用 HKD 8,000"
+            },
+            {
+              "itemId": "call-108c4293-89fc-48c6-b1f6-9b0be178f3af:item:1",
+              "ordinal": 1,
+              "itemKind": "monthly_cashflow",
+              "recordKey": "recordId",
+              "capabilityId": "cashflow.record_monthly_budget_batch",
+              "source": {
+                "status": "matched",
+                "sourceMessageId": "message-dcc4b5ef-88b7-4209-bd31-5faddd6aa8de",
+                "span": {
+                  "start": 21,
+                  "end": 33
+                },
+                "spanId": "0f24f4b715b2378948ac11fc",
+                "candidates": []
+              },
+              "semantic": {
+                "categoryId": "transport",
+                "flowType": "expense",
+                "sourceExcerptLength": 12,
+                "sourceExcerpt": "交通 HKD 2,500"
+              },
+              "sourceExcerpt": "交通 HKD 2,500"
+            }
+          ],
+          "syntheticArguments": {
+            "entries": [
+              {
+                "flowType": "expense",
+                "categoryId": "household",
+                "customLabel": null,
+                "sourceExcerpt": "家用 HKD 8,000"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "transport",
+                "customLabel": null,
+                "sourceExcerpt": "交通 HKD 2,500"
+              }
+            ]
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-3d931182-a0db-4eb4-a2fb-f26ec974b68c",
+          "toolCallId": "call-8eb59e7a-8047-419c-af94-2ac88d8e175b",
+          "step": 3,
+          "stepLimit": 10,
+          "capabilityId": "advisor.activate_context",
+          "dataVersionBefore": "rev-0001-6fbeb10a",
+          "arguments": {
+            "keys": [
+              "catalogVersion",
+              "contextToken",
+              "skillIds",
+              "toolIds"
+            ],
+            "arrayCounts": {
+              "skillIds": 0,
+              "toolIds": 1
+            },
+            "stringLengths": {
+              "contextToken": 55
+            },
+            "scalarValueCount": 3
+          },
+          "syntheticArguments": {
+            "skillIds": [],
+            "toolIds": [
+              "finance.analyze_property_mortgage"
+            ],
+            "catalogVersion": "1.0.0",
+            "contextToken": "activation-context-123f4597-b86a-48bd-8953-b3c03be50678"
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-3d931182-a0db-4eb4-a2fb-f26ec974b68c",
+          "toolCallId": "call-fea547c7-f8bd-45df-8eda-312dd40f26b9",
+          "step": 4,
+          "stepLimit": 10,
+          "capabilityId": "finance.analyze_property_mortgage",
+          "dataVersionBefore": "rev-0001-6fbeb10a",
+          "arguments": {
+            "keys": [
+              "sourceExcerpts",
+              "sourceExcerpts.analysisHorizonMonths",
+              "sourceExcerpts.annualMortgageRate",
+              "sourceExcerpts.closingCosts",
+              "sourceExcerpts.downPayment",
+              "sourceExcerpts.loanTermMonths",
+              "sourceExcerpts.monthlyOwnershipCost",
+              "sourceExcerpts.purchasePrice",
+              "values",
+              "values.analysisHorizonMonths",
+              "values.annualMortgageRate",
+              "values.closingCosts",
+              "values.currentMonthlyRent",
+              "values.downPayment",
+              "values.loanTermMonths",
+              "values.monthlyOwnershipCost",
+              "values.purchasePrice"
+            ],
+            "arrayCounts": {},
+            "stringLengths": {
+              "sourceExcerpts.purchasePrice": 16,
+              "sourceExcerpts.downPayment": 16,
+              "sourceExcerpts.annualMortgageRate": 10,
+              "sourceExcerpts.loanTermMonths": 11,
+              "sourceExcerpts.monthlyOwnershipCost": 16,
+              "sourceExcerpts.closingCosts": 16,
+              "sourceExcerpts.analysisHorizonMonths": 9
+            },
+            "scalarValueCount": 14
+          },
+          "syntheticArguments": {
+            "values": {
+              "purchasePrice": "6000000",
+              "downPayment": "1500000",
+              "annualMortgageRate": "4",
+              "loanTermMonths": "360",
+              "monthlyOwnershipCost": "8000",
+              "closingCosts": "200000",
+              "analysisHorizonMonths": "360",
+              "currentMonthlyRent": null
+            },
+            "sourceExcerpts": {
+              "purchasePrice": "樓價 HKD 6,000,000",
+              "downPayment": "首期 HKD 1,500,000",
+              "annualMortgageRate": "全期固定年利率 4%",
+              "loanTermMonths": "按揭年期 360 個月",
+              "monthlyOwnershipCost": "每月持有成本 HKD 8,000",
+              "closingCosts": "成交費用 HKD 200,000",
+              "analysisHorizonMonths": "分析 360 個月"
+            }
+          }
+        }
+      ],
+      "toolResults": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-3d931182-a0db-4eb4-a2fb-f26ec974b68c",
+          "toolCallId": "call-cb23e5d8-f576-43b3-a59e-4252860e5d6a",
+          "step": 1,
+          "capabilityId": "advisor.activate_context",
+          "durationMs": 2,
+          "dataVersionBefore": null,
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "type": "advisor-context-activation",
+            "status": "activated",
+            "reason": null,
+            "activatedSkillIds": [
+              "household-cashflow",
+              "property-planning"
+            ],
+            "enabledToolIds": [
+              "cashflow.record_monthly_budget_batch",
+              "finance.analyze_property_mortgage"
+            ],
+            "alreadyEnabledToolIds": [],
+            "skillGuidanceCount": 2,
+            "skillGuidanceBytes": 3107,
+            "toolSchemaCount": 2,
+            "persistent": false
+          },
+          "syntheticResult": {
+            "type": "advisor-context-activation",
+            "status": "activated",
+            "catalogVersion": "1.0.0",
+            "contextToken": "activation-context-2cbb62e0-bb86-4994-ad2e-2d635fd72b71",
+            "activatedSkillIds": [
+              "household-cashflow",
+              "property-planning"
+            ],
+            "alreadyActiveSkillIds": [],
+            "skillGuidance": [
+              {
+                "id": "household-cashflow",
+                "name": "家庭現金流",
+                "version": "1.0.0",
+                "contentBytes": 1571
+              },
+              {
+                "id": "property-planning",
+                "name": "置業規劃",
+                "version": "1.0.0",
+                "contentBytes": 1536
+              }
+            ],
+            "enabledToolIds": [
+              "cashflow.record_monthly_budget_batch",
+              "finance.analyze_property_mortgage"
+            ],
+            "alreadyEnabledToolIds": [],
+            "toolSchemas": [
+              {
+                "id": "cashflow.record_monthly_budget_batch",
+                "description": "Save explicit categorized monthly budgets when the user states them directly in the current request. For any existing pending expense capture, do not resolve or save it with this legacy budget-only tool; first read its scope and use cashflow.resolve_expense_purpose_scope, which supports both budgets and actuals. Copy each exact sourceExcerpt, omit amount, and reuse the stored amount parsed from that excerpt. Preserve each named line as its own customLabel when needed. When the user answers the immediately preceding currency question, reuse its exact text in currencyClarificationExcerpt. If these explicit budget amounts omit currency, bind the immediately preceding currency question to currencyClarificationExcerpt. Use only for a clear planned budget, never actual spending or a hypothetical. Do not ask users to re-enter saved amounts or confirm successful saving. Annual travel is a separate yearly FinancialFact.",
+                "access": "confirmed-write",
+                "confirmation": "explicit-user-intent",
+                "schemaFingerprint": "1779043b5c031e34fad38115017625d113545c6fce9ce7a76346f2df8d15701f",
+                "availableOnNextModelCall": true
+              },
+              {
+                "id": "finance.analyze_property_mortgage",
+                "description": "以用戶提供的樓價、首期、固定利率、年期、持有成本與租金，拆分按揭本金、利息及現金流。 A complete result requires: 樓價、首期、固定年利率假設、按揭年期、每月持有成本、一次性成交費用、比較期間. Use only when the user asks for this analysis. For every supplied amount, rate, period, or category, pass its exact short user quote in sourceExcerpts; the quote must be present in the conversation and contain the matching value. Leave unknown values out or null. Never infer missing amounts or assumptions. Results are deterministic scenarios, not advice or recommendations. Do not save them as plan facts; the existing local conversation-transcript policy still applies.",
+                "access": "analysis",
+                "confirmation": "none",
+                "schemaFingerprint": "1617fb50f1dd8ce991e8c2bd4405d620d35a5c5f4b90733ad5eb3bc6c7c4fc20",
+                "availableOnNextModelCall": true
+              }
+            ],
+            "persistent": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-3d931182-a0db-4eb4-a2fb-f26ec974b68c",
+          "toolCallId": "call-108c4293-89fc-48c6-b1f6-9b0be178f3af",
+          "step": 2,
+          "capabilityId": "cashflow.record_monthly_budget_batch",
+          "durationMs": 3,
+          "dataVersionBefore": null,
+          "dataVersionAfter": "rev-0001-6fbeb10a",
+          "deduplicated": false,
+          "result": {
+            "envelopeStatus": "ok",
+            "resultType": "monthly-cashflow-save",
+            "resultStatus": "saved",
+            "recordIds": {
+              "recordId": [
+                "monthly-cashflow-5fe180dc-cfdf-45d1-aa25-80adc0dbb31e",
+                "monthly-cashflow-d35c38f1-c327-443c-8fe0-a6bbc1adb740"
+              ],
+              "planRevisionId": [
+                "rev-0001-6fbeb10a"
+              ]
+            },
+            "recordCount": 2,
+            "fieldIds": [],
+            "categoryIds": [],
+            "errorKind": null
+          },
+          "itemReceipts": [
+            {
+              "itemId": "call-108c4293-89fc-48c6-b1f6-9b0be178f3af:item:0",
+              "toolCallId": "call-108c4293-89fc-48c6-b1f6-9b0be178f3af",
+              "capabilityId": "cashflow.record_monthly_budget_batch",
+              "ordinal": 0,
+              "recordIds": [],
+              "receiptIds": [],
+              "revisionId": "rev-0001-6fbeb10a",
+              "sourceMessageId": "message-dcc4b5ef-88b7-4209-bd31-5faddd6aa8de",
+              "sourceSpan": {
+                "start": 8,
+                "end": 20
+              },
+              "semanticKeys": [],
+              "semanticDigest": null,
+              "proof": "GWT4N3wfcrHQ3yd_H5Ddi4870JnmKAn9QcSjeEuubek",
+              "linkStatus": "unavailable"
+            },
+            {
+              "itemId": "call-108c4293-89fc-48c6-b1f6-9b0be178f3af:item:1",
+              "toolCallId": "call-108c4293-89fc-48c6-b1f6-9b0be178f3af",
+              "capabilityId": "cashflow.record_monthly_budget_batch",
+              "ordinal": 1,
+              "recordIds": [],
+              "receiptIds": [],
+              "revisionId": "rev-0001-6fbeb10a",
+              "sourceMessageId": "message-dcc4b5ef-88b7-4209-bd31-5faddd6aa8de",
+              "sourceSpan": {
+                "start": 21,
+                "end": 33
+              },
+              "semanticKeys": [],
+              "semanticDigest": null,
+              "proof": "GIoMEYDOcwHa3OYaFFgVfvxy7LGVHL9zQVWXjhc0iyU",
+              "linkStatus": "unavailable"
+            }
+          ],
+          "syntheticResult": {
+            "type": "monthly-cashflow-save",
+            "status": "saved",
+            "recordKind": "budget",
+            "month": "2026-12",
+            "savedCount": 2,
+            "unchangedCount": 0,
+            "records": [
+              {
+                "recordId": "monthly-cashflow-5fe180dc-cfdf-45d1-aa25-80adc0dbb31e",
+                "categoryId": "household",
+                "label": "家用及家庭開支",
+                "amountMinor": "800000",
+                "currency": "HKD",
+                "month": "2026-12"
+              },
+              {
+                "recordId": "monthly-cashflow-d35c38f1-c327-443c-8fe0-a6bbc1adb740",
+                "categoryId": "transport",
+                "label": "交通",
+                "amountMinor": "250000",
+                "currency": "HKD",
+                "month": "2026-12"
+              }
+            ],
+            "planRevisionId": "rev-0001-6fbeb10a",
+            "replayed": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-3d931182-a0db-4eb4-a2fb-f26ec974b68c",
+          "toolCallId": "call-8eb59e7a-8047-419c-af94-2ac88d8e175b",
+          "step": 3,
+          "capabilityId": "advisor.activate_context",
+          "durationMs": 1,
+          "dataVersionBefore": "rev-0001-6fbeb10a",
+          "dataVersionAfter": "rev-0001-6fbeb10a",
+          "deduplicated": false,
+          "result": {
+            "type": "advisor-context-activation",
+            "status": "activated",
+            "reason": null,
+            "activatedSkillIds": [],
+            "enabledToolIds": [
+              "finance.analyze_property_mortgage"
+            ],
+            "alreadyEnabledToolIds": [],
+            "skillGuidanceCount": 0,
+            "skillGuidanceBytes": 0,
+            "toolSchemaCount": 1,
+            "persistent": false
+          },
+          "syntheticResult": {
+            "type": "advisor-context-activation",
+            "status": "activated",
+            "catalogVersion": "1.0.0",
+            "contextToken": "activation-context-123f4597-b86a-48bd-8953-b3c03be50678",
+            "activatedSkillIds": [],
+            "alreadyActiveSkillIds": [],
+            "skillGuidance": [],
+            "enabledToolIds": [
+              "finance.analyze_property_mortgage"
+            ],
+            "alreadyEnabledToolIds": [],
+            "toolSchemas": [
+              {
+                "id": "finance.analyze_property_mortgage",
+                "description": "以用戶提供的樓價、首期、固定利率、年期、持有成本與租金，拆分按揭本金、利息及現金流。 A complete result requires: 樓價、首期、固定年利率假設、按揭年期、每月持有成本、一次性成交費用、比較期間. Use only when the user asks for this analysis. For every supplied amount, rate, period, or category, pass its exact short user quote in sourceExcerpts; the quote must be present in the conversation and contain the matching value. Leave unknown values out or null. Never infer missing amounts or assumptions. Results are deterministic scenarios, not advice or recommendations. Do not save them as plan facts; the existing local conversation-transcript policy still applies.",
+                "access": "analysis",
+                "confirmation": "none",
+                "schemaFingerprint": "1617fb50f1dd8ce991e8c2bd4405d620d35a5c5f4b90733ad5eb3bc6c7c4fc20",
+                "availableOnNextModelCall": true
+              }
+            ],
+            "persistent": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-3d931182-a0db-4eb4-a2fb-f26ec974b68c",
+          "toolCallId": "call-fea547c7-f8bd-45df-8eda-312dd40f26b9",
+          "step": 4,
+          "capabilityId": "finance.analyze_property_mortgage",
+          "durationMs": 3,
+          "dataVersionBefore": "rev-0001-6fbeb10a",
+          "dataVersionAfter": "rev-0001-6fbeb10a",
+          "deduplicated": false,
+          "result": {
+            "envelopeStatus": "ok",
+            "resultType": "toolkit-analysis",
+            "resultStatus": null,
+            "recordIds": {},
+            "recordCount": null,
+            "fieldIds": [],
+            "categoryIds": [],
+            "errorKind": null
+          },
+          "syntheticResult": {
+            "type": "toolkit-analysis",
+            "packageId": "property-mortgage",
+            "evidence": {
+              "evidenceId": "toolkit-evidence-8c664978601e6d965c2a0e64",
+              "packageId": "property-mortgage",
+              "packageTitle": "置業與按揭",
+              "calcPolicyId": "user-assumption-finance-scenarios-0.2.0",
+              "calcPolicyReviewStatus": "pending-independent-finance-review",
+              "inputHash": "8c664978601e6d965c2a0e64de7d6eee5298883cd44eb01b2a2eb88d5c976441",
+              "generatedAt": "2026-12-03T01:17:43.623Z",
+              "coverage": "available",
+              "sourceBasis": "user-stated",
+              "fieldCatalog": [
+                {
+                  "id": "purchasePrice",
+                  "label": "樓價",
+                  "unit": "money"
+                },
+                {
+                  "id": "downPayment",
+                  "label": "首期",
+                  "unit": "money"
+                },
+                {
+                  "id": "annualMortgageRate",
+                  "label": "固定年利率假設",
+                  "unit": "percent"
+                },
+                {
+                  "id": "loanTermMonths",
+                  "label": "按揭年期",
+                  "unit": "months"
+                },
+                {
+                  "id": "monthlyOwnershipCost",
+                  "label": "每月持有成本",
+                  "unit": "money"
+                },
+                {
+                  "id": "closingCosts",
+                  "label": "一次性成交費用",
+                  "unit": "money"
+                },
+                {
+                  "id": "analysisHorizonMonths",
+                  "label": "比較期間",
+                  "unit": "months"
+                },
+                {
+                  "id": "currentMonthlyRent",
+                  "label": "替代租金（選填）",
+                  "unit": "money"
+                }
+              ],
+              "inputs": [
+                {
+                  "fieldId": "purchasePrice",
+                  "label": "樓價",
+                  "unit": "money",
+                  "value": "600000000",
+                  "sourceExcerpt": "樓價 HKD 6,000,000"
+                },
+                {
+                  "fieldId": "downPayment",
+                  "label": "首期",
+                  "unit": "money",
+                  "value": "150000000",
+                  "sourceExcerpt": "首期 HKD 1,500,000"
+                },
+                {
+                  "fieldId": "annualMortgageRate",
+                  "label": "固定年利率假設",
+                  "unit": "percent",
+                  "value": "400",
+                  "sourceExcerpt": "全期固定年利率 4%"
+                },
+                {
+                  "fieldId": "loanTermMonths",
+                  "label": "按揭年期",
+                  "unit": "months",
+                  "value": "360",
+                  "sourceExcerpt": "按揭年期 360 個月"
+                },
+                {
+                  "fieldId": "monthlyOwnershipCost",
+                  "label": "每月持有成本",
+                  "unit": "money",
+                  "value": "800000",
+                  "sourceExcerpt": "每月持有成本 HKD 8,000"
+                },
+                {
+                  "fieldId": "closingCosts",
+                  "label": "一次性成交費用",
+                  "unit": "money",
+                  "value": "20000000",
+                  "sourceExcerpt": "成交費用 HKD 200,000"
+                },
+                {
+                  "fieldId": "analysisHorizonMonths",
+                  "label": "比較期間",
+                  "unit": "months",
+                  "value": "360",
+                  "sourceExcerpt": "分析 360 個月"
+                }
+              ],
+              "analysis": {
+                "type": "property-mortgage-analysis",
+                "status": "available",
+                "currency": "HKD",
+                "loanPrincipalCents": "450000000",
+                "monthlyMortgagePaymentCents": "2148369",
+                "monthlyMortgageAndOwnershipCashCents": "2948369",
+                "upfrontCashRequiredCents": "170000000",
+                "totalInterestOverLoanCents": "323412716",
+                "totalPrincipalRepaidCents": "450000000",
+                "horizonMonths": 360,
+                "principalRepaidWithinHorizonCents": "450000000",
+                "interestPaidWithinHorizonCents": "323412716",
+                "finalBalanceCents": "0",
+                "schedulePreview": [
+                  {
+                    "month": 1,
+                    "paymentCents": "2148369",
+                    "principalCents": "648369",
+                    "interestCents": "1500000",
+                    "balanceCents": "449351631"
+                  },
+                  {
+                    "month": 2,
+                    "paymentCents": "2148369",
+                    "principalCents": "650530",
+                    "interestCents": "1497839",
+                    "balanceCents": "448701101"
+                  },
+                  {
+                    "month": 3,
+                    "paymentCents": "2148369",
+                    "principalCents": "652699",
+                    "interestCents": "1495670",
+                    "balanceCents": "448048402"
+                  },
+                  {
+                    "month": 4,
+                    "paymentCents": "2148369",
+                    "principalCents": "654874",
+                    "interestCents": "1493495",
+                    "balanceCents": "447393528"
+                  },
+                  {
+                    "month": 5,
+                    "paymentCents": "2148369",
+                    "principalCents": "657057",
+                    "interestCents": "1491312",
+                    "balanceCents": "446736471"
+                  },
+                  {
+                    "month": 6,
+                    "paymentCents": "2148369",
+                    "principalCents": "659247",
+                    "interestCents": "1489122",
+                    "balanceCents": "446077224"
+                  },
+                  {
+                    "month": 7,
+                    "paymentCents": "2148369",
+                    "principalCents": "661445",
+                    "interestCents": "1486924",
+                    "balanceCents": "445415779"
+                  },
+                  {
+                    "month": 8,
+                    "paymentCents": "2148369",
+                    "principalCents": "663650",
+                    "interestCents": "1484719",
+                    "balanceCents": "444752129"
+                  },
+                  {
+                    "month": 9,
+                    "paymentCents": "2148369",
+                    "principalCents": "665862",
+                    "interestCents": "1482507",
+                    "balanceCents": "444086267"
+                  },
+                  {
+                    "month": 10,
+                    "paymentCents": "2148369",
+                    "principalCents": "668081",
+                    "interestCents": "1480288",
+                    "balanceCents": "443418186"
+                  },
+                  {
+                    "month": 11,
+                    "paymentCents": "2148369",
+                    "principalCents": "670308",
+                    "interestCents": "1478061",
+                    "balanceCents": "442747878"
+                  },
+                  {
+                    "month": 12,
+                    "paymentCents": "2148369",
+                    "principalCents": "672543",
+                    "interestCents": "1475826",
+                    "balanceCents": "442075335"
+                  }
+                ],
+                "annualCheckpoints": [
+                  {
+                    "month": 12,
+                    "balanceCents": "442075335",
+                    "cumulativeInterestCents": "17855763"
+                  },
+                  {
+                    "month": 24,
+                    "balanceCents": "433827805",
+                    "cumulativeInterestCents": "35388661"
+                  },
+                  {
+                    "month": 36,
+                    "balanceCents": "425244258",
+                    "cumulativeInterestCents": "52585542"
+                  },
+                  {
+                    "month": 48,
+                    "balanceCents": "416311006",
+                    "cumulativeInterestCents": "69432718"
+                  },
+                  {
+                    "month": 60,
+                    "balanceCents": "407013799",
+                    "cumulativeInterestCents": "85915939"
+                  },
+                  {
+                    "month": 72,
+                    "balanceCents": "397337810",
+                    "cumulativeInterestCents": "102020378"
+                  },
+                  {
+                    "month": 84,
+                    "balanceCents": "387267604",
+                    "cumulativeInterestCents": "117730600"
+                  },
+                  {
+                    "month": 96,
+                    "balanceCents": "376787124",
+                    "cumulativeInterestCents": "133030548"
+                  },
+                  {
+                    "month": 108,
+                    "balanceCents": "365879652",
+                    "cumulativeInterestCents": "147903504"
+                  },
+                  {
+                    "month": 120,
+                    "balanceCents": "354527794",
+                    "cumulativeInterestCents": "162332074"
+                  },
+                  {
+                    "month": 132,
+                    "balanceCents": "342713441",
+                    "cumulativeInterestCents": "176298149"
+                  },
+                  {
+                    "month": 144,
+                    "balanceCents": "330417756",
+                    "cumulativeInterestCents": "189782892"
+                  },
+                  {
+                    "month": 156,
+                    "balanceCents": "317621125",
+                    "cumulativeInterestCents": "202766689"
+                  },
+                  {
+                    "month": 168,
+                    "balanceCents": "304303139",
+                    "cumulativeInterestCents": "215229131"
+                  },
+                  {
+                    "month": 180,
+                    "balanceCents": "290442559",
+                    "cumulativeInterestCents": "227148979"
+                  },
+                  {
+                    "month": 192,
+                    "balanceCents": "276017278",
+                    "cumulativeInterestCents": "238504126"
+                  },
+                  {
+                    "month": 204,
+                    "balanceCents": "261004287",
+                    "cumulativeInterestCents": "249271563"
+                  },
+                  {
+                    "month": 216,
+                    "balanceCents": "245379643",
+                    "cumulativeInterestCents": "259427347"
+                  },
+                  {
+                    "month": 228,
+                    "balanceCents": "229118427",
+                    "cumulativeInterestCents": "268946559"
+                  },
+                  {
+                    "month": 240,
+                    "balanceCents": "212194705",
+                    "cumulativeInterestCents": "277803265"
+                  },
+                  {
+                    "month": 252,
+                    "balanceCents": "194581484",
+                    "cumulativeInterestCents": "285970472"
+                  },
+                  {
+                    "month": 264,
+                    "balanceCents": "176250675",
+                    "cumulativeInterestCents": "293420091"
+                  },
+                  {
+                    "month": 276,
+                    "balanceCents": "157173038",
+                    "cumulativeInterestCents": "300122882"
+                  },
+                  {
+                    "month": 288,
+                    "balanceCents": "137318148",
+                    "cumulativeInterestCents": "306048420"
+                  },
+                  {
+                    "month": 300,
+                    "balanceCents": "116654339",
+                    "cumulativeInterestCents": "311165039"
+                  },
+                  {
+                    "month": 312,
+                    "balanceCents": "95148656",
+                    "cumulativeInterestCents": "315439784"
+                  },
+                  {
+                    "month": 324,
+                    "balanceCents": "72766798",
+                    "cumulativeInterestCents": "318838354"
+                  },
+                  {
+                    "month": 336,
+                    "balanceCents": "49473068",
+                    "cumulativeInterestCents": "321325052"
+                  },
+                  {
+                    "month": 348,
+                    "balanceCents": "25230316",
+                    "cumulativeInterestCents": "322862728"
+                  },
+                  {
+                    "month": 360,
+                    "balanceCents": "0",
+                    "cumulativeInterestCents": "323412716"
+                  }
+                ],
+                "comparisons": null,
+                "limitations": [
+                  "利率需由用戶明確說明為全期固定／不變；目前最長 30 年",
+                  "不計樓價升跌、稅費自動估算、銀行批核或負擔能力",
+                  "計算政策仍待獨立金融審閱"
+                ]
+              },
+              "limitations": [
+                "利率需由用戶明確說明為全期固定／不變；目前最長 30 年",
+                "不計樓價升跌、稅費自動估算、銀行批核或負擔能力",
+                "計算政策仍待獨立金融審閱"
+              ]
+            },
+            "persisted": false,
+            "persistedToPlan": false,
+            "readOnly": true
+          }
+        }
+      ],
+      "forcedContinuations": []
+    }
+  ],
+  "expected": {
+    "toolCalls": [
+      "cashflow.record_monthly_budget_batch",
+      "finance.analyze_property_mortgage"
+    ],
+    "savedBudgetDelta": 2,
+    "savedActualDelta": 0,
+    "pendingCaptureDelta": 0,
+    "propertyAnalysis": true,
+    "strictAdvisorTextMayBeSuppressed": true
+  },
+  "actual": {
+    "expectedFinancialToolsObserved": true,
+    "noUnexpectedFinancialTools": true,
+    "allTurnsCompleted": true,
+    "noEmptyToolLoads": true,
+    "expectedStoreDeltasMatch": true,
+    "budgetDelta": 2,
+    "actualDelta": 0,
+    "pendingCaptureDelta": 0,
+    "falseSavedClaimVisible": false,
+    "staleRejectionCount": 0,
+    "assistantMessagesPersisted": 1,
+    "platformSteps": 2,
+    "totalSteps": 4,
+    "forcedContinuations": 0,
+    "providerCalls": 0,
+    "toolSchemaCallCount": 5,
+    "propertyAdviceVisible": false,
+    "multiIntentProductPass": false
+  },
+  "missingExpectedTools": [],
+  "unexpectedFinancialTools": [],
+  "promptCost": {
+    "calls": [
+      {
+        "variant": "skill-activation",
+        "caseId": "explicit-budget-housing",
+        "turnKey": "budget-house-1",
+        "turnIndex": 1,
+        "attempt": 1,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.activate_context"
+        ],
+        "directoryEntryCount": 3,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 62,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 4,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 284,
+          "systemInstructionBytes": 64776,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 0,
+          "toolDirectoryBytes": 12577,
+          "toolSchemaBytes": 764,
+          "directoryEntryCount": 3,
+          "visibleToolCount": 1,
+          "toolResultCount": 0,
+          "serializedRequestBytes": 80095
+        }
+      },
+      {
+        "variant": "skill-activation",
+        "caseId": "explicit-budget-housing",
+        "turnKey": "budget-house-1",
+        "turnIndex": 1,
+        "attempt": 2,
+        "phase": "explain_form",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "cashflow.record_monthly_budget_batch",
+          "finance.analyze_property_mortgage",
+          "advisor.activate_context"
+        ],
+        "directoryEntryCount": 3,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 62,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 284,
+          "systemInstructionBytes": 62762,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 6071,
+          "toolDirectoryBytes": 12577,
+          "toolSchemaBytes": 5282,
+          "directoryEntryCount": 3,
+          "visibleToolCount": 3,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 88887
+        }
+      },
+      {
+        "variant": "skill-activation",
+        "caseId": "explicit-budget-housing",
+        "turnKey": "budget-house-1",
+        "turnIndex": 1,
+        "attempt": 3,
+        "phase": "explain_monthly_cashflow_save",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.activate_context"
+        ],
+        "directoryEntryCount": 3,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 61,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 6,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 284,
+          "systemInstructionBytes": 63371,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 6695,
+          "toolDirectoryBytes": 12381,
+          "toolSchemaBytes": 764,
+          "directoryEntryCount": 3,
+          "visibleToolCount": 1,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 85509
+        }
+      },
+      {
+        "variant": "skill-activation",
+        "caseId": "explicit-budget-housing",
+        "turnKey": "budget-house-1",
+        "turnIndex": 1,
+        "attempt": 4,
+        "phase": "explain_form",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "finance.analyze_property_mortgage",
+          "advisor.activate_context"
+        ],
+        "directoryEntryCount": 3,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 61,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 284,
+          "systemInstructionBytes": 62762,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 8071,
+          "toolDirectoryBytes": 12381,
+          "toolSchemaBytes": 3217,
+          "directoryEntryCount": 3,
+          "visibleToolCount": 2,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 88764
+        }
+      },
+      {
+        "variant": "skill-activation",
+        "caseId": "explicit-budget-housing",
+        "turnKey": "budget-house-1",
+        "turnIndex": 1,
+        "attempt": 5,
+        "phase": "explain_financial_toolkit_analysis",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "finance.analyze_property_mortgage",
+          "advisor.activate_context"
+        ],
+        "directoryEntryCount": 3,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 61,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 6,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 284,
+          "systemInstructionBytes": 68913,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 14841,
+          "toolDirectoryBytes": 12381,
+          "toolSchemaBytes": 3217,
+          "directoryEntryCount": 3,
+          "visibleToolCount": 2,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 103334
+        }
+      }
+    ],
+    "runtimeAttempts": 5,
+    "runtimeProviderCalls": 0,
+    "totalSerializedRequestBytes": 446589,
+    "totalToolSchemaBytes": 13244,
+    "totalToolDirectoryBytes": 62297,
+    "totalSystemInstructionBytes": 322584,
+    "totalHistoryBytes": 0,
+    "totalToolResultContextBytes": 35678,
+    "visibleToolCounts": [
+      1,
+      3,
+      1,
+      2,
+      2
+    ],
+    "visibleToolIdsByCall": [
+      [
+        "advisor.activate_context"
+      ],
+      [
+        "cashflow.record_monthly_budget_batch",
+        "finance.analyze_property_mortgage",
+        "advisor.activate_context"
+      ],
+      [
+        "advisor.activate_context"
+      ],
+      [
+        "finance.analyze_property_mortgage",
+        "advisor.activate_context"
+      ],
+      [
+        "finance.analyze_property_mortgage",
+        "advisor.activate_context"
+      ]
+    ],
+    "perCallMetrics": [
+      {
+        "turnKey": "budget-house-1",
+        "attempt": 1,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 4,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 284,
+        "systemInstructionBytes": 64776,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 0,
+        "toolDirectoryBytes": 12577,
+        "toolSchemaBytes": 764,
+        "directoryEntryCount": 3,
+        "visibleToolCount": 1,
+        "toolResultCount": 0,
+        "serializedRequestBytes": 80095
+      },
+      {
+        "turnKey": "budget-house-1",
+        "attempt": 2,
+        "phase": "explain_form",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 5,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 284,
+        "systemInstructionBytes": 62762,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 6071,
+        "toolDirectoryBytes": 12577,
+        "toolSchemaBytes": 5282,
+        "directoryEntryCount": 3,
+        "visibleToolCount": 3,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 88887
+      },
+      {
+        "turnKey": "budget-house-1",
+        "attempt": 3,
+        "phase": "explain_monthly_cashflow_save",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 6,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 284,
+        "systemInstructionBytes": 63371,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 6695,
+        "toolDirectoryBytes": 12381,
+        "toolSchemaBytes": 764,
+        "directoryEntryCount": 3,
+        "visibleToolCount": 1,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 85509
+      },
+      {
+        "turnKey": "budget-house-1",
+        "attempt": 4,
+        "phase": "explain_form",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 5,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 284,
+        "systemInstructionBytes": 62762,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 8071,
+        "toolDirectoryBytes": 12381,
+        "toolSchemaBytes": 3217,
+        "directoryEntryCount": 3,
+        "visibleToolCount": 2,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 88764
+      },
+      {
+        "turnKey": "budget-house-1",
+        "attempt": 5,
+        "phase": "explain_financial_toolkit_analysis",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 6,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 284,
+        "systemInstructionBytes": 68913,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 14841,
+        "toolDirectoryBytes": 12381,
+        "toolSchemaBytes": 3217,
+        "directoryEntryCount": 3,
+        "visibleToolCount": 2,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 103334
+      }
+    ]
+  },
+  "storeReadback": {
+    "planSchemaVersion": "northstar-local-store-14",
+    "revisionIdBefore": null,
+    "revisionIdAfter": "rev-0001-6fbeb10a",
+    "savedRecordsBefore": [],
+    "savedRecordDelta": [
+      {
+        "recordId": "monthly-cashflow-5fe180dc-cfdf-45d1-aa25-80adc0dbb31e",
+        "recordKind": "budget",
+        "categoryId": "household",
+        "amountMinor": "800000",
+        "currency": "HKD",
+        "month": "2026-12"
+      },
+      {
+        "recordId": "monthly-cashflow-d35c38f1-c327-443c-8fe0-a6bbc1adb740",
+        "recordKind": "budget",
+        "categoryId": "transport",
+        "amountMinor": "250000",
+        "currency": "HKD",
+        "month": "2026-12"
+      }
+    ],
+    "pendingCaptureDelta": [],
+    "newReceipts": [
+      {
+        "receiptId": "planning-receipt-e52abf01-e228-4c3d-8572-622aac1ea112",
+        "entityId": "monthly-cashflow-5fe180dc-cfdf-45d1-aa25-80adc0dbb31e",
+        "entityType": "monthly_cashflow_record",
+        "command": "record-monthly-cashflow-batch",
+        "idempotencyKey": "monthly-cashflow-batch:monthly-cashflow-tool:run-3d931182-a0db-4eb4-a2fb-f26ec974b68c:00"
+      },
+      {
+        "receiptId": "planning-receipt-045b8ab2-8f74-4bc5-9ff6-e98a27cfead6",
+        "entityId": "monthly-cashflow-d35c38f1-c327-443c-8fe0-a6bbc1adb740",
+        "entityType": "monthly_cashflow_record",
+        "command": "record-monthly-cashflow-batch",
+        "idempotencyKey": "monthly-cashflow-batch:monthly-cashflow-tool:run-3d931182-a0db-4eb4-a2fb-f26ec974b68c:01"
+      }
+    ],
+    "durableFileMatchesHttpRecordIds": true,
+    "currentRevisionExistsOnDisk": true,
+    "finalAssistantMessages": [
+      {
+        "messageId": "message-477910ef-9390-4aeb-940c-128c46d3f58a",
+        "turnId": "conversation-turn-30118341-ecdd-4bf2-947f-d34d1c8e6713",
+        "terminalStatus": "completed",
+        "content": "【平台保存核對】Store 讀回及保存回條已核實 2 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。"
+      }
+    ]
+  },
+  "scriptedFixtureOnly": true,
+  "semanticModelEvidence": "NOT PROVIDED: the fixture schedule determines skill/tool proposals; zero Provider calls."
+}

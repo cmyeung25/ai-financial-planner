@@ -1,0 +1,2587 @@
+{
+  "status": "PASS_SCRIPTED_RUNTIME_HTTP_LOCALSTORE",
+  "variant": "skill-lazy",
+  "caseId": "stale-scope",
+  "planId": "plan-517da3c3-dcf0-452e-8b20-8b2b556fc709",
+  "conversationId": "conversation-34ebf1b9-183b-414c-9123-41a226430b5f",
+  "seed": null,
+  "turns": [
+    {
+      "turnKey": "stale-1",
+      "userText": "每月開支：租樓 HKD 27,400。",
+      "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+      "elapsedMs": 100,
+      "terminal": {
+        "type": "result",
+        "terminalStatus": "completed",
+        "finalText": "【平台整理狀態】已把 1 項保留在待整理清單；尚未正式保存為預算或實際開支，也不納入收支計算。請回答下方的用途問題後再分類。\n\n你列出的每項支出，打算作每月預算，還是記錄已發生的實際開支？\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+        "responseSafety": {
+          "modelTextSuppressed": true,
+          "source": "verified-platform-outcome",
+          "persistenceStatus": "verified",
+          "assistantMessageId": "message-5358e2d0-26f4-42ea-b0ad-f57b53c29f09",
+          "terminalStatus": "completed"
+        },
+        "turnOutcome": {
+          "schemaVersion": "northstar-verified-expense-turn-outcome@1.0.0",
+          "planId": "plan-517da3c3-dcf0-452e-8b20-8b2b556fc709",
+          "conversationId": "conversation-34ebf1b9-183b-414c-9123-41a226430b5f",
+          "messageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6",
+          "status": "pending-captured",
+          "complete": false,
+          "providerIncomplete": false,
+          "readbackVerified": true,
+          "counts": {
+            "pending-captured": 1,
+            "classified-saved": 0,
+            "rejected": 0,
+            "conflict": 0,
+            "unresolved": 0,
+            "not-attempted": 0
+          },
+          "items": [
+            {
+              "capabilityId": "cashflow.capture_pending_expenses",
+              "status": "pending-captured",
+              "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+              "recordId": null,
+              "sourceMessageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6",
+              "sourceVersion": 1,
+              "recordVersion": null,
+              "receiptId": null,
+              "revisionId": null,
+              "readbackVerified": true,
+              "label": "租樓",
+              "amountMinor": "2740000",
+              "currency": "HKD",
+              "recordKind": null,
+              "month": null,
+              "reason": null,
+              "toolCallId": null
+            }
+          ]
+        }
+      },
+      "toolSubmissions": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "toolCallId": "call-2288f6a6-908b-4218-92f1-f3abf5af8ca3",
+          "step": 1,
+          "stepLimit": 10,
+          "capabilityId": "cashflow.capture_pending_expenses",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "items",
+              "items[0].label",
+              "items[0].sourceExcerpt"
+            ],
+            "arrayCounts": {
+              "items": 1
+            },
+            "stringLengths": {
+              "items[0].label": 2,
+              "items[0].sourceExcerpt": 13
+            },
+            "scalarValueCount": 2
+          },
+          "intakeItems": [
+            {
+              "itemId": "call-2288f6a6-908b-4218-92f1-f3abf5af8ca3:item:0",
+              "ordinal": 0,
+              "itemKind": "pending_monthly_expense",
+              "recordKey": "captureId",
+              "capabilityId": "cashflow.capture_pending_expenses",
+              "source": {
+                "status": "matched",
+                "sourceMessageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6",
+                "span": {
+                  "start": 5,
+                  "end": 18
+                },
+                "spanId": "7c79bb7a5dcbb07c943b2245",
+                "candidates": []
+              },
+              "semantic": {
+                "labelLength": 2,
+                "label": "租樓",
+                "sourceExcerptLength": 13,
+                "sourceExcerpt": "租樓 HKD 27,400"
+              },
+              "sourceExcerpt": "租樓 HKD 27,400"
+            }
+          ],
+          "syntheticArguments": {
+            "items": [
+              {
+                "label": "租樓",
+                "sourceExcerpt": "租樓 HKD 27,400"
+              }
+            ]
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "toolCallId": "call-dfdd3a5d-2d60-4ea9-a02a-299853da94a3",
+          "step": 2,
+          "stepLimit": 10,
+          "capabilityId": "cashflow.open_expense_purpose_scope",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "captureIds"
+            ],
+            "arrayCounts": {
+              "captureIds": 1
+            },
+            "stringLengths": {},
+            "scalarValueCount": 1
+          },
+          "syntheticArguments": {
+            "captureIds": [
+              "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602"
+            ]
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "toolCallId": "call-4a63c100-08db-438a-906a-487bfa89500b",
+          "step": 3,
+          "stepLimit": 10,
+          "capabilityId": "cashflow.prepare_expense_purpose_followup",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "questionText",
+              "scopeId"
+            ],
+            "arrayCounts": {},
+            "stringLengths": {
+              "questionText": 30
+            },
+            "scalarValueCount": 2
+          },
+          "syntheticArguments": {
+            "scopeId": "monthly-expense-purpose-scope:0f7205e73261020b688a87785e48ad5eafad42ff",
+            "questionText": "你列出的每項支出，打算作每月預算，還是記錄已發生的實際開支？"
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "toolCallId": "call-e0cb7983-b196-4b51-a785-8d56a32f6fcc",
+          "step": 4,
+          "stepLimit": 10,
+          "capabilityId": "advisor.read_skill",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "skillId"
+            ],
+            "arrayCounts": {},
+            "stringLengths": {},
+            "scalarValueCount": 1
+          },
+          "syntheticArguments": {
+            "skillId": "household-cashflow"
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "toolCallId": "call-386f31ff-d28e-4119-bd7b-90a0df139617",
+          "step": 5,
+          "stepLimit": 10,
+          "capabilityId": "advisor.read_skill",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "skillId"
+            ],
+            "arrayCounts": {},
+            "stringLengths": {},
+            "scalarValueCount": 1
+          },
+          "syntheticArguments": {
+            "skillId": "property-planning"
+          }
+        }
+      ],
+      "toolResults": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "toolCallId": "call-2288f6a6-908b-4218-92f1-f3abf5af8ca3",
+          "step": 1,
+          "capabilityId": "cashflow.capture_pending_expenses",
+          "durationMs": 2,
+          "dataVersionBefore": null,
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "envelopeStatus": "ok",
+            "resultType": "pending-monthly-cashflow-captures",
+            "resultStatus": "saved",
+            "recordIds": {
+              "captureId": [
+                "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602"
+              ]
+            },
+            "recordCount": null,
+            "fieldIds": [],
+            "categoryIds": [],
+            "errorKind": null
+          },
+          "itemReceipts": [
+            {
+              "itemId": "call-2288f6a6-908b-4218-92f1-f3abf5af8ca3:item:0",
+              "toolCallId": "call-2288f6a6-908b-4218-92f1-f3abf5af8ca3",
+              "capabilityId": "cashflow.capture_pending_expenses",
+              "ordinal": 0,
+              "recordIds": [
+                "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602"
+              ],
+              "receiptIds": [],
+              "revisionId": null,
+              "sourceMessageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6",
+              "sourceSpan": {
+                "start": 5,
+                "end": 18
+              },
+              "semanticKeys": [
+                "amountMinor",
+                "cadence",
+                "currency",
+                "label",
+                "sourceExcerpt"
+              ],
+              "semanticDigest": "pzdOVbSH8gLopkfdIN2zYe2Xct9kE7_nb0lRj24bN38",
+              "proof": "IVxaJuXNuFusU1adQrkNUjJ1ukWov2MGohxZgVIvkAU",
+              "linkStatus": "matched"
+            }
+          ],
+          "syntheticResult": {
+            "type": "pending-monthly-cashflow-captures",
+            "status": "saved",
+            "savedCount": 1,
+            "persisted": true,
+            "readbackVerified": true,
+            "receipt": null,
+            "captures": [
+              {
+                "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+                "label": "租樓",
+                "amountMinor": "2740000",
+                "currency": "HKD",
+                "cadence": "monthly",
+                "sourceExcerpt": "租樓 HKD 27,400",
+                "version": 1,
+                "sourceMessageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6",
+                "status": "pending"
+              }
+            ],
+            "excludedFromCalculations": true,
+            "replayed": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "toolCallId": "call-dfdd3a5d-2d60-4ea9-a02a-299853da94a3",
+          "step": 2,
+          "capabilityId": "cashflow.open_expense_purpose_scope",
+          "durationMs": 4,
+          "dataVersionBefore": null,
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "envelopeStatus": "ok",
+            "resultType": "expense-purpose-scope",
+            "resultStatus": "open",
+            "recordIds": {
+              "captureId": [
+                "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602"
+              ]
+            },
+            "recordCount": null,
+            "fieldIds": [],
+            "categoryIds": [],
+            "errorKind": null
+          },
+          "syntheticResult": {
+            "type": "expense-purpose-scope",
+            "status": "open",
+            "scopeId": "monthly-expense-purpose-scope:0f7205e73261020b688a87785e48ad5eafad42ff",
+            "captureRefs": [
+              {
+                "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+                "expectedVersion": 1,
+                "status": "open",
+                "purpose": null,
+                "priorRecordId": null,
+                "recordId": null,
+                "receiptId": null,
+                "answerMessageId": null
+              }
+            ],
+            "questionMessageIds": [],
+            "persisted": true,
+            "replayed": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "toolCallId": "call-4a63c100-08db-438a-906a-487bfa89500b",
+          "step": 3,
+          "capabilityId": "cashflow.prepare_expense_purpose_followup",
+          "durationMs": 2,
+          "dataVersionBefore": null,
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "envelopeStatus": "ok",
+            "resultType": "expense-purpose-scope",
+            "resultStatus": "question_prepared",
+            "recordIds": {},
+            "recordCount": null,
+            "fieldIds": [],
+            "categoryIds": [],
+            "errorKind": null
+          },
+          "syntheticResult": {
+            "type": "expense-purpose-scope",
+            "status": "question_prepared",
+            "scopeId": "monthly-expense-purpose-scope:0f7205e73261020b688a87785e48ad5eafad42ff",
+            "questionText": "你列出的每項支出，打算作每月預算，還是記錄已發生的實際開支？",
+            "persisted": true
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "toolCallId": "call-e0cb7983-b196-4b51-a785-8d56a32f6fcc",
+          "step": 4,
+          "capabilityId": "advisor.read_skill",
+          "durationMs": 0,
+          "dataVersionBefore": null,
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skillId": "household-cashflow",
+            "contentBytes": 1571,
+            "persistent": false
+          },
+          "syntheticResult": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skill": {
+              "id": "household-cashflow",
+              "name": "家庭現金流",
+              "version": "1.0.0"
+            },
+            "contentBytes": 1571,
+            "persistent": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "toolCallId": "call-386f31ff-d28e-4119-bd7b-90a0df139617",
+          "step": 5,
+          "capabilityId": "advisor.read_skill",
+          "durationMs": 0,
+          "dataVersionBefore": null,
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skillId": "property-planning",
+            "contentBytes": 1536,
+            "persistent": false
+          },
+          "syntheticResult": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skill": {
+              "id": "property-planning",
+              "name": "置業規劃",
+              "version": "1.0.0"
+            },
+            "contentBytes": 1536,
+            "persistent": false
+          }
+        }
+      ],
+      "forcedContinuations": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "forced_continuation",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "phase": "capture_current_state_monthly_expenses",
+          "capabilityId": "cashflow.capture_pending_expenses",
+          "reason": "unrecorded_ambiguous_monthly_expenses"
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "forced_continuation",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "phase": "open_expense_purpose_clarification_scope",
+          "capabilityId": "cashflow.open_expense_purpose_scope",
+          "reason": "new_pending_expense_capture_requires_scope"
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "forced_continuation",
+          "runId": "run-deac6ccf-5454-4aae-8312-b95be523e2f4",
+          "phase": "prepare_expense_clarification_question",
+          "capabilityId": "cashflow.prepare_expense_purpose_followup",
+          "reason": "new_open_scope_requires_model_authored_question"
+        }
+      ]
+    },
+    {
+      "turnKey": "stale-2",
+      "userText": "租樓是每月預算。",
+      "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+      "elapsedMs": 87,
+      "terminal": {
+        "type": "result",
+        "terminalStatus": "completed",
+        "finalText": "【平台保存核對】Store 讀回及保存回條已核實 1 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+        "responseSafety": {
+          "modelTextSuppressed": true,
+          "source": "verified-platform-outcome",
+          "persistenceStatus": "verified",
+          "assistantMessageId": "message-ccf13994-32dd-471d-b583-5f37dbd05666",
+          "terminalStatus": "completed"
+        },
+        "turnOutcome": {
+          "schemaVersion": "northstar-verified-expense-turn-outcome@1.0.0",
+          "planId": "plan-517da3c3-dcf0-452e-8b20-8b2b556fc709",
+          "conversationId": "conversation-34ebf1b9-183b-414c-9123-41a226430b5f",
+          "messageId": "message-8a19134b-0bd2-4d6b-8b84-93509fc35768",
+          "status": "classified-saved",
+          "complete": true,
+          "providerIncomplete": false,
+          "readbackVerified": true,
+          "counts": {
+            "pending-captured": 0,
+            "classified-saved": 1,
+            "rejected": 0,
+            "conflict": 0,
+            "unresolved": 0,
+            "not-attempted": 0
+          },
+          "items": [
+            {
+              "capabilityId": "cashflow.resolve_expense_purpose_scope",
+              "status": "classified-saved",
+              "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+              "recordId": "monthly-cashflow-74ebf1e2-475e-41ba-b685-34ae390ed315",
+              "sourceMessageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6",
+              "sourceVersion": 2,
+              "recordVersion": 2,
+              "receiptId": "planning-receipt-8a0cd159-2d16-447d-b728-e5ea8fb7aa91",
+              "revisionId": "rev-0001-c7caff80",
+              "readbackVerified": true,
+              "label": "租樓",
+              "amountMinor": "2740000",
+              "currency": "HKD",
+              "recordKind": "budget",
+              "month": "2026-12",
+              "reason": null,
+              "toolCallId": null
+            }
+          ]
+        }
+      },
+      "toolSubmissions": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+          "toolCallId": "call-3599d094-c1d5-4e62-8bfc-ad7f5e0c8e20",
+          "step": 1,
+          "stepLimit": 10,
+          "capabilityId": "advisor.read_skill",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "skillId"
+            ],
+            "arrayCounts": {},
+            "stringLengths": {},
+            "scalarValueCount": 1
+          },
+          "syntheticArguments": {
+            "skillId": "household-cashflow"
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+          "toolCallId": "call-7d839327-648e-49c3-a71e-09f8cfb2d665",
+          "step": 2,
+          "stepLimit": 10,
+          "capabilityId": "advisor.read_skill",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "skillId"
+            ],
+            "arrayCounts": {},
+            "stringLengths": {},
+            "scalarValueCount": 1
+          },
+          "syntheticArguments": {
+            "skillId": "property-planning"
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+          "toolCallId": "call-3f51838e-2462-4bc3-98a2-6cef6dd04b46",
+          "step": 3,
+          "stepLimit": 10,
+          "capabilityId": "advisor.load_tools",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "toolIds"
+            ],
+            "arrayCounts": {
+              "toolIds": 2
+            },
+            "stringLengths": {},
+            "scalarValueCount": 2
+          },
+          "syntheticArguments": {
+            "toolIds": [
+              "cashflow.list_pending_expenses",
+              "cashflow.resolve_expense_purpose_scope"
+            ]
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+          "toolCallId": "call-09b35fdf-e457-496b-b710-654c491465ba",
+          "step": 4,
+          "stepLimit": 10,
+          "capabilityId": "cashflow.list_pending_expenses",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [],
+            "arrayCounts": {},
+            "stringLengths": {},
+            "scalarValueCount": 0
+          },
+          "syntheticArguments": {}
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+          "toolCallId": "call-3bbc92ec-9f68-4124-a103-2bba6bba3a53",
+          "step": 5,
+          "stepLimit": 10,
+          "capabilityId": "cashflow.resolve_expense_purpose_scope",
+          "dataVersionBefore": null,
+          "arguments": {
+            "keys": [
+              "items",
+              "items[0].captureId",
+              "items[0].categoryId",
+              "items[0].currencyExcerpt",
+              "items[0].purpose",
+              "scopeId"
+            ],
+            "arrayCounts": {
+              "items": 1
+            },
+            "stringLengths": {},
+            "scalarValueCount": 4
+          },
+          "syntheticArguments": {
+            "scopeId": "monthly-expense-purpose-scope:0f7205e73261020b688a87785e48ad5eafad42ff",
+            "items": [
+              {
+                "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+                "purpose": "budget",
+                "categoryId": "housing",
+                "currencyExcerpt": null
+              }
+            ]
+          }
+        }
+      ],
+      "toolResults": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+          "toolCallId": "call-3599d094-c1d5-4e62-8bfc-ad7f5e0c8e20",
+          "step": 1,
+          "capabilityId": "advisor.read_skill",
+          "durationMs": 1,
+          "dataVersionBefore": null,
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skillId": "household-cashflow",
+            "contentBytes": 1571,
+            "persistent": false
+          },
+          "syntheticResult": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skill": {
+              "id": "household-cashflow",
+              "name": "家庭現金流",
+              "version": "1.0.0"
+            },
+            "contentBytes": 1571,
+            "persistent": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+          "toolCallId": "call-7d839327-648e-49c3-a71e-09f8cfb2d665",
+          "step": 2,
+          "capabilityId": "advisor.read_skill",
+          "durationMs": 1,
+          "dataVersionBefore": null,
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skillId": "property-planning",
+            "contentBytes": 1536,
+            "persistent": false
+          },
+          "syntheticResult": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skill": {
+              "id": "property-planning",
+              "name": "置業規劃",
+              "version": "1.0.0"
+            },
+            "contentBytes": 1536,
+            "persistent": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+          "toolCallId": "call-3f51838e-2462-4bc3-98a2-6cef6dd04b46",
+          "step": 3,
+          "capabilityId": "advisor.load_tools",
+          "durationMs": 0,
+          "dataVersionBefore": null,
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "type": "advisor-tool-load",
+            "status": "loaded",
+            "enabledToolIds": [
+              "cashflow.list_pending_expenses",
+              "cashflow.resolve_expense_purpose_scope"
+            ],
+            "rejectedToolIds": [],
+            "persistent": false
+          },
+          "syntheticResult": {
+            "type": "advisor-tool-load",
+            "status": "loaded",
+            "enabledToolIds": [
+              "cashflow.list_pending_expenses",
+              "cashflow.resolve_expense_purpose_scope"
+            ],
+            "alreadyLoadedToolIds": [],
+            "availableOnNextModelCall": true,
+            "persistent": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+          "toolCallId": "call-09b35fdf-e457-496b-b710-654c491465ba",
+          "step": 4,
+          "capabilityId": "cashflow.list_pending_expenses",
+          "durationMs": 0,
+          "dataVersionBefore": null,
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "envelopeStatus": "ok",
+            "resultType": "pending-monthly-cashflow-captures",
+            "resultStatus": null,
+            "recordIds": {
+              "captureId": [
+                "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602"
+              ]
+            },
+            "recordCount": null,
+            "fieldIds": [],
+            "categoryIds": [],
+            "errorKind": null
+          },
+          "syntheticResult": {
+            "type": "pending-monthly-cashflow-captures",
+            "captures": [
+              {
+                "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+                "planId": "plan-517da3c3-dcf0-452e-8b20-8b2b556fc709",
+                "conversationId": "conversation-34ebf1b9-183b-414c-9123-41a226430b5f",
+                "label": "租樓",
+                "amountMinor": "2740000",
+                "currency": "HKD",
+                "sourceExcerpt": "租樓 HKD 27,400",
+                "cadence": "monthly",
+                "sourceMessageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6",
+                "version": 1,
+                "sourceType": "conversation",
+                "status": "pending",
+                "resolvedRecordIds": [],
+                "createdAt": "2026-12-02T15:30:24.714Z",
+                "updatedAt": "2026-12-02T15:30:24.714Z"
+              }
+            ],
+            "scopes": [
+              {
+                "scopeId": "monthly-expense-purpose-scope:0f7205e73261020b688a87785e48ad5eafad42ff",
+                "planId": "plan-517da3c3-dcf0-452e-8b20-8b2b556fc709",
+                "conversationId": "conversation-34ebf1b9-183b-414c-9123-41a226430b5f",
+                "fieldId": "monthly_cashflow_record.recordKind",
+                "openingMessageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6",
+                "questionMessageIds": [
+                  "message-5358e2d0-26f4-42ea-b0ad-f57b53c29f09"
+                ],
+                "questionPromptMessageId": null,
+                "receiptId": null,
+                "status": "open",
+                "captureRefs": [
+                  {
+                    "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+                    "expectedVersion": 1,
+                    "status": "open",
+                    "purpose": null,
+                    "priorRecordId": null,
+                    "recordId": null,
+                    "receiptId": null,
+                    "answerMessageId": null
+                  }
+                ],
+                "createdAt": "2026-12-02T15:30:24.726Z",
+                "updatedAt": "2026-12-02T15:30:24.758Z"
+              }
+            ],
+            "count": 1,
+            "excludedFromCalculations": true,
+            "readOnly": true
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-1048d936-3fc0-42a6-8e1e-40b562290a03",
+          "toolCallId": "call-3bbc92ec-9f68-4124-a103-2bba6bba3a53",
+          "step": 5,
+          "capabilityId": "cashflow.resolve_expense_purpose_scope",
+          "durationMs": 3,
+          "dataVersionBefore": null,
+          "dataVersionAfter": "rev-0001-c7caff80",
+          "deduplicated": false,
+          "result": {
+            "envelopeStatus": "ok",
+            "resultType": "expense-purpose-scope-resolution",
+            "resultStatus": "ok",
+            "recordIds": {
+              "captureId": [
+                "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602"
+              ],
+              "recordId": [
+                "monthly-cashflow-74ebf1e2-475e-41ba-b685-34ae390ed315"
+              ],
+              "receiptId": [
+                "planning-receipt-8a0cd159-2d16-447d-b728-e5ea8fb7aa91"
+              ]
+            },
+            "recordCount": 1,
+            "fieldIds": [],
+            "categoryIds": [],
+            "errorKind": null
+          },
+          "syntheticResult": {
+            "type": "expense-purpose-scope-resolution",
+            "status": "ok",
+            "scopeId": "monthly-expense-purpose-scope:0f7205e73261020b688a87785e48ad5eafad42ff",
+            "outcomes": [
+              {
+                "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+                "status": "saved",
+                "recordId": "monthly-cashflow-74ebf1e2-475e-41ba-b685-34ae390ed315",
+                "receiptId": "planning-receipt-8a0cd159-2d16-447d-b728-e5ea8fb7aa91"
+              }
+            ],
+            "savedCount": 1,
+            "unchangedCount": 0,
+            "needsCurrency": [],
+            "rejected": [],
+            "needsFollowup": false,
+            "unresolvedCaptureIds": [],
+            "scopeReceiptId": "planning-receipt-248b6628-bb63-4cd0-93e5-daa942c11664",
+            "recordReceipts": [
+              {
+                "recordId": "monthly-cashflow-74ebf1e2-475e-41ba-b685-34ae390ed315",
+                "receiptId": "planning-receipt-8a0cd159-2d16-447d-b728-e5ea8fb7aa91"
+              }
+            ],
+            "records": [
+              {
+                "recordId": "monthly-cashflow-74ebf1e2-475e-41ba-b685-34ae390ed315",
+                "recordKind": "budget",
+                "categoryId": "housing",
+                "label": "租樓",
+                "amountMinor": "2740000",
+                "currency": "HKD",
+                "month": "2026-12"
+              }
+            ],
+            "persisted": true,
+            "replayed": false
+          }
+        }
+      ],
+      "forcedContinuations": []
+    },
+    {
+      "turnKey": "stale-3",
+      "userText": "更正：租樓其實是上月已發生的實際支出。",
+      "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+      "elapsedMs": 84,
+      "terminal": {
+        "type": "result",
+        "terminalStatus": "completed",
+        "finalText": "【平台整理狀態】1 項遇到版本衝突，未能完成。請以 Canvas 中逐項狀態為準。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+        "responseSafety": {
+          "modelTextSuppressed": true,
+          "source": "verified-platform-outcome",
+          "persistenceStatus": "verified",
+          "assistantMessageId": "message-637746b6-1e09-491e-a828-7c6b17341e36",
+          "terminalStatus": "completed"
+        },
+        "turnOutcome": {
+          "schemaVersion": "northstar-verified-expense-turn-outcome@1.0.0",
+          "planId": "plan-517da3c3-dcf0-452e-8b20-8b2b556fc709",
+          "conversationId": "conversation-34ebf1b9-183b-414c-9123-41a226430b5f",
+          "messageId": "message-8b70d6e0-143c-43a8-9e71-cc74a78b838c",
+          "status": "conflict",
+          "complete": false,
+          "providerIncomplete": false,
+          "readbackVerified": true,
+          "counts": {
+            "pending-captured": 0,
+            "classified-saved": 0,
+            "rejected": 0,
+            "conflict": 1,
+            "unresolved": 0,
+            "not-attempted": 0
+          },
+          "items": [
+            {
+              "capabilityId": "cashflow.resolve_expense_purpose_scope",
+              "status": "conflict",
+              "captureId": null,
+              "recordId": null,
+              "sourceMessageId": "message-8b70d6e0-143c-43a8-9e71-cc74a78b838c",
+              "sourceVersion": null,
+              "recordVersion": null,
+              "receiptId": null,
+              "revisionId": null,
+              "readbackVerified": true,
+              "label": null,
+              "amountMinor": null,
+              "currency": null,
+              "recordKind": null,
+              "month": null,
+              "reason": "這項用途釐清範圍已過期，或目前對話尚未有可回應的助手問題；沒有保存資料。 ",
+              "toolCallId": null
+            }
+          ]
+        }
+      },
+      "toolSubmissions": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+          "toolCallId": "call-3e80501e-8261-4d27-8590-726e404a592a",
+          "step": 1,
+          "stepLimit": 10,
+          "capabilityId": "advisor.read_skill",
+          "dataVersionBefore": "rev-0001-c7caff80",
+          "arguments": {
+            "keys": [
+              "skillId"
+            ],
+            "arrayCounts": {},
+            "stringLengths": {},
+            "scalarValueCount": 1
+          },
+          "syntheticArguments": {
+            "skillId": "household-cashflow"
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+          "toolCallId": "call-50e37e93-26d5-42cc-87a3-93199d44ced2",
+          "step": 2,
+          "stepLimit": 10,
+          "capabilityId": "advisor.read_skill",
+          "dataVersionBefore": "rev-0001-c7caff80",
+          "arguments": {
+            "keys": [
+              "skillId"
+            ],
+            "arrayCounts": {},
+            "stringLengths": {},
+            "scalarValueCount": 1
+          },
+          "syntheticArguments": {
+            "skillId": "property-planning"
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+          "toolCallId": "call-03e4e289-832a-47bb-9554-e271ff56e277",
+          "step": 3,
+          "stepLimit": 10,
+          "capabilityId": "advisor.load_tools",
+          "dataVersionBefore": "rev-0001-c7caff80",
+          "arguments": {
+            "keys": [
+              "toolIds"
+            ],
+            "arrayCounts": {
+              "toolIds": 2
+            },
+            "stringLengths": {},
+            "scalarValueCount": 2
+          },
+          "syntheticArguments": {
+            "toolIds": [
+              "cashflow.list_pending_expenses",
+              "cashflow.resolve_expense_purpose_scope"
+            ]
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+          "toolCallId": "call-85d0f831-627a-4abb-99c4-8d7dea895eef",
+          "step": 4,
+          "stepLimit": 10,
+          "capabilityId": "cashflow.list_pending_expenses",
+          "dataVersionBefore": "rev-0001-c7caff80",
+          "arguments": {
+            "keys": [],
+            "arrayCounts": {},
+            "stringLengths": {},
+            "scalarValueCount": 0
+          },
+          "syntheticArguments": {}
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+          "toolCallId": "call-a6181eb4-54b3-4d69-ad6e-aefdf75977b4",
+          "step": 5,
+          "stepLimit": 10,
+          "capabilityId": "cashflow.resolve_expense_purpose_scope",
+          "dataVersionBefore": "rev-0001-c7caff80",
+          "arguments": {
+            "keys": [
+              "items",
+              "items[0].captureId",
+              "items[0].categoryId",
+              "items[0].currencyExcerpt",
+              "items[0].purpose",
+              "scopeId"
+            ],
+            "arrayCounts": {
+              "items": 1
+            },
+            "stringLengths": {},
+            "scalarValueCount": 4
+          },
+          "syntheticArguments": {
+            "scopeId": "monthly-expense-purpose-scope:0f7205e73261020b688a87785e48ad5eafad42ff",
+            "items": [
+              {
+                "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+                "purpose": "actual",
+                "categoryId": "housing",
+                "currencyExcerpt": null
+              }
+            ]
+          }
+        }
+      ],
+      "toolResults": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+          "toolCallId": "call-3e80501e-8261-4d27-8590-726e404a592a",
+          "step": 1,
+          "capabilityId": "advisor.read_skill",
+          "durationMs": 1,
+          "dataVersionBefore": "rev-0001-c7caff80",
+          "dataVersionAfter": "rev-0001-c7caff80",
+          "deduplicated": false,
+          "result": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skillId": "household-cashflow",
+            "contentBytes": 1571,
+            "persistent": false
+          },
+          "syntheticResult": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skill": {
+              "id": "household-cashflow",
+              "name": "家庭現金流",
+              "version": "1.0.0"
+            },
+            "contentBytes": 1571,
+            "persistent": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+          "toolCallId": "call-50e37e93-26d5-42cc-87a3-93199d44ced2",
+          "step": 2,
+          "capabilityId": "advisor.read_skill",
+          "durationMs": 1,
+          "dataVersionBefore": "rev-0001-c7caff80",
+          "dataVersionAfter": "rev-0001-c7caff80",
+          "deduplicated": false,
+          "result": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skillId": "property-planning",
+            "contentBytes": 1536,
+            "persistent": false
+          },
+          "syntheticResult": {
+            "type": "advisor-skill-read",
+            "status": "loaded",
+            "skill": {
+              "id": "property-planning",
+              "name": "置業規劃",
+              "version": "1.0.0"
+            },
+            "contentBytes": 1536,
+            "persistent": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+          "toolCallId": "call-03e4e289-832a-47bb-9554-e271ff56e277",
+          "step": 3,
+          "capabilityId": "advisor.load_tools",
+          "durationMs": 1,
+          "dataVersionBefore": "rev-0001-c7caff80",
+          "dataVersionAfter": "rev-0001-c7caff80",
+          "deduplicated": false,
+          "result": {
+            "type": "advisor-tool-load",
+            "status": "loaded",
+            "enabledToolIds": [
+              "cashflow.list_pending_expenses",
+              "cashflow.resolve_expense_purpose_scope"
+            ],
+            "rejectedToolIds": [],
+            "persistent": false
+          },
+          "syntheticResult": {
+            "type": "advisor-tool-load",
+            "status": "loaded",
+            "enabledToolIds": [
+              "cashflow.list_pending_expenses",
+              "cashflow.resolve_expense_purpose_scope"
+            ],
+            "alreadyLoadedToolIds": [],
+            "availableOnNextModelCall": true,
+            "persistent": false
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+          "toolCallId": "call-85d0f831-627a-4abb-99c4-8d7dea895eef",
+          "step": 4,
+          "capabilityId": "cashflow.list_pending_expenses",
+          "durationMs": 0,
+          "dataVersionBefore": "rev-0001-c7caff80",
+          "dataVersionAfter": "rev-0001-c7caff80",
+          "deduplicated": false,
+          "result": {
+            "envelopeStatus": "ok",
+            "resultType": "pending-monthly-cashflow-captures",
+            "resultStatus": null,
+            "recordIds": {
+              "captureId": [
+                "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602"
+              ],
+              "receiptId": [
+                "planning-receipt-248b6628-bb63-4cd0-93e5-daa942c11664",
+                "planning-receipt-8a0cd159-2d16-447d-b728-e5ea8fb7aa91"
+              ],
+              "recordId": [
+                "monthly-cashflow-74ebf1e2-475e-41ba-b685-34ae390ed315"
+              ]
+            },
+            "recordCount": null,
+            "fieldIds": [],
+            "categoryIds": [],
+            "errorKind": null
+          },
+          "syntheticResult": {
+            "type": "pending-monthly-cashflow-captures",
+            "captures": [
+              {
+                "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+                "planId": "plan-517da3c3-dcf0-452e-8b20-8b2b556fc709",
+                "conversationId": "conversation-34ebf1b9-183b-414c-9123-41a226430b5f",
+                "label": "租樓",
+                "amountMinor": "2740000",
+                "currency": "HKD",
+                "sourceExcerpt": "租樓 HKD 27,400",
+                "cadence": "monthly",
+                "sourceMessageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6",
+                "version": 2,
+                "sourceType": "conversation",
+                "status": "resolved",
+                "resolvedRecordIds": [
+                  "monthly-cashflow-74ebf1e2-475e-41ba-b685-34ae390ed315"
+                ],
+                "createdAt": "2026-12-02T15:30:24.714Z",
+                "updatedAt": "2026-12-02T15:30:24.836Z"
+              }
+            ],
+            "scopes": [
+              {
+                "scopeId": "monthly-expense-purpose-scope:0f7205e73261020b688a87785e48ad5eafad42ff",
+                "planId": "plan-517da3c3-dcf0-452e-8b20-8b2b556fc709",
+                "conversationId": "conversation-34ebf1b9-183b-414c-9123-41a226430b5f",
+                "fieldId": "monthly_cashflow_record.recordKind",
+                "openingMessageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6",
+                "questionMessageIds": [
+                  "message-5358e2d0-26f4-42ea-b0ad-f57b53c29f09"
+                ],
+                "questionPromptMessageId": null,
+                "receiptId": "planning-receipt-248b6628-bb63-4cd0-93e5-daa942c11664",
+                "status": "resolved",
+                "captureRefs": [
+                  {
+                    "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+                    "expectedVersion": 2,
+                    "status": "saved",
+                    "purpose": "budget",
+                    "priorRecordId": null,
+                    "recordId": "monthly-cashflow-74ebf1e2-475e-41ba-b685-34ae390ed315",
+                    "receiptId": "planning-receipt-8a0cd159-2d16-447d-b728-e5ea8fb7aa91",
+                    "answerMessageId": "message-8a19134b-0bd2-4d6b-8b84-93509fc35768"
+                  }
+                ],
+                "createdAt": "2026-12-02T15:30:24.726Z",
+                "updatedAt": "2026-12-02T15:30:24.836Z"
+              }
+            ],
+            "count": 1,
+            "excludedFromCalculations": true,
+            "readOnly": true
+          }
+        },
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-0f4b93aa-0609-44c5-9b46-e8da839a15a0",
+          "toolCallId": "call-a6181eb4-54b3-4d69-ad6e-aefdf75977b4",
+          "step": 5,
+          "capabilityId": "cashflow.resolve_expense_purpose_scope",
+          "durationMs": 1,
+          "dataVersionBefore": "rev-0001-c7caff80",
+          "dataVersionAfter": null,
+          "deduplicated": false,
+          "result": {
+            "envelopeStatus": "conflict",
+            "resultType": "capability-error",
+            "resultStatus": "conflict",
+            "recordIds": {},
+            "recordCount": null,
+            "fieldIds": [],
+            "categoryIds": [],
+            "errorKind": "conflict"
+          },
+          "syntheticResult": {
+            "type": "capability-error",
+            "status": "conflict",
+            "message": "這項用途釐清範圍已過期，或目前對話尚未有可回應的助手問題；沒有保存資料。 "
+          }
+        }
+      ],
+      "forcedContinuations": []
+    }
+  ],
+  "expected": {
+    "toolCalls": [
+      "cashflow.capture_pending_expenses",
+      "cashflow.open_expense_purpose_scope",
+      "cashflow.prepare_expense_purpose_followup",
+      "cashflow.list_pending_expenses",
+      "cashflow.resolve_expense_purpose_scope"
+    ],
+    "savedBudgetDelta": 1,
+    "savedActualDelta": 0,
+    "pendingCaptureDelta": 1,
+    "staleScopeRejected": true
+  },
+  "actual": {
+    "expectedFinancialToolsObserved": true,
+    "noUnexpectedFinancialTools": true,
+    "allTurnsCompleted": true,
+    "noEmptyToolLoads": true,
+    "expectedStoreDeltasMatch": true,
+    "budgetDelta": 1,
+    "actualDelta": 0,
+    "pendingCaptureDelta": 1,
+    "falseSavedClaimVisible": false,
+    "staleRejectionCount": 2,
+    "assistantMessagesPersisted": 3,
+    "platformSteps": 7,
+    "totalSteps": 15,
+    "forcedContinuations": 3,
+    "providerCalls": 0,
+    "toolSchemaCallCount": 18,
+    "propertyAdviceVisible": false,
+    "multiIntentProductPass": false
+  },
+  "missingExpectedTools": [],
+  "unexpectedFinancialTools": [],
+  "promptCost": {
+    "calls": [
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-1",
+        "turnIndex": 1,
+        "attempt": 1,
+        "phase": "capture_current_state_monthly_expenses",
+        "toolChoice": {
+          "type": "function",
+          "function": {
+            "name": "cashflow_capture_pending_expenses"
+          }
+        },
+        "visibleToolIds": [
+          "cashflow.capture_pending_expenses"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 4,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 35,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 0,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 1691,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 1,
+          "toolResultCount": 0,
+          "serializedRequestBytes": 78710
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-1",
+        "turnIndex": 1,
+        "attempt": 2,
+        "phase": "open_expense_purpose_clarification_scope",
+        "toolChoice": {
+          "type": "function",
+          "function": {
+            "name": "cashflow_open_expense_purpose_scope"
+          }
+        },
+        "visibleToolIds": [
+          "cashflow.open_expense_purpose_scope"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 62,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 35,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 643,
+          "toolDirectoryBytes": 12190,
+          "toolSchemaBytes": 890,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 1,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 78438
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-1",
+        "turnIndex": 1,
+        "attempt": 3,
+        "phase": "prepare_expense_clarification_question",
+        "toolChoice": {
+          "type": "function",
+          "function": {
+            "name": "cashflow_prepare_expense_purpose_followup"
+          }
+        },
+        "visibleToolIds": [
+          "cashflow.prepare_expense_purpose_followup"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 62,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 35,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 1139,
+          "toolDirectoryBytes": 12190,
+          "toolSchemaBytes": 758,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 1,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 78860
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-1",
+        "turnIndex": 1,
+        "attempt": 4,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 62,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 35,
+          "systemInstructionBytes": 64847,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 1495,
+          "toolDirectoryBytes": 12190,
+          "toolSchemaBytes": 868,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 2,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 81294
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-1",
+        "turnIndex": 1,
+        "attempt": 5,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 62,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 35,
+          "systemInstructionBytes": 64847,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 3337,
+          "toolDirectoryBytes": 12190,
+          "toolSchemaBytes": 868,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 2,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 83207
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-1",
+        "turnIndex": 1,
+        "attempt": 6,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 62,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 35,
+          "systemInstructionBytes": 64847,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 5139,
+          "toolDirectoryBytes": 12190,
+          "toolSchemaBytes": 868,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 2,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 85079
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-2",
+        "turnIndex": 2,
+        "attempt": 1,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 6,
+          "historyMessages": 2,
+          "historyBytes": 411,
+          "currentMessageBytes": 24,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 0,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 868,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 2,
+          "toolResultCount": 0,
+          "serializedRequestBytes": 78285
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-2",
+        "turnIndex": 2,
+        "attempt": 2,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 7,
+          "historyMessages": 2,
+          "historyBytes": 411,
+          "currentMessageBytes": 24,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 1920,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 868,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 2,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 80307
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-2",
+        "turnIndex": 2,
+        "attempt": 3,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 7,
+          "historyMessages": 2,
+          "historyBytes": 411,
+          "currentMessageBytes": 24,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 3722,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 868,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 2,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 82179
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-2",
+        "turnIndex": 2,
+        "attempt": 4,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "cashflow.list_pending_expenses",
+          "cashflow.resolve_expense_purpose_scope",
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 7,
+          "historyMessages": 2,
+          "historyBytes": 411,
+          "currentMessageBytes": 24,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 4002,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 3151,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 4,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 84774
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-2",
+        "turnIndex": 2,
+        "attempt": 5,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "cashflow.list_pending_expenses",
+          "cashflow.resolve_expense_purpose_scope",
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 7,
+          "historyMessages": 2,
+          "historyBytes": 411,
+          "currentMessageBytes": 24,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 5505,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 3151,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 4,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 86421
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-2",
+        "turnIndex": 2,
+        "attempt": 6,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "cashflow.list_pending_expenses",
+          "cashflow.resolve_expense_purpose_scope",
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 7,
+          "historyMessages": 2,
+          "historyBytes": 411,
+          "currentMessageBytes": 24,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 6556,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 3151,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 4,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 87574
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-3",
+        "turnIndex": 3,
+        "attempt": 1,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 8,
+          "historyMessages": 4,
+          "historyBytes": 643,
+          "currentMessageBytes": 57,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 0,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 868,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 2,
+          "toolResultCount": 0,
+          "serializedRequestBytes": 78615
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-3",
+        "turnIndex": 3,
+        "attempt": 2,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 9,
+          "historyMessages": 4,
+          "historyBytes": 643,
+          "currentMessageBytes": 57,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 1920,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 868,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 2,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 80637
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-3",
+        "turnIndex": 3,
+        "attempt": 3,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 9,
+          "historyMessages": 4,
+          "historyBytes": 643,
+          "currentMessageBytes": 57,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 3722,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 868,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 2,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 82509
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-3",
+        "turnIndex": 3,
+        "attempt": 4,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "cashflow.list_pending_expenses",
+          "cashflow.resolve_expense_purpose_scope",
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 9,
+          "historyMessages": 4,
+          "historyBytes": 643,
+          "currentMessageBytes": 57,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 4002,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 3151,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 4,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 85104
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-3",
+        "turnIndex": 3,
+        "attempt": 5,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "cashflow.list_pending_expenses",
+          "cashflow.resolve_expense_purpose_scope",
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 63,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 9,
+          "historyMessages": 4,
+          "historyBytes": 643,
+          "currentMessageBytes": 57,
+          "systemInstructionBytes": 62833,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 5765,
+          "toolDirectoryBytes": 12389,
+          "toolSchemaBytes": 3151,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 4,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 87023
+        }
+      },
+      {
+        "variant": "skill-lazy",
+        "caseId": "stale-scope",
+        "turnKey": "stale-3",
+        "turnIndex": 3,
+        "attempt": 6,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "cashflow.list_pending_expenses",
+          "advisor.read_skill",
+          "advisor.load_tools"
+        ],
+        "directoryEntryCount": 2,
+        "skillCatalogIds": [
+          "household-cashflow",
+          "property-planning"
+        ],
+        "authorizedCapabilityCount": 62,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 10,
+          "historyMessages": 4,
+          "historyBytes": 643,
+          "currentMessageBytes": 57,
+          "systemInstructionBytes": 63678,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 6024,
+          "toolDirectoryBytes": 12191,
+          "toolSchemaBytes": 1389,
+          "directoryEntryCount": 2,
+          "visibleToolCount": 3,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 86208
+        }
+      }
+    ],
+    "runtimeAttempts": 18,
+    "runtimeProviderCalls": 0,
+    "totalSerializedRequestBytes": 1485224,
+    "totalToolSchemaBytes": 28295,
+    "totalToolDirectoryBytes": 221809,
+    "totalSystemInstructionBytes": 1137881,
+    "totalHistoryBytes": 6324,
+    "totalToolResultContextBytes": 54891,
+    "visibleToolCounts": [
+      1,
+      1,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      4,
+      4,
+      4,
+      2,
+      2,
+      2,
+      4,
+      4,
+      3
+    ],
+    "visibleToolIdsByCall": [
+      [
+        "cashflow.capture_pending_expenses"
+      ],
+      [
+        "cashflow.open_expense_purpose_scope"
+      ],
+      [
+        "cashflow.prepare_expense_purpose_followup"
+      ],
+      [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "cashflow.list_pending_expenses",
+        "cashflow.resolve_expense_purpose_scope",
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "cashflow.list_pending_expenses",
+        "cashflow.resolve_expense_purpose_scope",
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "cashflow.list_pending_expenses",
+        "cashflow.resolve_expense_purpose_scope",
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "cashflow.list_pending_expenses",
+        "cashflow.resolve_expense_purpose_scope",
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "cashflow.list_pending_expenses",
+        "cashflow.resolve_expense_purpose_scope",
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      [
+        "cashflow.list_pending_expenses",
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ]
+    ],
+    "perCallMetrics": [
+      {
+        "turnKey": "stale-1",
+        "attempt": 1,
+        "phase": "capture_current_state_monthly_expenses",
+        "toolChoice": {
+          "type": "function",
+          "function": {
+            "name": "cashflow_capture_pending_expenses"
+          }
+        },
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 4,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 35,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 0,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 1691,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 1,
+        "toolResultCount": 0,
+        "serializedRequestBytes": 78710
+      },
+      {
+        "turnKey": "stale-1",
+        "attempt": 2,
+        "phase": "open_expense_purpose_clarification_scope",
+        "toolChoice": {
+          "type": "function",
+          "function": {
+            "name": "cashflow_open_expense_purpose_scope"
+          }
+        },
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 5,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 35,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 643,
+        "toolDirectoryBytes": 12190,
+        "toolSchemaBytes": 890,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 1,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 78438
+      },
+      {
+        "turnKey": "stale-1",
+        "attempt": 3,
+        "phase": "prepare_expense_clarification_question",
+        "toolChoice": {
+          "type": "function",
+          "function": {
+            "name": "cashflow_prepare_expense_purpose_followup"
+          }
+        },
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 5,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 35,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 1139,
+        "toolDirectoryBytes": 12190,
+        "toolSchemaBytes": 758,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 1,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 78860
+      },
+      {
+        "turnKey": "stale-1",
+        "attempt": 4,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 5,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 35,
+        "systemInstructionBytes": 64847,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 1495,
+        "toolDirectoryBytes": 12190,
+        "toolSchemaBytes": 868,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 2,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 81294
+      },
+      {
+        "turnKey": "stale-1",
+        "attempt": 5,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 5,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 35,
+        "systemInstructionBytes": 64847,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 3337,
+        "toolDirectoryBytes": 12190,
+        "toolSchemaBytes": 868,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 2,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 83207
+      },
+      {
+        "turnKey": "stale-1",
+        "attempt": 6,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 5,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 35,
+        "systemInstructionBytes": 64847,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 5139,
+        "toolDirectoryBytes": 12190,
+        "toolSchemaBytes": 868,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 2,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 85079
+      },
+      {
+        "turnKey": "stale-2",
+        "attempt": 1,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 6,
+        "historyMessages": 2,
+        "historyBytes": 411,
+        "currentMessageBytes": 24,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 0,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 868,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 2,
+        "toolResultCount": 0,
+        "serializedRequestBytes": 78285
+      },
+      {
+        "turnKey": "stale-2",
+        "attempt": 2,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 7,
+        "historyMessages": 2,
+        "historyBytes": 411,
+        "currentMessageBytes": 24,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 1920,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 868,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 2,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 80307
+      },
+      {
+        "turnKey": "stale-2",
+        "attempt": 3,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 7,
+        "historyMessages": 2,
+        "historyBytes": 411,
+        "currentMessageBytes": 24,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 3722,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 868,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 2,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 82179
+      },
+      {
+        "turnKey": "stale-2",
+        "attempt": 4,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 7,
+        "historyMessages": 2,
+        "historyBytes": 411,
+        "currentMessageBytes": 24,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 4002,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 3151,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 4,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 84774
+      },
+      {
+        "turnKey": "stale-2",
+        "attempt": 5,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 7,
+        "historyMessages": 2,
+        "historyBytes": 411,
+        "currentMessageBytes": 24,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 5505,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 3151,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 4,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 86421
+      },
+      {
+        "turnKey": "stale-2",
+        "attempt": 6,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 7,
+        "historyMessages": 2,
+        "historyBytes": 411,
+        "currentMessageBytes": 24,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 6556,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 3151,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 4,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 87574
+      },
+      {
+        "turnKey": "stale-3",
+        "attempt": 1,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 8,
+        "historyMessages": 4,
+        "historyBytes": 643,
+        "currentMessageBytes": 57,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 0,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 868,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 2,
+        "toolResultCount": 0,
+        "serializedRequestBytes": 78615
+      },
+      {
+        "turnKey": "stale-3",
+        "attempt": 2,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 9,
+        "historyMessages": 4,
+        "historyBytes": 643,
+        "currentMessageBytes": 57,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 1920,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 868,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 2,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 80637
+      },
+      {
+        "turnKey": "stale-3",
+        "attempt": 3,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 9,
+        "historyMessages": 4,
+        "historyBytes": 643,
+        "currentMessageBytes": 57,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 3722,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 868,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 2,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 82509
+      },
+      {
+        "turnKey": "stale-3",
+        "attempt": 4,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 9,
+        "historyMessages": 4,
+        "historyBytes": 643,
+        "currentMessageBytes": 57,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 4002,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 3151,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 4,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 85104
+      },
+      {
+        "turnKey": "stale-3",
+        "attempt": 5,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 9,
+        "historyMessages": 4,
+        "historyBytes": 643,
+        "currentMessageBytes": 57,
+        "systemInstructionBytes": 62833,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 5765,
+        "toolDirectoryBytes": 12389,
+        "toolSchemaBytes": 3151,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 4,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 87023
+      },
+      {
+        "turnKey": "stale-3",
+        "attempt": 6,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 10,
+        "historyMessages": 4,
+        "historyBytes": 643,
+        "currentMessageBytes": 57,
+        "systemInstructionBytes": 63678,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 6024,
+        "toolDirectoryBytes": 12191,
+        "toolSchemaBytes": 1389,
+        "directoryEntryCount": 2,
+        "visibleToolCount": 3,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 86208
+      }
+    ]
+  },
+  "storeReadback": {
+    "planSchemaVersion": "northstar-local-store-14",
+    "revisionIdBefore": null,
+    "revisionIdAfter": "rev-0001-c7caff80",
+    "savedRecordsBefore": [],
+    "savedRecordDelta": [
+      {
+        "recordId": "monthly-cashflow-74ebf1e2-475e-41ba-b685-34ae390ed315",
+        "recordKind": "budget",
+        "categoryId": "housing",
+        "amountMinor": "2740000",
+        "currency": "HKD",
+        "month": "2026-12"
+      }
+    ],
+    "pendingCaptureDelta": [
+      {
+        "captureId": "monthly-cashflow-capture-ab52974cdd93518fc095e8a97b8ac8d670c13602",
+        "label": "租樓",
+        "amountMinor": "2740000",
+        "currency": "HKD",
+        "status": "resolved",
+        "version": 2,
+        "sourceMessageId": "message-bd68f29b-0bb9-4824-93f6-791de21ccdb6"
+      }
+    ],
+    "newReceipts": [
+      {
+        "receiptId": "planning-receipt-8a0cd159-2d16-447d-b728-e5ea8fb7aa91",
+        "entityId": "monthly-cashflow-74ebf1e2-475e-41ba-b685-34ae390ed315",
+        "entityType": "monthly_cashflow_record",
+        "command": "resolve-monthly-cashflow-purpose",
+        "idempotencyKey": "monthly-cashflow-purpose:expense-purpose:799c1722dd5b011cd10e9ea07c472fe3b3b5f52e:00"
+      }
+    ],
+    "durableFileMatchesHttpRecordIds": true,
+    "currentRevisionExistsOnDisk": true,
+    "finalAssistantMessages": [
+      {
+        "messageId": "message-5358e2d0-26f4-42ea-b0ad-f57b53c29f09",
+        "turnId": "conversation-turn-8ad72634-5822-4270-bbfd-d63d3050ed0e",
+        "terminalStatus": "completed",
+        "content": "【平台整理狀態】已把 1 項保留在待整理清單；尚未正式保存為預算或實際開支，也不納入收支計算。請回答下方的用途問題後再分類。\n\n你列出的每項支出，打算作每月預算，還是記錄已發生的實際開支？\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。"
+      },
+      {
+        "messageId": "message-ccf13994-32dd-471d-b583-5f37dbd05666",
+        "turnId": "conversation-turn-68983081-19aa-412c-afa8-daeff96e92dd",
+        "terminalStatus": "completed",
+        "content": "【平台保存核對】Store 讀回及保存回條已核實 1 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。"
+      },
+      {
+        "messageId": "message-637746b6-1e09-491e-a828-7c6b17341e36",
+        "turnId": "conversation-turn-550f303e-bf56-4d30-97ac-d366b2d0bd19",
+        "terminalStatus": "completed",
+        "content": "【平台整理狀態】1 項遇到版本衝突，未能完成。請以 Canvas 中逐項狀態為準。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。"
+      }
+    ]
+  },
+  "scriptedFixtureOnly": true,
+  "semanticModelEvidence": "NOT PROVIDED: the fixture schedule determines skill/tool proposals; zero Provider calls."
+}

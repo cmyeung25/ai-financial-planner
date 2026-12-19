@@ -1,0 +1,113 @@
+{
+  "goal": "G03-A1",
+  "case": "B",
+  "mode": "typed-advisory",
+  "capturedAt": "2026-12-01T07:52:00.6966821+08:00",
+  "status": "BLOCKED_DIRECT_LOOPBACK",
+  "directUrl": "http://127.0.0.1:4298/",
+  "gitHead": "8047f2f016800dc1f62c06da82411a93e94ca6b7",
+  "workingTreeEntryCount": 143,
+  "candidateFingerprint": [
+    "{",
+    "  \"algorithm\": \"SHA-256\",",
+    "  \"formatVersion\": 1,",
+    "  \"fingerprint\": \"fd2f882cfe97690cab838d92644f4c4f470034b9ffdbb59871b1f6a1e8ab72ce\",",
+    "  \"fileCount\": 168,",
+    "  \"includedRoots\": [",
+    "    \"AGENTS.md\",",
+    "    \"README.md\",",
+    "    \"package.json\",",
+    "    \"package-lock.json\",",
+    "    \"src\",",
+    "    \"public\",",
+    "    \"scripts\",",
+    "    \"test\",",
+    "    \"docs/v4-rebuild/00-project-start-handoff.md\",",
+    "    \"docs/v4-rebuild/01-product-requirements.md\",",
+    "    \"docs/v4-rebuild/02-architecture-and-framework-selection.md\",",
+    "    \"docs/v4-rebuild/03-ux-specification.md\",",
+    "    \"docs/v4-rebuild/04-domain-and-calculation-contract.md\",",
+    "    \"docs/v4-rebuild/05-tool-and-api-contract.md\",",
+    "    \"docs/v4-rebuild/06-epics-and-user-stories.md\",",
+    "    \"docs/v4-rebuild/07-quality-security-and-evaluation.md\",",
+    "    \"docs/v4-rebuild/08-consistency-and-experience-review.md\",",
+    "    \"docs/v4-rebuild/09-design-system.md\",",
+    "    \"docs/adr/0001-local-demo-slice.md\",",
+    "    \"docs/adr/0002-local-product-slice.md\",",
+    "    \"docs/adr/0003-local-run-events.md\",",
+    "    \"docs/adr/0004-agent-harness-and-local-stack.md\",",
+    "    \"docs/adr/0005-session-only-financial-analysis.md\",",
+    "    \"docs/adr/0006-actual-observation-intake.md\",",
+    "    \"docs/adr/0007-actual-unchanged-observations.md\",",
+    "    \"docs/adr/0008-conversational-fact-capture.md\",",
+    "    \"docs/adr/0009-chatgpt-plan-usage.md\"",
+    "  ],",
+    "  \"excludedPaths\": [",
+    "    \".git/\",",
+    "    \".northstar-data/\",",
+    "    \".test-data/\",",
+    "    \"dist/\",",
+    "    \"docs/v4-rebuild/10-local-slice-evidence.md\",",
+    "    \"docs/v4-rebuild/11-candidate-traceability.md\"",
+    "  ]",
+    "}"
+  ],
+  "protocolSkillSha256": "7610329E8730F075F3589D7518B4F9470D7C67395DC652C9265F470729179A91",
+  "configuredStartupOutput": [
+    "North Star V4 local demo: http://127.0.0.1:4298",
+    "Advisor route: chatgpt-plan; gpt-6-luna/max"
+  ],
+  "startupFlags": {
+    "PORT": "4298",
+    "PORTLESS_URL": "unset",
+    "NORTHSTAR_HARNESS_MINIMAL_CONTEXT": "1",
+    "NORTHSTAR_G03_A1_REPLY_CONTRACT": "typed-advisory",
+    "NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2": "1",
+    "NORTHSTAR_HARNESS_RELIABILITY_V1": "1",
+    "HOST": "127.0.0.1"
+  },
+  "listenerObservation": "Get-NetTCPConnection showed PID 40200 running node.exe src/server.mjs on 127.0.0.1:4298; process was stopped using its task-owned session; after restart and stop, 4298 is free.",
+  "attempts": [
+    {
+      "timeoutSeconds": 8,
+      "method": "Invoke-WebRequest GET /",
+      "result": "timeout"
+    },
+    {
+      "timeoutSeconds": 3,
+      "method": "raw TcpClient BeginConnect 127.0.0.1:4298",
+      "result": "TCP_CONNECT_TIMEOUT"
+    },
+    {
+      "method": "Chrome reload same direct URL",
+      "result": "ERR_CONNECTION_TIMED_OUT"
+    }
+  ],
+  "store": {
+    "openScopeCount": 0,
+    "schemaVersion": "northstar-local-store-14",
+    "conversationStoreKeys": [
+      "schemaVersion",
+      "planId",
+      "activeConversationId",
+      "updatedAt",
+      "conversations"
+    ],
+    "monthlyCashflowRecordCount": 0,
+    "conversationPlanKeys": [
+      "schemaVersion",
+      "activePlanId",
+      "plans"
+    ],
+    "dataDirectory": ".test-data/northstar-live-g03-a1-B-20261201-074950",
+    "planId": "plan-local-default",
+    "revisionNumber": 0,
+    "pendingCaptureCount": 0
+  },
+  "planCreation": "NOT RUN: local HTTP endpoints were unreachable; no isolated B plan created",
+  "consent": "NOT VERIFIED; process-scoped consent could not be read or toggled through UI/API",
+  "providerRequests": 0,
+  "runtimeAttempts": 0,
+  "providerPromptSent": null,
+  "stopReason": "Fixed direct-loopback client connection timed out even though Node listener was present. Per test protocol, no Portless fallback or firewall change."
+}

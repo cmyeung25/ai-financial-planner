@@ -70,7 +70,8 @@ test("Agents SDK owns the local model tool cycle and maps its typed tool back to
     assert.ok(requests[0].tools.some((item) => item.function.name === "planning_get_coverage"));
     assert.ok(requests[0].tools.some((item) => item.function.name === "planning_get_goal_history"),
       "the history capability has a runtime schema and is callable by the advisor");
-    assert.ok(requests[0].tools.some((item) => item.function.name === "intake_save_conversation_facts"));
+    assert.ok(requests[0].tools.some((item) => item.function.name === "financial_facts_prepare_batch"));
+    assert.equal(requests[0].tools.some((item) => item.function.name === "intake_save_conversation_facts"), false);
     assert.equal(requests[0].tool_choice, "auto");
     assert.equal(requests[1].tools.some((item) => item.function.name === "canvas_present_intake_form"), false,
       "the completed form operation cannot repeat in the same run");
@@ -84,8 +85,10 @@ test("Agents SDK owns the local model tool cycle and maps its typed tool back to
     assert.equal(result.form.formId, "family-budget-v2");
     assert.equal(result.providerMode, "local-openai-compatible");
     assert.match(result.final.text, /預算表格已打開/u);
-    assert.match(result.final.text, /這仍是草稿，還未記錄/u);
-    assert.deepEqual(streamed.map((event) => event.type), ["started", "thinking-summary", "tool-status", "capability-result", "tool-status", "form", "final"]);
+    assert.match(result.final.text, /按一次記錄便會保存/u);
+    assert.deepEqual(streamed.filter((event) => event.type !== "diagnostic-trace").map((event) => event.type),
+      ["started", "thinking-summary", "tool-status", "capability-result", "tool-status", "form", "final"]);
+    assert.ok(streamed.some((event) => event.type === "diagnostic-trace" && event.event === "run_context"));
   } finally {
     globalThis.fetch = previousFetch;
   }
@@ -286,6 +289,47 @@ test("an unexpected capability exception aborts the run and never emits a succes
   assert.equal(modelCalls, 1, "a failed tool does not silently start another model turn");
   assert.deepEqual(events.filter((event) => event.type === "tool-status").map((event) => event.status), ["running", "failed"]);
   assert.equal(events.some((event) => event.type === "form" || event.type === "final"), false);
+});
+
+test("a provider interruption after a successful financial save returns the saved receipt", async () => {
+  let modelCalls = 0;
+  const fact = {
+    fieldId: "as_is_monthly_income_self", subjectId: null, financialItemId: null, value: "48000",
+    unit: "currency_amount", currency: "HKD", cadence: "monthly", temporalBasis: "current-state",
+    validFrom: null, validTo: null, ownerId: null, payerId: null,
+    sourceExcerpt: "我每月薪金是 HKD 48,000。"
+  };
+  const runtime = createTestRuntime({
+    model: {
+      providerMode: "synthetic-provider-interruption",
+      async complete({ phase, recoveryInstruction }) {
+        modelCalls += 1;
+        if (modelCalls === 1) return { type: "tool_call", name: "financial_facts.prepare", arguments: fact };
+        if (modelCalls === 3) {
+          assert.equal(phase, "resume_interrupted_tool_run");
+          assert.match(recoveryInstruction, /Do not repeat successful writes/u);
+        }
+        throw new Error("synthetic provider interruption after save");
+      }
+    },
+    catalog: {
+      async execute(name) {
+        assert.equal(name, "financial_facts.prepare");
+        return { status: "ok", result: { type: "financial-fact-save", status: "ok", fact } };
+      }
+    }
+  });
+  const result = await runtime.startIntent(fact.sourceExcerpt, {
+    runId: "run-synthetic-provider-interruption-after-save",
+    planId: "plan-local-default",
+    currentUserText: fact.sourceExcerpt,
+    history: []
+  });
+
+  assert.equal(modelCalls, 3, "the harness gets one bounded recovery attempt after a successful direct save");
+  assert.match(result.final.text, /本人每月收入：48,000 HKD/u);
+  assert.match(result.final.text, /後續整理回覆未完成/u);
+  assert.equal(result.toolResults.length, 1);
 });
 
 test("an already cancelled framework run does not invoke its model adapter", async () => {

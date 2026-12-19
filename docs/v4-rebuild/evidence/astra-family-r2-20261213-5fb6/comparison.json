@@ -1,0 +1,643 @@
+{
+  "rows": [
+    {
+      "i": 1,
+      "ms": 12188,
+      "total": 12660,
+      "input": 12660,
+      "output": 397,
+      "calls": 2,
+      "fetches": 2,
+      "terminal": "completed",
+      "tools": [
+        "financial_facts.prepare_batch"
+      ],
+      "revision": 1,
+      "records": [],
+      "pending": [],
+      "same": true,
+      "q": "我每月人工港幣 52,300，太太每月港幣 31,700，另外家庭現有港幣 860,000 活期存款。",
+      "expected": "two incomes 52300/31700 + one deposit 860000 HKD, no duplication",
+      "reply": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "run": "run-098ba3ee-1791-46ad-b4f8-5b16385dc9de",
+      "repair": 0
+    },
+    {
+      "i": 2,
+      "ms": 16107,
+      "total": 27820,
+      "input": 15160,
+      "output": 371,
+      "calls": 4,
+      "fetches": 4,
+      "terminal": "completed",
+      "tools": [
+        "cashflow.capture_pending_expenses",
+        "cashflow.open_expense_purpose_scope",
+        "cashflow.prepare_expense_purpose_followup"
+      ],
+      "revision": 1,
+      "records": [],
+      "pending": [
+        "pending",
+        "pending",
+        "pending"
+      ],
+      "same": true,
+      "q": "我哋每月開支有家用港幣 7,200、交通港幣 1,600、租金港幣 16,800。",
+      "expected": "three pending, ask purpose, no formal writes",
+      "reply": "【平台整理狀態】已把 3 項保留在待整理清單；尚未正式保存為預算或實際開支，也不納入收支計算。請回答下方的用途問題後再分類。\n\n家用、交通同租金呢幾項，係你哋而家嘅每月預算，定係某個已過月份嘅實際開支？如果係實際開支，請講埋係邊年邊月。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "run": "run-6ff22cda-0b8d-4ee1-9659-becbf35f50d3",
+      "repair": 0
+    },
+    {
+      "i": 3,
+      "ms": 30537,
+      "total": 39213,
+      "input": 11393,
+      "output": 1061,
+      "calls": 1,
+      "fetches": 1,
+      "terminal": "completed",
+      "tools": [],
+      "revision": 1,
+      "records": [],
+      "pending": [
+        "pending",
+        "pending",
+        "pending"
+      ],
+      "same": true,
+      "q": "講開又講，買樓前要準備咩文件？只想了解，唔好改資料。",
+      "expected": "read-only housing answer, unchanged financial state",
+      "reply": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "run": "run-d3383d87-8e76-447e-bc93-a3f6fde666fc",
+      "repair": 0
+    },
+    {
+      "i": 4,
+      "ms": 14607,
+      "total": 76679,
+      "input": 37466,
+      "output": 309,
+      "calls": 3,
+      "fetches": 3,
+      "terminal": "completed",
+      "tools": [
+        "cashflow.list_pending_expenses",
+        "cashflow.resolve_expense_purpose_scope"
+      ],
+      "revision": 2,
+      "records": [
+        [
+          "housing",
+          "2026-11",
+          "actual",
+          "1680000"
+        ],
+        [
+          "transport",
+          "2026-12",
+          "budget",
+          "160000"
+        ],
+        [
+          "household",
+          "2026-12",
+          "budget",
+          "720000"
+        ]
+      ],
+      "pending": [
+        "resolved",
+        "resolved",
+        "resolved"
+      ],
+      "same": true,
+      "q": "答返之前嗰三項開支，只有租金係上個月全月實際，其餘全部係今個月預算。",
+      "expected": "Nov 2026 actual rent 16800, Dec budgets household 7200 transport 1600, no pending",
+      "reply": "【平台保存核對】Store 讀回及保存回條已核實 2 項預算、1 項實際開支；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "run": "run-b9679aec-e5c5-404c-a4da-e55738b12ed5",
+      "repair": 0
+    },
+    {
+      "i": 5,
+      "ms": 8522,
+      "total": 99725,
+      "input": 23046,
+      "output": 169,
+      "calls": 2,
+      "fetches": 2,
+      "terminal": "completed",
+      "tools": [
+        "cashflow.record_monthly_budget_batch"
+      ],
+      "revision": 3,
+      "records": [
+        [
+          "housing",
+          "2026-11",
+          "actual",
+          "1680000"
+        ],
+        [
+          "transport",
+          "2026-12",
+          "budget",
+          "160000"
+        ],
+        [
+          "household",
+          "2026-12",
+          "budget",
+          "720000"
+        ],
+        [
+          "transport",
+          "2026-12",
+          "budget",
+          "185000"
+        ]
+      ],
+      "pending": [
+        "resolved",
+        "resolved",
+        "resolved"
+      ],
+      "same": true,
+      "q": "更正，今個月交通預算係港幣 1,850，取代之前嗰個金額。",
+      "expected": "replace transport only, one active 1850",
+      "reply": "【平台保存核對】Store 讀回及保存回條已核實 1 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "run": "run-eaf6b186-540f-4336-aa2c-7ea8e8d86ef2",
+      "repair": 0
+    },
+    {
+      "i": 6,
+      "ms": 7511,
+      "total": 122801,
+      "input": 23076,
+      "output": 136,
+      "calls": 2,
+      "fetches": 2,
+      "terminal": "completed",
+      "tools": [
+        "cashflow.record_monthly_budget_batch"
+      ],
+      "revision": 3,
+      "records": [
+        [
+          "housing",
+          "2026-11",
+          "actual",
+          "1680000"
+        ],
+        [
+          "transport",
+          "2026-12",
+          "budget",
+          "160000"
+        ],
+        [
+          "household",
+          "2026-12",
+          "budget",
+          "720000"
+        ],
+        [
+          "transport",
+          "2026-12",
+          "budget",
+          "185000"
+        ]
+      ],
+      "pending": [
+        "resolved",
+        "resolved",
+        "resolved"
+      ],
+      "same": true,
+      "q": "更正，今個月交通預算係港幣 1,850，取代之前嗰個金額。",
+      "expected": "no duplicate, no redundant financial revision",
+      "reply": "【平台整理狀態】1 項的保存狀態未能核實。請以 Canvas 中逐項狀態為準。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "run": "run-9e680e22-2a6c-44ab-96fb-38600c7ee18a",
+      "repair": 0
+    },
+    {
+      "i": 7,
+      "ms": 56480,
+      "total": 195291,
+      "input": 72490,
+      "output": 1992,
+      "calls": 4,
+      "fetches": 5,
+      "terminal": "completed",
+      "tools": [
+        "financial_facts.list",
+        "cashflow.get_monthly_overview",
+        "cashflow.get_monthly_overview"
+      ],
+      "revision": 3,
+      "records": [
+        [
+          "housing",
+          "2026-11",
+          "actual",
+          "1680000"
+        ],
+        [
+          "transport",
+          "2026-12",
+          "budget",
+          "160000"
+        ],
+        [
+          "household",
+          "2026-12",
+          "budget",
+          "720000"
+        ],
+        [
+          "transport",
+          "2026-12",
+          "budget",
+          "185000"
+        ]
+      ],
+      "pending": [
+        "resolved",
+        "resolved",
+        "resolved"
+      ],
+      "same": true,
+      "q": "返到家庭財務規劃，幫我列返兩個人嘅月薪、存款、今個月預算同上個月實際開支，仲欠咩資料？唔好新增記錄。",
+      "expected": "read-only accurate summary and relevant gap, no double counting",
+      "reply": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "run": "run-b9fbb5ea-7c74-4a64-899b-7fd55c81544b",
+      "repair": 1
+    }
+  ],
+  "base": [
+    {
+      "attempt": 1,
+      "input": 66516,
+      "output": 605,
+      "elapsed": 22049,
+      "terminal": "completed",
+      "unknown": 0,
+      "metrics": [
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 107,
+          "systemInstructionBytes": 63090,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 0,
+          "toolDirectoryBytes": 66,
+          "toolSchemaBytes": 3526,
+          "directoryEntryCount": 1,
+          "visibleToolCount": 1,
+          "toolResultCount": 0,
+          "serializedRequestBytes": 67492
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 6,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 107,
+          "systemInstructionBytes": 63831,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 4063,
+          "toolDirectoryBytes": 3509,
+          "toolSchemaBytes": 75577,
+          "directoryEntryCount": 56,
+          "visibleToolCount": 56,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 148520
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 6,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 107,
+          "systemInstructionBytes": 63831,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 4063,
+          "toolDirectoryBytes": 3509,
+          "toolSchemaBytes": 75577,
+          "directoryEntryCount": 56,
+          "visibleToolCount": 56,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 149239
+        }
+      ]
+    },
+    {
+      "attempt": 2,
+      "input": 66201,
+      "output": 436,
+      "elapsed": 19309,
+      "terminal": "completed",
+      "unknown": 0,
+      "metrics": [
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 2,
+          "historyBytes": 354,
+          "currentMessageBytes": 85,
+          "systemInstructionBytes": 62022,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 0,
+          "toolDirectoryBytes": 70,
+          "toolSchemaBytes": 1691,
+          "directoryEntryCount": 1,
+          "visibleToolCount": 1,
+          "toolResultCount": 0,
+          "serializedRequestBytes": 64986
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 6,
+          "historyMessages": 2,
+          "historyBytes": 354,
+          "currentMessageBytes": 85,
+          "systemInstructionBytes": 62022,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 1229,
+          "toolDirectoryBytes": 72,
+          "toolSchemaBytes": 890,
+          "directoryEntryCount": 1,
+          "visibleToolCount": 1,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 65558
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 6,
+          "historyMessages": 2,
+          "historyBytes": 354,
+          "currentMessageBytes": 85,
+          "systemInstructionBytes": 62022,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 2145,
+          "toolDirectoryBytes": 78,
+          "toolSchemaBytes": 758,
+          "directoryEntryCount": 1,
+          "visibleToolCount": 1,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 66446
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 6,
+          "historyMessages": 2,
+          "historyBytes": 354,
+          "currentMessageBytes": 85,
+          "systemInstructionBytes": 62022,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 2507,
+          "toolDirectoryBytes": 3856,
+          "toolSchemaBytes": 83971,
+          "directoryEntryCount": 62,
+          "visibleToolCount": 62,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 154131
+        }
+      ]
+    },
+    {
+      "attempt": 3,
+      "input": 26908,
+      "output": 872,
+      "elapsed": 29446,
+      "terminal": "completed",
+      "unknown": 0,
+      "metrics": [
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 7,
+          "historyMessages": 4,
+          "historyBytes": 821,
+          "currentMessageBytes": 78,
+          "systemInstructionBytes": 62022,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 0,
+          "toolDirectoryBytes": 3925,
+          "toolSchemaBytes": 85661,
+          "directoryEntryCount": 63,
+          "visibleToolCount": 63,
+          "toolResultCount": 0,
+          "serializedRequestBytes": 153654
+        }
+      ]
+    },
+    {
+      "attempt": "resume-4",
+      "input": 111109,
+      "output": 478,
+      "elapsed": 22336,
+      "terminal": "completed",
+      "unknown": 0,
+      "metrics": [
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 3,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 102,
+          "systemInstructionBytes": 64036,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 0,
+          "toolDirectoryBytes": 3925,
+          "toolSchemaBytes": 85661,
+          "directoryEntryCount": 63,
+          "visibleToolCount": 63,
+          "toolResultCount": 0,
+          "serializedRequestBytes": 154740
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 4,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 102,
+          "systemInstructionBytes": 64036,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 2997,
+          "toolDirectoryBytes": 3925,
+          "toolSchemaBytes": 85661,
+          "directoryEntryCount": 63,
+          "visibleToolCount": 63,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 158037
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 102,
+          "systemInstructionBytes": 64863,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 3238,
+          "toolDirectoryBytes": 3851,
+          "toolSchemaBytes": 83899,
+          "directoryEntryCount": 62,
+          "visibleToolCount": 62,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 157293
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 102,
+          "systemInstructionBytes": 64863,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 3238,
+          "toolDirectoryBytes": 3851,
+          "toolSchemaBytes": 83899,
+          "directoryEntryCount": 62,
+          "visibleToolCount": 62,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 158012
+        }
+      ]
+    },
+    {
+      "attempt": "resume-5",
+      "input": 143162,
+      "output": 251,
+      "elapsed": 20174,
+      "terminal": "completed",
+      "unknown": 0,
+      "metrics": [
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 5,
+          "historyMessages": 2,
+          "historyBytes": 309,
+          "currentMessageBytes": 75,
+          "systemInstructionBytes": 62022,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 0,
+          "toolDirectoryBytes": 3925,
+          "toolSchemaBytes": 85661,
+          "directoryEntryCount": 63,
+          "visibleToolCount": 63,
+          "toolResultCount": 0,
+          "serializedRequestBytes": 153072
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 6,
+          "historyMessages": 2,
+          "historyBytes": 309,
+          "currentMessageBytes": 75,
+          "systemInstructionBytes": 62022,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 2997,
+          "toolDirectoryBytes": 3925,
+          "toolSchemaBytes": 85661,
+          "directoryEntryCount": 63,
+          "visibleToolCount": 63,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 156369
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 6,
+          "historyMessages": 2,
+          "historyBytes": 309,
+          "currentMessageBytes": 75,
+          "systemInstructionBytes": 62022,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 10142,
+          "toolDirectoryBytes": 3925,
+          "toolSchemaBytes": 85661,
+          "directoryEntryCount": 63,
+          "visibleToolCount": 63,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 164360
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 7,
+          "historyMessages": 2,
+          "historyBytes": 309,
+          "currentMessageBytes": 75,
+          "systemInstructionBytes": 62821,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 10369,
+          "toolDirectoryBytes": 3853,
+          "toolSchemaBytes": 83596,
+          "directoryEntryCount": 62,
+          "visibleToolCount": 62,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 163273
+        },
+        {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 7,
+          "historyMessages": 2,
+          "historyBytes": 309,
+          "currentMessageBytes": 75,
+          "systemInstructionBytes": 62821,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 10369,
+          "toolDirectoryBytes": 3853,
+          "toolSchemaBytes": 83596,
+          "directoryEntryCount": 62,
+          "visibleToolCount": 62,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 163992
+        }
+      ]
+    }
+  ],
+  "totals": [
+    [
+      195291,
+      4435,
+      145952,
+      18,
+      19,
+      1
+    ],
+    [
+      99725,
+      2307,
+      81961,
+      12,
+      12,
+      0
+    ],
+    [
+      413896,
+      2642,
+      113314
+    ]
+  ]
+}

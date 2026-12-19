@@ -5,7 +5,6 @@ const GOAL_CATEGORIES = new Set([
   "housing", "education", "retirement", "career", "caregiving", "emergency_reserve", "debt_reduction", "other", "unclassified"
 ]);
 const POLICY_STATUSES = new Set(["draft", "pending_review", "approved", "rejected", "retired"]);
-const CERTAINTY_VALUES = new Set(["confirmed", "estimate", "assumption"]);
 const VALIDITY_VALUES = new Set(["within_declared_period", "no_declared_period"]);
 const JURISDICTION_INDEPENDENT = "jurisdiction_independent";
 const DATA_KINDS = new Set(["financial_fact", "financial_item", "balance_observation"]);
@@ -76,31 +75,26 @@ function validFieldDictionaryRef(reference) {
 
 function validRequirement(requirement) {
   if (!requirement || typeof requirement !== "object" || Array.isArray(requirement)) return false;
-  const expectedKeys = ["requirementId", "label", "requiredness", "minimumCount", "dataKind", "selector", "acceptedCertainty", "acceptedValidityStatuses"];
+  const expectedKeys = ["requirementId", "label", "requiredness", "minimumCount", "dataKind", "selector", "acceptedValidityStatuses"];
   if (Object.keys(requirement).sort().join(",") !== expectedKeys.sort().join(",") ||
       !validPolicyId(requirement.requirementId) || !validLabel(requirement.label) || !DATA_KINDS.has(requirement.dataKind) ||
       !["required", "optional"].includes(requirement.requiredness) ||
       !Number.isInteger(requirement.minimumCount) || requirement.minimumCount < 1 || requirement.minimumCount > 100 ||
-      !Array.isArray(requirement.acceptedCertainty) ||
-      new Set(requirement.acceptedCertainty).size !== requirement.acceptedCertainty.length ||
-      requirement.acceptedCertainty.some((certainty) => !CERTAINTY_VALUES.has(certainty)) ||
       !Array.isArray(requirement.acceptedValidityStatuses) ||
       new Set(requirement.acceptedValidityStatuses).size !== requirement.acceptedValidityStatuses.length ||
       requirement.acceptedValidityStatuses.some((status) => !VALIDITY_VALUES.has(status))) return false;
   if (!requirement.selector || typeof requirement.selector !== "object" || Array.isArray(requirement.selector)) return false;
   if (requirement.dataKind === "financial_fact") {
     return Object.keys(requirement.selector).sort().join(",") === "fieldId,scopeMode" && validFieldId(requirement.selector.fieldId) &&
-      ["plan_only", "any_scope"].includes(requirement.selector.scopeMode) && requirement.acceptedCertainty.length > 0 &&
-      requirement.acceptedValidityStatuses.length > 0;
+      ["plan_only", "any_scope"].includes(requirement.selector.scopeMode) && requirement.acceptedValidityStatuses.length > 0;
   }
   if (Object.keys(requirement.selector).sort().join(",") !== "category,kind" ||
       !Object.hasOwn(ITEM_CATEGORIES_BY_KIND, requirement.selector.kind) ||
       !ITEM_CATEGORIES_BY_KIND[requirement.selector.kind].has(requirement.selector.category)) return false;
   if (requirement.dataKind === "balance_observation") {
-    return ["asset", "liability"].includes(requirement.selector.kind) && requirement.acceptedCertainty.length > 0 &&
-      requirement.acceptedValidityStatuses.length === 0;
+    return ["asset", "liability"].includes(requirement.selector.kind) && requirement.acceptedValidityStatuses.length === 0;
   }
-  return requirement.acceptedCertainty.length === 0 && requirement.acceptedValidityStatuses.length === 0;
+  return requirement.acceptedValidityStatuses.length === 0;
 }
 
 export function validateFinancialDataRequirementPolicy(policy) {
@@ -196,15 +190,13 @@ function evidenceMatchesRequirement(evidence, requirement) {
 
 function classifyEvidence(evidence, requirement) {
   if (requirement.dataKind === "financial_fact") {
-    if (evidence.certainty === "unknown" || evidence.valuePresent !== true) return { usable: false, status: "explicitly_unknown", validityStatus: evidence.validityStatus };
-    if (!requirement.acceptedCertainty.includes(evidence.certainty)) return { usable: false, status: "certainty_not_accepted", validityStatus: evidence.validityStatus };
+    if (evidence.valuePresent !== true) return { usable: false, status: "explicitly_unknown", validityStatus: evidence.validityStatus };
     if (!requirement.acceptedValidityStatuses.includes(evidence.validityStatus)) {
       return { usable: false, status: evidence.validityStatus === "no_declared_period" ? "validity_period_missing" : evidence.validityStatus, validityStatus: evidence.validityStatus };
     }
     return { usable: true, status: "provided", validityStatus: evidence.validityStatus, freshnessStatus: "not_assessed" };
   }
   if (requirement.dataKind === "balance_observation") {
-    if (!requirement.acceptedCertainty.includes(evidence.certainty)) return { usable: false, status: "certainty_not_accepted", freshnessStatus: "not_assessed" };
     return { usable: true, status: "provided", freshnessStatus: "not_assessed" };
   }
   return { usable: true, status: "provided" };
@@ -226,9 +218,7 @@ function assessRequirement(requirement, evidence) {
             ? "expired"
             : classified.some((item) => item.status === "validity_period_missing")
               ? "validity_period_missing"
-              : classified.some((item) => item.status === "certainty_not_accepted")
-                ? "certainty_not_accepted"
-                : "explicitly_unknown";
+              : "explicitly_unknown";
   return {
     requirementId: requirement.requirementId,
     dataKind: requirement.dataKind,

@@ -1,0 +1,475 @@
+{
+  "status": "PASS",
+  "kind": "synthetic-mock-fetch-runtime-http-localstore",
+  "noLiveProviderCalls": true,
+  "service": {
+    "route": "http://ns-l0-budget-ad0c231344.localhost:15460",
+    "pid": 43600,
+    "servedFingerprint": "b04d7aa759d44202ba2c322c14626da3c93f181e8380e77114510fabd039de59",
+    "activePlanId": "plan-local-default",
+    "storeRoot": "Z:\\northstar-v4\\.test-data\\g03-l0-budget-http-ad0c231344-4pJnEa"
+  },
+  "limits": {
+    "scope": "per-run",
+    "limits": {
+      "maxRequests": 1,
+      "maxRequestBytes": 2097152,
+      "maxCumulativeRequestBytes": 2097152
+    },
+    "maxRequestBytesBasis": "exact serialized Responses request JSON UTF-8 bytes",
+    "cumulativeBytesBasis": "sum of exact serialized Responses request JSON UTF-8 bytes",
+    "tokenCapStatus": "not_guaranteed",
+    "tokenUsageReconciliation": "provider-response-usage-required; unknown usage blocks later requests"
+  },
+  "userText": "請保存每月預算：家用 HKD 1,000。",
+  "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1",
+  "modelProposal": {
+    "source": "mock Responses fixture",
+    "tool": "cashflow.record_monthly_budget_batch",
+    "arguments": {
+      "entries": [
+        {
+          "flowType": "expense",
+          "categoryId": "household",
+          "customLabel": null,
+          "amount": "1000",
+          "sourceExcerpt": "每月預算：家用 HKD 1,000"
+        }
+      ]
+    }
+  },
+  "responseFetchCount": 1,
+  "responsesMock": [
+    {
+      "source": "synthetic-fetch-fixture",
+      "event": "responses-fetch-mock",
+      "attempt": 1,
+      "requestBytes": 285182,
+      "model": "gpt-6-luna",
+      "reasoningEffort": "max"
+    }
+  ],
+  "budgetLedgerTrace": [
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-provider-request-budget@1.0.0",
+      "event": "provider_adapter_request_attempt",
+      "adapterAttemptId": "adapter-attempt-e4618982-956b-440a-a274-5a0d0e9d14bd",
+      "adapterAttempt": 1,
+      "phase": "understand_intent",
+      "repairAttempt": false,
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1"
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-provider-request-budget@1.0.0",
+      "event": "provider_request_budget_reserved",
+      "reservationId": "provider-reservation-546026f8-6430-4c25-be3f-d231a4eb757c",
+      "adapterAttemptId": "adapter-attempt-e4618982-956b-440a-a274-5a0d0e9d14bd",
+      "adapterAttempt": 1,
+      "phase": "understand_intent",
+      "repairAttempt": false,
+      "requestBytes": 285182,
+      "reservedRequestSlots": 1,
+      "reservedRequestBytes": 285182,
+      "maxRequests": 1,
+      "maxRequestBytes": 2097152,
+      "maxCumulativeRequestBytes": 2097152,
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1"
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-provider-request-budget@1.0.0",
+      "event": "provider_request_fetch_invoked",
+      "reservationId": "provider-reservation-546026f8-6430-4c25-be3f-d231a4eb757c",
+      "adapterAttemptId": "adapter-attempt-e4618982-956b-440a-a274-5a0d0e9d14bd",
+      "adapterAttempt": 1,
+      "phase": "understand_intent",
+      "repairAttempt": false,
+      "dispatchInvocations": 1,
+      "requestBytes": 285182,
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1"
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-intake-trace@1.0.0",
+      "event": "provider_request_started",
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1",
+      "modelCallId": "model-call-12b8223d-cb93-42fb-a37d-11ee4b1b6326",
+      "modelCallNumber": 1,
+      "phase": "understand_intent",
+      "providerMode": "synthetic-chatgpt-plan-budget-test",
+      "requestAttempt": 1,
+      "adapterAttemptId": "adapter-attempt-e4618982-956b-440a-a274-5a0d0e9d14bd",
+      "reservationId": "provider-reservation-546026f8-6430-4c25-be3f-d231a4eb757c",
+      "repairAttempt": false,
+      "dispatchStatus": "fetch_invoked",
+      "requestBytes": 285182,
+      "providerRequestId": "provider-request-c7cbc221-1472-4cc8-89e0-06775e86ca4d"
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-provider-request-budget@1.0.0",
+      "event": "provider_response_observed",
+      "reservationId": "provider-reservation-546026f8-6430-4c25-be3f-d231a4eb757c",
+      "adapterAttemptId": "adapter-attempt-e4618982-956b-440a-a274-5a0d0e9d14bd",
+      "adapterAttempt": 1,
+      "phase": "understand_intent",
+      "repairAttempt": false,
+      "httpStatus": 200,
+      "requestId": "req_synthetic_l0_budget",
+      "providerResponseId": null,
+      "providerResponsesObserved": 1,
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1"
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-intake-trace@1.0.0",
+      "event": "provider_response_observed",
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1",
+      "modelCallId": "model-call-12b8223d-cb93-42fb-a37d-11ee4b1b6326",
+      "modelCallNumber": 1,
+      "phase": "understand_intent",
+      "providerMode": "synthetic-chatgpt-plan-budget-test",
+      "requestAttempt": 1,
+      "adapterAttemptId": "adapter-attempt-e4618982-956b-440a-a274-5a0d0e9d14bd",
+      "reservationId": "provider-reservation-546026f8-6430-4c25-be3f-d231a4eb757c",
+      "repairAttempt": false,
+      "httpStatus": 200,
+      "requestBytes": 285182,
+      "requestId": "req_synthetic_l0_budget",
+      "providerResponsesObserved": 1
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-provider-request-budget@1.0.0",
+      "event": "provider_response_metadata_enriched",
+      "reservationId": "provider-reservation-546026f8-6430-4c25-be3f-d231a4eb757c",
+      "adapterAttemptId": "adapter-attempt-e4618982-956b-440a-a274-5a0d0e9d14bd",
+      "adapterAttempt": 1,
+      "phase": "understand_intent",
+      "repairAttempt": false,
+      "httpStatus": 200,
+      "requestId": "req_synthetic_l0_budget",
+      "providerResponseId": "resp_synthetic_l0_budget_write",
+      "providerResponsesObserved": 1,
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1"
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-provider-request-budget@1.0.0",
+      "event": "provider_usage_reconciled",
+      "reservationId": "provider-reservation-546026f8-6430-4c25-be3f-d231a4eb757c",
+      "adapterAttemptId": "adapter-attempt-e4618982-956b-440a-a274-5a0d0e9d14bd",
+      "adapterAttempt": 1,
+      "phase": "understand_intent",
+      "repairAttempt": false,
+      "inputTokens": 61,
+      "outputTokens": 12,
+      "totalTokens": 73,
+      "usageKnownResponses": 1,
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1"
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-intake-trace@1.0.0",
+      "event": "provider_request_completed",
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1",
+      "modelCallId": "model-call-12b8223d-cb93-42fb-a37d-11ee4b1b6326",
+      "modelCallNumber": 1,
+      "phase": "understand_intent",
+      "providerMode": "synthetic-chatgpt-plan-budget-test",
+      "requestAttempt": 1,
+      "adapterAttemptId": "adapter-attempt-e4618982-956b-440a-a274-5a0d0e9d14bd",
+      "reservationId": "provider-reservation-546026f8-6430-4c25-be3f-d231a4eb757c",
+      "repairAttempt": false,
+      "requestBytes": 285182,
+      "providerRequestId": "provider-request-c7cbc221-1472-4cc8-89e0-06775e86ca4d",
+      "providerResponseId": "resp_synthetic_l0_budget_write",
+      "requestId": "req_synthetic_l0_budget",
+      "usageStatus": "available",
+      "durationMs": 10
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-provider-request-budget@1.0.0",
+      "event": "provider_adapter_request_attempt",
+      "adapterAttemptId": "adapter-attempt-88edfb99-4c7e-42e2-ab95-c348dfda9eee",
+      "adapterAttempt": 2,
+      "phase": "provider_request",
+      "repairAttempt": false,
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1"
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-provider-request-budget@1.0.0",
+      "event": "provider_request_budget_rejected",
+      "reason": "request_limit",
+      "adapterAttemptId": "adapter-attempt-88edfb99-4c7e-42e2-ab95-c348dfda9eee",
+      "adapterAttempt": 2,
+      "phase": "provider_request",
+      "repairAttempt": false,
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1"
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-intake-trace@1.0.0",
+      "event": "provider_request_budget_rejected",
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1",
+      "modelCallId": "model-call-03c4bdc3-d3dd-4245-a64c-b376cc4c85ac",
+      "modelCallNumber": 2,
+      "phase": "explain_monthly_cashflow_save",
+      "adapterAttemptId": "adapter-attempt-88edfb99-4c7e-42e2-ab95-c348dfda9eee",
+      "requestAttempt": 1,
+      "repairAttempt": false,
+      "reason": "request_limit",
+      "requestBytes": 274183,
+      "fetchInvoked": false
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-intake-trace@1.0.0",
+      "event": "model_call_failed",
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1",
+      "modelCallId": "model-call-03c4bdc3-d3dd-4245-a64c-b376cc4c85ac",
+      "modelCallNumber": 2,
+      "phase": "explain_monthly_cashflow_save",
+      "providerMode": "synthetic-chatgpt-plan-budget-test",
+      "durationMs": 8,
+      "providerRequestAccounting": "unavailable",
+      "providerRequestsObserved": null,
+      "providerResponsesObserved": null,
+      "failure": {
+        "category": "provider_budget_exceeded",
+        "httpStatus": null,
+        "providerCode": null,
+        "requestId": null,
+        "budgetReason": "request_limit"
+      }
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-intake-trace@1.0.0",
+      "event": "provider_budget_run_stopped",
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1",
+      "phase": "understand_intent",
+      "providerBoundary": true,
+      "providerIncomplete": false,
+      "failure": {
+        "category": "provider_budget_exceeded",
+        "httpStatus": null,
+        "providerCode": null,
+        "requestId": null,
+        "budgetReason": "request_limit"
+      },
+      "successfulToolCount": 1
+    },
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-provider-request-budget@1.0.0",
+      "event": "provider_request_budget_closed",
+      "reason": "terminal_failed",
+      "adapterRequestAttempts": 2,
+      "reservedRequestSlots": 1,
+      "dispatchInvocations": 1,
+      "providerResponsesObserved": 1,
+      "usageUnknownResponses": 0,
+      "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1"
+    }
+  ],
+  "toolSubmission": {
+    "type": "diagnostic-trace",
+    "schemaVersion": "northstar-intake-trace@1.0.0",
+    "event": "tool_call_submitted",
+    "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1",
+    "toolCallId": "call-df9a3fdd-987b-4e22-8639-aa5e1d543057",
+    "step": 1,
+    "stepLimit": 10,
+    "capabilityId": "cashflow.record_monthly_budget_batch",
+    "dataVersionBefore": null,
+    "arguments": {
+      "keys": [
+        "entries",
+        "entries[0].amount",
+        "entries[0].categoryId",
+        "entries[0].customLabel",
+        "entries[0].flowType",
+        "entries[0].sourceExcerpt"
+      ],
+      "arrayCounts": {
+        "entries": 1
+      },
+      "stringLengths": {
+        "entries[0].sourceExcerpt": 17
+      },
+      "scalarValueCount": 4
+    },
+    "intakeItems": [
+      {
+        "itemId": "call-df9a3fdd-987b-4e22-8639-aa5e1d543057:item:0",
+        "ordinal": 0,
+        "itemKind": "monthly_cashflow",
+        "recordKey": "recordId",
+        "capabilityId": "cashflow.record_monthly_budget_batch",
+        "source": {
+          "status": "matched",
+          "sourceMessageId": "message-69ea592f-1ef1-43c1-99ff-bb9b13f0ca57",
+          "span": {
+            "start": 3,
+            "end": 20
+          },
+          "spanId": "6df6475480c8e594ff0f4455",
+          "candidates": []
+        },
+        "semantic": {
+          "categoryId": "household",
+          "flowType": "expense",
+          "valuePresent": true,
+          "valueType": "string",
+          "amount": "1000",
+          "sourceExcerptLength": 17,
+          "sourceExcerpt": "每月預算：家用 HKD 1,000"
+        },
+        "sourceExcerpt": "每月預算：家用 HKD 1,000"
+      }
+    ],
+    "syntheticArguments": {
+      "entries": [
+        {
+          "flowType": "expense",
+          "categoryId": "household",
+          "customLabel": null,
+          "amount": "1000",
+          "sourceExcerpt": "每月預算：家用 HKD 1,000"
+        }
+      ]
+    }
+  },
+  "toolResult": {
+    "type": "diagnostic-trace",
+    "schemaVersion": "northstar-intake-trace@1.0.0",
+    "event": "tool_result",
+    "runId": "run-e9b7bd10-d784-4506-911c-7f9c11cb99b1",
+    "toolCallId": "call-df9a3fdd-987b-4e22-8639-aa5e1d543057",
+    "step": 1,
+    "capabilityId": "cashflow.record_monthly_budget_batch",
+    "durationMs": 28,
+    "dataVersionBefore": null,
+    "dataVersionAfter": "rev-0001-73848a31",
+    "deduplicated": false,
+    "result": {
+      "envelopeStatus": "ok",
+      "resultType": "monthly-cashflow-save",
+      "resultStatus": "saved",
+      "recordIds": {
+        "recordId": [
+          "monthly-cashflow-16cc6f9e-ae3b-44df-8a02-fb6c7e2ce8e8"
+        ],
+        "planRevisionId": [
+          "rev-0001-73848a31"
+        ]
+      },
+      "recordCount": 1,
+      "fieldIds": [],
+      "categoryIds": [],
+      "errorKind": null
+    },
+    "itemReceipts": [
+      {
+        "itemId": "call-df9a3fdd-987b-4e22-8639-aa5e1d543057:item:0",
+        "toolCallId": "call-df9a3fdd-987b-4e22-8639-aa5e1d543057",
+        "capabilityId": "cashflow.record_monthly_budget_batch",
+        "ordinal": 0,
+        "recordIds": [
+          "monthly-cashflow-16cc6f9e-ae3b-44df-8a02-fb6c7e2ce8e8"
+        ],
+        "receiptIds": [],
+        "revisionId": "rev-0001-73848a31",
+        "sourceMessageId": "message-69ea592f-1ef1-43c1-99ff-bb9b13f0ca57",
+        "sourceSpan": {
+          "start": 3,
+          "end": 20
+        },
+        "semanticKeys": [
+          "amountMinor",
+          "categoryId",
+          "currency",
+          "customLabel",
+          "flowType",
+          "month",
+          "recordKind"
+        ],
+        "semanticDigest": "7Hgww0zYdYTMjLxNiRgpeJ-jY_v8NKt9GEqtj5avwLw",
+        "proof": "-58HGl7ZBlN0kwOpRPBiyKqY93fJdsr450FHI5jAqRU",
+        "linkStatus": "matched"
+      }
+    ],
+    "syntheticResult": {
+      "type": "monthly-cashflow-save",
+      "status": "saved",
+      "recordKind": "budget",
+      "month": "2026-12",
+      "savedCount": 1,
+      "unchangedCount": 0,
+      "records": [
+        {
+          "recordId": "monthly-cashflow-16cc6f9e-ae3b-44df-8a02-fb6c7e2ce8e8",
+          "categoryId": "household",
+          "label": "家用及家庭開支",
+          "amountMinor": "100000",
+          "currency": "HKD",
+          "month": "2026-12"
+        }
+      ],
+      "planRevisionId": "rev-0001-73848a31",
+      "replayed": false
+    }
+  },
+  "storeReadback": {
+    "revisionId": "rev-0001-73848a31",
+    "record": {
+      "recordId": "monthly-cashflow-16cc6f9e-ae3b-44df-8a02-fb6c7e2ce8e8",
+      "categoryId": "household",
+      "recordKind": "budget",
+      "amountMinor": "100000",
+      "currency": "HKD",
+      "month": "2026-12"
+    },
+    "receipt": {
+      "receiptId": "planning-receipt-c44bfe12-cfa9-4b1c-a52c-af80c1a83a6d",
+      "entityId": "monthly-cashflow-16cc6f9e-ae3b-44df-8a02-fb6c7e2ce8e8",
+      "command": "record-monthly-cashflow-batch"
+    },
+    "durableReadback": true
+  },
+  "sseTerminal": {
+    "type": "error",
+    "message": "【Provider 傳送上限】本回合已到達安全傳送上限，沒有再送出 Provider 請求。\n\n【平台保存核對】Store 讀回及保存回條已核實 1 項預算；詳情可在 Canvas 查看。",
+    "terminalStatus": "failed",
+    "terminalOrigin": "assistant_persisted_failure",
+    "assistantMessageId": "message-d1b02494-f1da-4f74-b5da-99b512017b64",
+    "persistenceStatus": "verified",
+    "completedEffects": {
+      "planDataSaved": true,
+      "sessionNotesRetained": [],
+      "householdMemberReceipts": [],
+      "financialFactReceipts": [],
+      "monthlyCashflowRecords": 1,
+      "pendingExpenseCaptures": 0
+    }
+  },
+  "persistedAssistant": {
+    "messageId": "message-d1b02494-f1da-4f74-b5da-99b512017b64",
+    "turnId": "conversation-turn-c077dc4b-28c4-42b5-ae43-0c0835976bd9",
+    "terminalStatus": "failed",
+    "content": "【Provider 傳送上限】本回合已到達安全傳送上限，沒有再送出 Provider 請求。\n\n【平台保存核對】Store 讀回及保存回條已核實 1 項預算；詳情可在 Canvas 查看。"
+  },
+  "consistency": {
+    "terminalCount": 1,
+    "sseEqualsPersistedAssistant": true,
+    "terminalStatusEqualsPersisted": true,
+    "providerBudgetRejectionIsExplicit": true,
+    "savedRecordRemainsVerified": true
+  },
+  "limitation": "The ChatGPT Plan adapter and provider budget use a fully synthetic fetch mock. No external provider request occurred; the request count is not Live usage."
+}

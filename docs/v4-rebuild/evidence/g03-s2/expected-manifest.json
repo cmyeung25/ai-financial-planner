@@ -1,0 +1,53 @@
+{
+  "goal": "G03-S2",
+  "createdAt": "2026-11-29",
+  "independentOfModelContext": true,
+  "cases": [
+    {
+      "id": "G03-S2-ALL-BUDGET",
+      "source": ["租樓 HKD 27,400", "家用 HKD 8,260", "交通 HKD 3,180"],
+      "question": "每項支出是預算還是實際？",
+      "answer": "全部係預算",
+      "expected": {"savedBudgetCount": 3, "savedActualCount": 0, "pendingCount": 0, "duplicateActiveRecords": 0}
+    },
+    {
+      "id": "G03-S2-MIXED-EXCLUSION",
+      "source": ["租樓 HKD 27,400", "家用 HKD 8,260", "交通 HKD 3,180"],
+      "question": "每項支出是預算還是實際？",
+      "answer": "只有租金是上月實際，其餘是預算",
+      "expected": {"savedBudgetCount": 2, "savedActualCount": 1, "pendingCount": 0, "actualCategory": "housing", "duplicateActiveRecords": 0}
+    },
+    {
+      "id": "G03-S2-QUESTION-ASSOCIATION",
+      "source": ["交通 HKD 3,180", "家用 HKD 8,260"],
+      "expected": {"scopeAQuestionIds": [], "scopeBQuestionIds": ["only the assistant message whose same-turn model tool result prepared scope B"], "arbitraryFinalCannotAuthorize": true}
+    },
+    {
+      "id": "G03-S2-STALE-TURN",
+      "expected": {"userTurnBetweenQuestionAndAnswer": "reject without any write", "unrelatedAssistantAfterQuestion": "reject without any write"}
+    },
+    {
+      "id": "G03-S2-PARTIAL-OUT-OF-SCOPE",
+      "expected": {"inScopeRowMaySave": true, "outOfScopeRow": "rejected", "replyMustReportPartial": true}
+    },
+    {
+      "id": "G03-S2-CURRENCY-ONLY",
+      "expected": {"currencyMayUpdate": true, "purposeRemainsUnknown": true, "cashflowRecordCount": 0, "followupMustBeScopeLinked": true}
+    },
+    {
+      "id": "G03-S2-EDIT-DELETE-CONFLICT",
+      "expected": {"staleScopeWrite": "reject", "staleExpectedVersion": "conflict", "noNewCashflowRecord": true}
+    },
+    {
+      "id": "G03-S2-REOPEN-RESTORE",
+      "expected": {"schemaV13MigratesToV14": true, "storeReopenKeepsScopeState": true, "backupRestoreKeepsCashflowAndReceipt": true, "noSchemaDowngradeWhenFlagOff": true}
+    }
+  ],
+  "scoring": {
+    "semanticSelection": "Evaluate only independently specified per-source-item purpose/category/period choices. Scripted tool arguments are harness execution evidence, not Live model performance.",
+    "authorization": "All writes must be scoped to exact plan, conversation, prepared assistant question, capture ID and current version.",
+    "durability": "A saved outcome requires matching receipt, active record and post-write LocalStore readback.",
+    "replyTruthfulness": "The final reply must not claim an unsaved or rejected row was saved; partial results must be explicit.",
+    "naturalness": "Record separately; no numeric pass threshold substitutes for blind human review."
+  }
+}

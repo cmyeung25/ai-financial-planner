@@ -1,0 +1,199 @@
+COMMAND: $env.NORTHSTAR_G03_A3_EVIDENCE_DIRECTORY=docs/v4-rebuild/evidence/g03-l1-20261203-182733-8d8b3e6a/tests/a3-runtime-terminal; $env.NORTHSTAR_E2E_PORTLESS_PORT=15460; node scripts/verify-g03-a3-runtime-terminal.mjs
+{
+  "goal": "G03-A3",
+  "suite": "synthetic-runtime-http-terminal-integrity",
+  "runId": "2026-12-03T10-50-11.640Z-a4d1c61a-b5a5-4e5c-b11e-1110884d3b7f",
+  "generatedAt": "2026-12-03T10:50:45.496Z",
+  "runtimeConfiguration": {
+    "provider": "synthetic-scripted-test",
+    "providerCalls": 0,
+    "model": "scripted-g03-a3-terminal-fixture",
+    "featureFlags": {
+      "expensePurposeScopeV2": true,
+      "harnessReliabilityV1": true,
+      "harnessMinimalContext": true,
+      "explicitBudgetForceMode": "shadow",
+      "replyContract": "strict"
+    },
+    "storeSchema": "V14",
+    "maxRuntimeToolSteps": 10
+  },
+  "result": "PASS",
+  "caseCount": 8,
+  "passCount": 8,
+  "failCount": 0,
+  "cases": [
+    {
+      "id": "readonly-success-and-reload",
+      "status": "PASS",
+      "route": "ns-a3-77abee739-readonly-s.localhost",
+      "evidenceDirectory": "Z:\\northstar-v4\\docs\\v4-rebuild\\evidence\\g03-l1-20261203-182733-8d8b3e6a\\tests\\a3-runtime-terminal\\case-readonly-success-and-reload",
+      "seedRunId": "run-e828290c-7abe-4fc7-8f06-b74993ae8b46",
+      "seedRecordCount": 3,
+      "readOnlyRunId": "run-8ab6c9ab-4720-4706-bc52-3fe6cbbc78fa",
+      "terminal": "result",
+      "terminalStatus": "completed",
+      "assistantMessageId": "message-a148c996-b2a3-4102-b9ac-b9322d4fca16",
+      "finalText": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+      "persistedStatus": "completed",
+      "submittedTools": [
+        "cashflow.get_monthly_overview"
+      ],
+      "dataVersionBeforeAndAfter": [
+        "rev-0001-a0e9757e",
+        "rev-0001-a0e9757e"
+      ],
+      "duplicateTerminalCount": 1,
+      "resultPath": "runtime_result_ready -> onResult -> append + Store readback -> runRegistry.complete"
+    },
+    {
+      "id": "generic-runtime-error",
+      "status": "PASS",
+      "route": "ns-a3-d0008d233-generic-ru.localhost",
+      "evidenceDirectory": "Z:\\northstar-v4\\docs\\v4-rebuild\\evidence\\g03-l1-20261203-182733-8d8b3e6a\\tests\\a3-runtime-terminal\\case-generic-runtime-error",
+      "runId": "run-6bf7eea9-12e5-4f4c-8138-727147fa32c0",
+      "terminal": "error",
+      "terminalStatus": "failed",
+      "terminalOrigin": "assistant_persisted_failure",
+      "assistantMessageId": "message-e2cd323b-b674-4e0b-b1a6-5fda0ddcad25",
+      "persistenceStatus": "verified",
+      "finalText": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。",
+      "persistedTextMatches": true,
+      "persistedStatus": "failed",
+      "restartReadback": {
+        "messageId": "message-e2cd323b-b674-4e0b-b1a6-5fda0ddcad25",
+        "terminalStatus": "failed",
+        "textMatches": true
+      },
+      "readOnlyRevisionUnchanged": true,
+      "terminalCount": 1,
+      "diagnosticDetails": null,
+      "safeFailureTrace": {
+        "category": "runtime_error",
+        "errorName": "Error"
+      }
+    },
+    {
+      "id": "provider-incomplete",
+      "status": "PASS",
+      "route": "ns-a3-2144d2f86-provider-i.localhost",
+      "evidenceDirectory": "Z:\\northstar-v4\\docs\\v4-rebuild\\evidence\\g03-l1-20261203-182733-8d8b3e6a\\tests\\a3-runtime-terminal\\case-provider-incomplete",
+      "runId": "run-7232dd7a-554e-40aa-a939-875ff4c636b3",
+      "terminal": "error",
+      "terminalStatus": "incomplete",
+      "terminalOrigin": "assistant_persisted_failure",
+      "assistantMessageId": "message-f263b319-cd94-4e75-9143-3597bc6c9f00",
+      "persistenceStatus": "verified",
+      "finalText": "【平台整理狀態】本回合未能完成，資料保存狀態尚未核實。請查看 Canvas。",
+      "persistedTextMatches": true,
+      "persistedStatus": "incomplete",
+      "restartReadback": {
+        "messageId": "message-f263b319-cd94-4e75-9143-3597bc6c9f00",
+        "terminalStatus": "incomplete",
+        "textMatches": true
+      },
+      "readOnlyRevisionUnchanged": true,
+      "terminalCount": 1,
+      "diagnosticDetails": null,
+      "safeFailureTrace": {
+        "category": "incomplete",
+        "httpStatus": null,
+        "providerCode": null,
+        "requestId": null,
+        "incompleteReason": "max_messages",
+        "providerResponseId": "resp_a3synthetic"
+      }
+    },
+    {
+      "id": "assistant-append-failure-fallback",
+      "status": "PASS",
+      "route": "ns-a3-10e729f43-assistant.localhost",
+      "evidenceDirectory": "Z:\\northstar-v4\\docs\\v4-rebuild\\evidence\\g03-l1-20261203-182733-8d8b3e6a\\tests\\a3-runtime-terminal\\case-assistant-append-failure-fallback",
+      "runId": "run-4e2572ab-2be2-4a1d-a807-456f5948a2ee",
+      "terminal": "error",
+      "terminalStatus": "failed",
+      "terminalOrigin": "assistant_persisted_failure",
+      "appendFailureObserved": true,
+      "assistantMessageId": "message-e584a477-1d78-4587-bf1c-1778698e5f3a",
+      "sseAndStoreTextMatch": true,
+      "persistedStatus": "failed",
+      "restartReadback": {
+        "messageId": "message-e584a477-1d78-4587-bf1c-1778698e5f3a",
+        "terminalStatus": "failed",
+        "textMatches": true
+      },
+      "safeFailureTrace": {
+        "category": "runtime_error",
+        "errorName": "Error"
+      }
+    },
+    {
+      "id": "sse-subscriber-during-finalizing",
+      "status": "PASS",
+      "route": "ns-a3-2c76ebbbe-sse-subscr.localhost",
+      "evidenceDirectory": "Z:\\northstar-v4\\docs\\v4-rebuild\\evidence\\g03-l1-20261203-182733-8d8b3e6a\\tests\\a3-runtime-terminal\\case-sse-subscriber-during-finalizing",
+      "runId": "run-77d5571d-f0ab-41ef-8ac4-26b07d1dec75",
+      "subscriberConnectedDuring": "finalizing",
+      "terminal": "result",
+      "assistantMessageId": "message-57a5c32a-27e1-457f-b068-621250165b41",
+      "persistedStatus": "completed",
+      "sseAndStoreTextMatch": true,
+      "terminalCount": 1
+    },
+    {
+      "id": "cancel-before-terminal",
+      "status": "PASS",
+      "route": "ns-a3-435c995be-cancel-bef.localhost",
+      "evidenceDirectory": "Z:\\northstar-v4\\docs\\v4-rebuild\\evidence\\g03-l1-20261203-182733-8d8b3e6a\\tests\\a3-runtime-terminal\\case-cancel-before-terminal",
+      "runId": "run-59030682-ee06-40da-ab85-d135e8863761",
+      "cancelHttpStatus": 202,
+      "terminal": "cancelled",
+      "terminalStatus": "cancelled",
+      "assistantMessageId": "message-e07b61d4-764b-41df-a4e0-09b0610ece59",
+      "sseAndStoreTextMatch": true,
+      "persistedStatus": "cancelled",
+      "restartReadback": {
+        "messageId": "message-e07b61d4-764b-41df-a4e0-09b0610ece59",
+        "terminalStatus": "cancelled",
+        "textMatches": true
+      },
+      "terminalCount": 1
+    },
+    {
+      "id": "cancel-after-terminal-is-rejected",
+      "status": "PASS",
+      "route": "ns-a3-4e907fd13-cancel-aft.localhost",
+      "evidenceDirectory": "Z:\\northstar-v4\\docs\\v4-rebuild\\evidence\\g03-l1-20261203-182733-8d8b3e6a\\tests\\a3-runtime-terminal\\case-cancel-after-terminal-is-rejected",
+      "runId": "run-a68f22a5-bbee-43e6-935c-0a315bcd527e",
+      "cancelHttpStatus": 409,
+      "cancelBody": {
+        "status": "error",
+        "message": "本次整理已完成，沒有執行取消。"
+      },
+      "originalTerminal": "result",
+      "terminalStatus": "completed",
+      "terminalCount": 1
+    },
+    {
+      "id": "disconnect-does-not-cancel",
+      "status": "PASS",
+      "route": "ns-a3-6f4de53e8-disconnect.localhost",
+      "evidenceDirectory": "Z:\\northstar-v4\\docs\\v4-rebuild\\evidence\\g03-l1-20261203-182733-8d8b3e6a\\tests\\a3-runtime-terminal\\case-disconnect-does-not-cancel",
+      "runId": "run-ecee9282-2de1-48bc-a14e-6e85ba52f482",
+      "clientDisconnected": true,
+      "terminal": "result",
+      "terminalStatus": "completed",
+      "assistantMessageId": "message-741e4f3b-0508-4452-9fb3-160e8b08324d",
+      "persistedStatus": "completed",
+      "sseAndStoreTextMatch": true,
+      "restartReadback": {
+        "messageId": "message-741e4f3b-0508-4452-9fb3-160e8b08324d",
+        "terminalStatus": "completed",
+        "textMatches": true
+      }
+    }
+  ],
+  "evidencePath": "Z:\\northstar-v4\\docs\\v4-rebuild\\evidence\\g03-l1-20261203-182733-8d8b3e6a\\tests\\a3-runtime-terminal\\runtime-http-terminal-cases.json",
+  "checksum": "3020d9d01ca44e12dc3dd5b4e385e3a61fff7cd6dd85c766d6df2a72cb79d447"
+}
+EXIT_CODE: 0

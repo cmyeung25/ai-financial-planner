@@ -7,6 +7,7 @@ export function createConsentManagedModel(model) {
   return {
     providerMode: model.providerMode,
     modelId: model.modelId,
+    reasoningEffort: model.reasoningEffort ?? null,
     get consentRequired() { return consentRequired; },
     get consentGranted() { return consentRequired && consentGranted; },
     setConsent(granted) {

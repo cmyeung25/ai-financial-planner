@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://northstar.local/schemas/planning-coverage-1.1.0.schema.json",
-  "title": "Planning Coverage Result 1.1.0",
+  "$id": "https://northstar.local/schemas/planning-coverage-1.2.0.schema.json",
+  "title": "Planning Coverage Result 1.2.0",
   "description": "Read-only planning.get_coverage result. It inventories existing records and approved requirement-policy coverage; it is not a holistic financial health score, an intake checklist, or calculation authorization.",
   "type": "object",
   "additionalProperties": false,
@@ -33,7 +33,6 @@
     "id": { "type": "string", "minLength": 1, "maxLength": 180 },
     "count": { "type": "integer", "minimum": 0 },
     "date": { "type": "string", "format": "date" },
-    "certainty": { "enum": ["confirmed", "estimate", "assumption", "unknown"] },
     "validityStatus": { "enum": ["within_declared_period", "expired", "not_yet_valid", "no_declared_period"] },
     "period": {
       "type": "object", "additionalProperties": false, "required": ["asOfDate", "status"],
@@ -50,13 +49,12 @@
     },
     "budgetField": {
       "type": "object", "additionalProperties": false,
-      "required": ["fieldId", "label", "status", "requiredForAnalysis", "certainty", "effectiveMonth", "sourceLabel", "declaredValidityPeriod", "freshnessStatus", "definition"],
+      "required": ["fieldId", "label", "status", "requiredForAnalysis", "effectiveMonth", "sourceLabel", "declaredValidityPeriod", "freshnessStatus", "definition"],
       "properties": {
         "fieldId": { "type": "string", "minLength": 1, "maxLength": 160 },
         "label": { "type": "string", "minLength": 1 },
         "status": { "enum": ["not_provided", "explicitly_unknown", "provided"] },
         "requiredForAnalysis": { "type": "boolean" },
-        "certainty": { "oneOf": [{ "$ref": "#/$defs/certainty" }, { "type": "null" }] },
         "effectiveMonth": { "oneOf": [{ "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])(-([0-2][0-9]|3[01]))?$" }, { "type": "null" }] },
         "sourceLabel": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
         "declaredValidityPeriod": { "oneOf": [{ "$ref": "#/$defs/period" }, { "type": "null" }] },
@@ -174,15 +172,11 @@
         "factsByField": {
           "type": "array", "items": {
             "type": "object", "additionalProperties": false,
-            "required": ["fieldId", "label", "dictionaryStatus", "count", "certaintyCounts", "validityPeriodCounts"],
+            "required": ["fieldId", "label", "dictionaryStatus", "count", "validityPeriodCounts"],
             "properties": {
               "fieldId": { "type": "string" }, "label": { "oneOf": [{ "type": "string" }, { "type": "null" }] },
               "dictionaryStatus": { "enum": ["unregistered", "scenario_input_only", "financial_item_field", "budget_field"] },
               "count": { "$ref": "#/$defs/count" },
-              "certaintyCounts": {
-                "type": "object", "additionalProperties": false, "required": ["confirmed", "estimate", "assumption", "unknown"],
-                "properties": { "confirmed": { "$ref": "#/$defs/count" }, "estimate": { "$ref": "#/$defs/count" }, "assumption": { "$ref": "#/$defs/count" }, "unknown": { "$ref": "#/$defs/count" } }
-              },
               "validityPeriodCounts": {
                 "type": "object", "additionalProperties": false,
                 "required": ["within_declared_period", "expired", "not_yet_valid", "no_declared_period"],
@@ -207,7 +201,7 @@
         "requirementId": { "type": "string" }, "dataKind": { "enum": ["financial_fact", "financial_item", "balance_observation"] },
         "fieldId": { "oneOf": [{ "type": "string" }, { "type": "null" }] }, "label": { "type": "string" },
         "requiredness": { "enum": ["required", "optional"] },
-        "status": { "enum": ["provided", "missing", "insufficient_count", "explicitly_unknown", "certainty_not_accepted", "validity_period_missing", "expired", "not_yet_valid"] },
+        "status": { "enum": ["provided", "missing", "insufficient_count", "explicitly_unknown", "validity_period_missing", "expired", "not_yet_valid"] },
         "minimumCount": { "type": "integer", "minimum": 1 }, "matchingCount": { "$ref": "#/$defs/count" }, "usableCount": { "$ref": "#/$defs/count" },
         "evidenceIds": { "type": "array", "items": { "$ref": "#/$defs/id" } },
         "freshnessStatus": { "oneOf": [{ "const": "not_assessed" }, { "type": "null" }] },

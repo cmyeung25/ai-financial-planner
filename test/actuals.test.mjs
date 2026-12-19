@@ -7,7 +7,7 @@ import { CapabilityError, createCapabilityCatalog } from "../src/platform/capabi
 
 const temporaryRoot = path.join(process.cwd(), ".test-data");
 
-test("direct cash observation keeps unstated certainty unknown and persists it", async () => {
+test("direct cash observation saves without a user confidence field", async () => {
   await mkdir(temporaryRoot, { recursive: true });
   const directory = await mkdtemp(path.join(temporaryRoot, "actual-unknown-certainty-"));
   try {
@@ -25,7 +25,6 @@ test("direct cash observation keeps unstated certainty unknown and persists it",
       accountLabel: "日常儲蓄",
       asOfDate: "2026-11-15",
       amount: "128000",
-      certainty: "unknown",
       sourceExcerpt
     };
 
@@ -35,7 +34,7 @@ test("direct cash observation keeps unstated certainty unknown and persists it",
 
     const saved = await catalog.execute("actuals.record_observation", input, context);
     assert.equal(saved.result.status, "ok");
-    assert.equal(saved.result.observation.certainty, "unknown");
+    assert.equal(Object.hasOwn(saved.result.observation, "certainty"), false);
     assert.equal(saved.result.observation.amountCents, "12800000");
 
     const reopened = await createLocalStore(directory);
@@ -48,7 +47,7 @@ test("direct cash observation keeps unstated certainty unknown and persists it",
   }
 });
 
-test("explicitly unstated certainty stays unknown even when the user mentions confirmed and estimate as choices", async () => {
+test("words about confidence do not become a stored or displayed classification", async () => {
   await mkdir(temporaryRoot, { recursive: true });
   const directory = await mkdtemp(path.join(temporaryRoot, "actual-unknown-choice-"));
   try {
@@ -60,7 +59,6 @@ test("explicitly unstated certainty stays unknown even when the user mentions co
       accountLabel: "日常儲蓄",
       asOfDate: "2026-11-15",
       amount: "128000",
-      certainty: "unknown",
       sourceExcerpt
     }, {
       planId: "plan-local-default",
@@ -69,7 +67,7 @@ test("explicitly unstated certainty stays unknown even when the user mentions co
       idempotencyKey: "synthetic-unknown-choice"
     });
     assert.equal(saved.result.status, "ok");
-    assert.equal(saved.result.observation.certainty, "unknown");
+    assert.equal(Object.hasOwn(saved.result.observation, "certainty"), false);
   } finally {
     const root = path.resolve(temporaryRoot) + path.sep;
     const resolved = path.resolve(directory);
@@ -147,7 +145,7 @@ test("actual corrections append provenance, reject stale branches, and leave Cur
   }
 });
 
-test("typed Actual capability only records unchanged from its latest source with the same amount and certainty", async () => {
+test("typed Actual capability records unchanged balances without exposing confidence", async () => {
   await mkdir(temporaryRoot, { recursive: true });
   const directory = await mkdtemp(path.join(temporaryRoot, "actual-unchanged-capability-"));
   try {
@@ -177,10 +175,10 @@ test("typed Actual capability only records unchanged from its latest source with
     assert.doesNotMatch(JSON.stringify(form.result), /Synthetic savings|8750/u,
       "available source values stay in the local Canvas read path");
     const sourceInput = {
-      accountLabel: "Synthetic savings", amount: "8750.50", asOfDate: "2026-10-18", certainty: "estimate",
+      accountLabel: "Synthetic savings", amount: "8750.50", asOfDate: "2026-10-18",
       scopeId: "single_cash_account", supersedesObservationId: initial.observation.observationId, unchanged: true
     };
-    const context = { planId: "plan-local-default", runId: "run-synthetic-unchanged", userConfirmed: true, idempotencyKey: "synthetic-unchanged-write" };
+    const context = { planId: "plan-local-default", runId: "run-synthetic-unchanged", userConfirmed: true, explicitUserAction: true, idempotencyKey: "synthetic-unchanged-write" };
     await assert.rejects(catalog.execute("actuals.record_observation", { ...sourceInput, amount: "8751" }, context),
       (error) => error instanceof CapabilityError && error.status === "invalid");
     await assert.rejects(catalog.execute("actuals.record_observation", { ...sourceInput, certainty: "confirmed" }, context),
@@ -191,7 +189,7 @@ test("typed Actual capability only records unchanged from its latest source with
     const saved = await catalog.execute("actuals.record_observation", sourceInput, context);
     assert.equal(saved.result.observation.observationKind, "unchanged");
     assert.equal(saved.result.observation.amountCents, "875050");
-    assert.equal(saved.result.observation.certainty, "estimate");
+    assert.equal(Object.hasOwn(saved.result.observation, "certainty"), false);
     assert.equal(saved.result.observation.supersedesObservationId, initial.observation.observationId);
     await assert.rejects(catalog.execute("actuals.record_observation", {
       ...sourceInput, asOfDate: "2026-10-19"

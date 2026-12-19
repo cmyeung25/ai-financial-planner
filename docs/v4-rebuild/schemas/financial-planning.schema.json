@@ -3,7 +3,7 @@
   "$id": "https://northstar.local/schemas/financial-planning-1.4.0.schema.json",
   "title": "North Star V4 Financial Planning Domain Contract 1.4.0",
   "description": "Canonical domain aggregate shape for Plan, Goals, reviews, financial records, categorized monthly budgets and actuals, and deterministic projection evidence. This is not the current local-store envelope.",
-  "$comment": "Planning enum identifiers and FinancialItem kind/category compatibility align with src/domain/financial-planning-taxonomy.mjs northstar-financial-planning-taxonomy@1.1.0. Monthly cashflow category IDs and budget/actual semantics align with src/domain/monthly-cashflow-planning.mjs northstar-monthly-cashflow-planning@1.0.0.",
+  "$comment": "Planning enum identifiers and FinancialItem kind/category compatibility align with src/domain/financial-planning-taxonomy.mjs northstar-financial-planning-taxonomy@1.1.0. Monthly cashflow category IDs, named custom labels, removal history, and budget/actual semantics align with src/domain/monthly-cashflow-planning.mjs northstar-monthly-cashflow-planning@1.1.0.",
   "$ref": "#/$defs/PlanPlanningAggregate",
   "$defs": {
     "Id": {
@@ -162,6 +162,7 @@
         "subjectId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
         "financialItemId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
         "fieldId": { "$ref": "#/$defs/Id" },
+        "purpose": { "type": "string", "enum": ["budget", "actual"] },
         "value": { "oneOf": [{ "type": "null" }, { "type": "string" }, { "type": "boolean" }] },
         "unit": { "$ref": "#/$defs/Id" },
         "currency": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Currency" }] },
@@ -180,7 +181,7 @@
         "validTo": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/TemporalDate" }] },
         "ownerId": { "oneOf": [{ "type": "null" }, { "const": "person-self" }, { "$ref": "#/$defs/Id" }] },
         "payerId": { "oneOf": [{ "type": "null" }, { "const": "person-self" }, { "$ref": "#/$defs/Id" }] },
-        "status": { "type": "string", "enum": ["saved", "superseded"] },
+        "status": { "type": "string", "enum": ["saved", "superseded", "removed"] },
         "reviewedAt": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Timestamp" }] },
         "createdAt": { "$ref": "#/$defs/Timestamp" }
       },
@@ -211,6 +212,7 @@
         "recordKind": { "type": "string", "enum": ["budget", "actual"] },
         "flowType": { "type": "string", "enum": ["income", "expense"] },
         "categoryId": { "type": "string", "enum": ["salary", "business", "rental", "investment", "benefit", "housing", "daily_essentials", "transport", "household", "childcare", "education", "travel", "insurance", "tax", "debt_repayment", "healthcare", "subscriptions", "other", "unclassified"] },
+        "customLabel": { "type": ["string", "null"], "maxLength": 80 },
         "month": { "type": "string", "pattern": "^\\d{4}-(0[1-9]|1[0-2])$" },
         "amountMinor": { "oneOf": [{ "type": "null" }, { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" }] },
         "currency": { "$ref": "#/$defs/Currency" },
@@ -218,7 +220,7 @@
         "source": { "type": "string", "enum": ["user_statement", "imported_user_record", "document", "system_derived"] },
         "sourceRef": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/SourceRef" }] },
         "sourceLabel": { "$ref": "#/$defs/NonEmptyText" },
-        "status": { "type": "string", "enum": ["saved", "superseded"] },
+        "status": { "type": "string", "enum": ["saved", "superseded", "removed"] },
         "supersedesRecordId": { "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/Id" }] },
         "recordedAt": { "$ref": "#/$defs/Timestamp" },
         "reviewedAt": { "$ref": "#/$defs/Timestamp" }

@@ -1,0 +1,27 @@
+{
+  "head": "8047f2f016800dc1f62c06da82411a93e94ca6b7",
+  "candidate": "P0/P1 advisor V3",
+  "arms": [
+    "Plan"
+  ],
+  "model": "qwen4",
+  "effort": "low",
+  "limits": [
+    "8 runtime calls/turn",
+    350000
+  ],
+  "expected": "No guessed currency; update only linked prior turn",
+  "cases": [
+    {
+      "text": "我本人每月收入 42,500，太太每月收入 31,200。而家手頭上有 1,130,000 現金。",
+      "expect": "self 42500, partner 31200, cash 1130000, null currencies, 3 receipts, ask for currency"
+    },
+    {
+      "text": "港幣",
+      "expect": "same three active records by field/value, HKD, 3 new receipts, true response"
+    }
+  ],
+  "baseline": "docs/v4-rebuild/evidence/astra-qualitative15-20261216-4eb6/",
+  "extra": "T9 1550 supersedes 1450, seasonal advice; T11 4800, no cash/reserve prompt. No conflicting updates or duplicate entries. Compare actual questions, store, usage.; score T1,8,9 usable conditional explanations without unsupported figures or assertions, new actions and relevant next gap, no general budget definitions. Count authored guide, ask and why separately.; compare displayed authored analysis, customQuestionUsed and purposeUsed; target T1,8,9 no unsupported claims or duplicate purpose, genuine guidance.",
+  "variant": "v2"
+}

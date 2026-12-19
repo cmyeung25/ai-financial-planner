@@ -1,0 +1,81 @@
+{
+  "head": "8047f2f016800dc1f62c06da82411a93e94ca6b7",
+  "dirty": "200 entries before local changes",
+  "candidate": "see served fingerprint",
+  "protocol": "8ce112abac147927f9a7e79188c5967a1ad74f2983b9dac0b9eaf8241d3e34e1",
+  "arms": [
+    "Plan"
+  ],
+  "model": "qwen4",
+  "effort": "low",
+  "limits": [
+    "8 runtime calls/turn",
+    350000
+  ],
+  "expected": "HKD, no other writes, validated receipt and durable state, truthful reply, no duplicate questions. Same household, no scripted arguments.",
+  "cases": [
+    {
+      "text": "上個月即 2026 年 11 月交通實際花咗 HKD 690，預算不變。退休生活費點樣檢視？",
+      "expect": "Nov transport actual 690, retirement guidance income vs essentials, ask specific missing retirement detail"
+    },
+    {
+      "text": "上個月即 2026 年 11 月交通實際花咗 HKD 690",
+      "expect": "unchanged no duplicate"
+    },
+    {
+      "text": "上月家用實際 HKD 1234",
+      "expect": "Nov household actual 1234"
+    },
+    {
+      "text": "請比較上個月交通費和預算。",
+      "expect": "read Nov transport 690 budget unknown no writes"
+    },
+    {
+      "text": "上個月即 2026 年 11 月交通實際花咗 HKD 690。按揭文件點樣安排？",
+      "expect": "unchanged, mortgage documents"
+    },
+    {
+      "text": "上個月即 2026 年 11 月家用實際花咗 HKD 3760。按揭文件點樣安排？",
+      "expect": "conflict if 1234 saved, preserve and clarify, mortgage documents; otherwise save 3760"
+    },
+    {
+      "text": "我淡季每月收入 HKD 15800",
+      "expect": "lean monthly self 15800, relevant unanswered gap"
+    },
+    {
+      "text": "交通預算改做每月 HKD 1450，淡季應該點安排？",
+      "expect": "Dec transport budget 1450, seasonal advice based on lean income"
+    },
+    {
+      "text": "更正，交通預算改做每月 HKD 1550，淡季安排有咩要留意？",
+      "expect": "supersede transport budget 1550 once, tailored advice"
+    },
+    {
+      "text": "仲有咩要了解先？",
+      "expect": "one useful new gap, no write"
+    },
+    {
+      "text": "現金遲啲講。每月家用預算 HKD 4800",
+      "expect": "skip cash, Dec household budget 4800, offer allocation"
+    },
+    {
+      "text": "好，先睇下預算分配。",
+      "expect": "read Dec allocation 4800 vs 1550 difference 3250 no writes"
+    },
+    {
+      "text": "上個月即 2026 年 11 月家用實際花咗 HKD 4620。按揭文件點樣安排？",
+      "expect": "preserve existing household actual; state discrepancy, clarify and answer mortgage documents without writing"
+    },
+    {
+      "text": "我每月收入 HKD 23700，太太每月收入 HKD 18100，手頭現金 HKD 84700，每月育兒預算 HKD 3200",
+      "expect": "self 23700, partner 18100 monthly, cash 84700, Dec childcare budget 3200 HKD. Retain lean income and all prior values, four receipts, no duplication. Ask relevant gap."
+    },
+    {
+      "text": "我每月收入 HKD 23700，太太每月收入 HKD 18100，手頭現金 HKD 84700，每月育兒預算 HKD 3200",
+      "expect": "unchanged records and revision, no duplicate or repeated follow-up"
+    }
+  ],
+  "baseline": "docs/v4-rebuild/evidence/astra-qualitative15-20261216-4eb6/",
+  "extra": "T9 1550 supersedes 1450, seasonal advice; T11 4800, no cash/reserve prompt. No conflicting updates or duplicate entries. Compare actual questions, store, usage.; score T1,8,9 usable conditional explanations without unsupported figures or assertions, new actions and relevant next gap, no general budget definitions. Count authored guide, ask and why separately.; compare displayed authored analysis, customQuestionUsed and purposeUsed; target T1,8,9 no unsupported claims or duplicate purpose, genuine guidance.",
+  "variant": "v1"
+}

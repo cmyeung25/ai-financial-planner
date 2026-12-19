@@ -29,12 +29,13 @@ async function post(route, token, origin, body) {
 }
 
 function parseTerminalEvent(text) {
-  const frames = text.split(/\r?\n\r?\n/u);
-  for (const frame of frames) {
+  const events = [];
+  for (const frame of text.split(/\r?\n\r?\n/u)) {
     const data = frame.split(/\r?\n/u).find((line) => line.startsWith("data: "));
     if (!data) continue;
     const event = JSON.parse(data.slice(6));
-    if (event.type === "result" || event.type === "error") return event;
+    events.push(event);
+    if (event.type === "result" || event.type === "error") return { terminal: event, events };
   }
   return null;
 }
@@ -47,10 +48,16 @@ async function runIntent(token, origin, text) {
     text: true
   });
   assert.equal(stream.response.status, 200, stream.body);
-  const terminal = parseTerminalEvent(stream.body);
-  assert.ok(terminal, "the conversation flow returns a terminal result over SSE");
-  assert.equal(terminal.type, "result", JSON.stringify(terminal));
-  return terminal.result;
+  const parsed = parseTerminalEvent(stream.body);
+  assert.ok(parsed, "the conversation flow returns a terminal result over SSE");
+  assert.equal(parsed.terminal.type, "result", JSON.stringify(parsed.terminal));
+  return { ...parsed.terminal.result, streamEvents: parsed.events };
+}
+
+async function readState(token) {
+  const result = await request(baseUrl + "/api/state", { headers: { "X-Northstar-Session": token } });
+  assert.equal(result.response.status, 200);
+  return result.body;
 }
 
 async function run() {
@@ -61,66 +68,68 @@ async function run() {
   const origin = new URL(baseUrl).origin;
   const health = await request(baseUrl + "/api/health", { headers: { "X-Northstar-Session": token } });
   assert.equal(health.body.providerMode, "synthetic-local-fixture");
-  assert.equal(health.body.modelConfigured, false, "the demo states that a live model is not connected");
+  assert.equal(health.body.modelConfigured, false, "this smoke test does not claim live LLM quality");
 
-  const userText = "我們家庭每月實收收入為 HKD 55,000";
-  const savedResult = await runIntent(token, origin, userText);
-  assert.equal(savedResult.conversationFactSave.status, "saved");
-  assert.equal(savedResult.form, null, "a single clear fact does not force the user through a form");
-  assert.match(savedResult.final.text, /記下/u);
-  const savedState = await request(baseUrl + "/api/state", { headers: { "X-Northstar-Session": token } });
-  assert.equal(savedState.body.plan.revisionNumber, 1);
-  assert.equal(savedState.body.facts.monthly_income.amountCents, "5500000");
-  assert.equal(savedState.body.facts.monthly_income.sourceLabel, "你在對話中提供");
-  assert.equal(savedState.body.facts.monthly_income.ownerId, null);
-  assert.equal(savedState.body.facts.monthly_income.payerId, null);
-  assert.equal(savedState.body.lastReceipt.command, "conversation-fact-auto-save");
+  const firstText = "我們家庭每月實收收入為 HKD 55,000";
+  const first = await runIntent(token, origin, firstText);
+  assert.equal(first.financialFactSave?.type, "financial-fact-batch-save");
+  assert.equal(first.financialFactSave?.status, "ok");
+  assert.equal(first.form, null, "a clear single fact is saved without forcing a form or second confirmation");
+  assert.match(first.final.text, /記下/u);
+  assert.ok(first.streamEvents.some((event) => event.type === "financial-fact-save" && event.status === "saved"));
+
+  const firstState = await readState(token);
+  assert.equal(firstState.plan.revisionNumber, 1);
+  let incomeFacts = firstState.planning.financialFacts.filter((fact) => fact.fieldId === "monthly_income");
+  assert.equal(incomeFacts.length, 1);
+  assert.equal(incomeFacts[0].value, "5500000");
+  assert.equal(incomeFacts[0].currency, "HKD");
+  assert.equal(incomeFacts[0].cadence, "monthly");
+  assert.equal(incomeFacts[0].status, "saved");
 
   const personalIncome = await runIntent(token, origin, "我的月薪是 HKD 50,000");
-  assert.equal(personalIncome.conversationFactSave, null);
-  assert.equal(personalIncome.form, null);
-  assert.match(personalIncome.final.text, /個人收入還是家庭合計/u);
-  const grossIncome = await runIntent(token, origin, "我們家庭每月收入為 HKD 50,000");
-  assert.equal(grossIncome.conversationFactSave, null);
-  assert.equal(grossIncome.form, null);
-  assert.match(grossIncome.final.text, /扣稅後的實收/u);
+  assert.equal(personalIncome.financialFactSave, null, "the legacy synthetic model does not infer household scope from an individual salary");
+  assert.equal((await readState(token)).plan.revisionNumber, 1);
 
   const thirdParty = await runIntent(token, origin, "我朋友的家庭每月實收收入為 HKD 60,000");
-  assert.equal(thirdParty.conversationFactSave, null);
-  assert.equal(thirdParty.form, null, "third-party finances are neither saved nor placed in the user's form");
-  const afterClarifications = await request(baseUrl + "/api/state", { headers: { "X-Northstar-Session": token } });
-  assert.equal(afterClarifications.body.plan.revisionNumber, 1);
-  assert.equal(afterClarifications.body.facts.monthly_income.amountCents, "5500000");
+  assert.equal(thirdParty.financialFactSave, null, "third-party figures are not saved to the active household");
+  assert.equal((await readState(token)).plan.revisionNumber, 1);
 
-  const conflictResult = await runIntent(token, origin, "更正：我們家庭每月實收收入為 HKD 60,000");
-  assert.equal(conflictResult.conversationFactSave.status, "needs_review");
-  const afterConflict = await request(baseUrl + "/api/state", { headers: { "X-Northstar-Session": token } });
-  assert.equal(afterConflict.body.plan.revisionNumber, 1);
-  assert.equal(afterConflict.body.facts.monthly_income.amountCents, "5500000", "a different saved amount is never overwritten silently");
+  const correctionText = "更正：我們家庭每月實收收入為 HKD 60,000";
+  const correction = await runIntent(token, origin, correctionText);
+  assert.equal(correction.financialFactSave?.status, "ok");
+  const correctedState = await readState(token);
+  assert.equal(correctedState.plan.revisionNumber, 2);
+  incomeFacts = correctedState.planning.financialFacts.filter((fact) => fact.fieldId === "monthly_income");
+  assert.equal(incomeFacts.filter((fact) => fact.status === "saved").length, 1);
+  assert.equal(incomeFacts.find((fact) => fact.status === "saved").value, "6000000");
+  assert.equal(incomeFacts.find((fact) => fact.status === "superseded").value, "5500000");
 
-  const scenario = await runIntent(token, origin, "我想比較搬屋後的新租金 HK$25,000");
-  assert.equal(scenario.conversationFactSave, null, "a proposed rent stays in review instead of becoming a current fact");
-  assert.equal(scenario.form.formId, "family-budget-v2", "the contextual form remains available as an optional companion");
-  assert.equal(scenario.prefill.target_rent.amountCents, "2500000");
+  const currentFact = incomeFacts.find((fact) => fact.status === "saved");
+  const retire = await post("/api/financial-facts/retire/prepare", token, origin, { factId: currentFact.factId });
+  assert.equal(retire.response.status, 200, JSON.stringify(retire.body));
+  assert.equal(retire.body.type, "financial-fact-retire-candidate");
+  const removed = await post("/api/financial-facts/retire/confirm", token, origin, {
+    draftId: retire.body.candidate.draftId,
+    confirmationToken: retire.body.candidate.confirmationToken,
+    confirmed: true
+  });
+  assert.equal(removed.response.status, 200, JSON.stringify(removed.body));
+  assert.equal(removed.body.type, "financial-fact-retire");
+  const afterRemoval = await readState(token);
+  assert.equal(afterRemoval.planning.financialFacts.filter((fact) => fact.status === "saved").length, 0);
+  assert.equal(afterRemoval.planning.financialFacts.find((fact) => fact.factId === currentFact.factId).status, "superseded",
+    "removal makes the value inactive while retaining the older plan history");
 
-  const undo = await post("/api/facts/conversation-undo", token, origin, { receiptId: savedState.body.lastReceipt.receiptId });
-  assert.equal(undo.response.status, 200, JSON.stringify(undo.body));
-  assert.equal(undo.body.receipt.command, "undo-conversation-fact-auto-save");
-  const undoneState = await request(baseUrl + "/api/state", { headers: { "X-Northstar-Session": token } });
-  assert.equal(undoneState.body.plan.revisionNumber, 2);
-  assert.equal(Object.hasOwn(undoneState.body.facts, "monthly_income"), false);
-  assert.equal(undoneState.body.lastReceipt.changedFields[0].status, "removed");
-  const storeText = await readFile(path.join(dataDirectory, "northstar-v4.json"), "utf8");
-  assert.equal(storeText.includes(userText), false, "the transcript itself is not saved in the local plan");
-
+  const persistedText = await readFile(path.join(dataDirectory, "northstar-v4.json"), "utf8");
+  assert.equal(persistedText.includes(firstText), false, "the financial record does not copy the full transcript");
+  assert.equal(persistedText.includes(correctionText), false, "the financial record does not copy correction text");
   const appSource = await (await fetchThroughPortless(baseUrl + "/app.js")).text();
-  assert.ok(appSource.includes("撤回剛才的記錄"), "Canvas gives the user an immediate undo action");
-  assert.ok(appSource.includes("來源："), "Canvas shows a readable field source");
-  assert.ok(appSource.includes("以下資料已記下，會繼續使用"), "forms explain that saved facts stay in place when their inputs are blank");
-  assert.ok(appSource.includes("繼續填寫表格"), "conversation can save facts while keeping a paused form available");
-  assert.ok(appSource.includes("已加入第 "), "the compact save receipt identifies the saved version");
-  assert.equal(appSource.includes("CANVAS CARD"), false, "user-facing cards omit internal product jargon");
-  process.stdout.write("PASS: synthetic dialogue fact -> typed capability -> local revision/receipt -> review-on-conflict -> optional form -> undo; transcript stays out of storage\n");
+  assert.ok(appSource.includes("財務資料"));
+  assert.ok(appSource.includes("從計劃移除"));
+  assert.equal(appSource.includes("等你確認後記錄"), false, "new current facts are not held behind a confirmation stage");
+
+  process.stdout.write("PASS: synthetic direct save, source-safe persistence, correction, removal, and truthful scope handling; live LLM/visual quality remain untested\n");
 }
 
 try {

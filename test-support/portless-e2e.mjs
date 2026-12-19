@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { request as httpRequest } from "node:http";
 import { connect as netConnect } from "node:net";
+import { gunzipSync } from "node:zlib";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -40,29 +41,21 @@ function resolvePortlessRuntime() {
   throw new Error("Portless requires Node.js 24 or later. Set PORTLESS_NODE to a Node 24 executable.");
 }
 
-function makeResponse(status, headers, body) {
-  const normalizedHeaders = new Headers();
-  for (const [name, value] of Object.entries(headers)) {
-    if (value !== undefined) normalizedHeaders.set(name, Array.isArray(value) ? value.join(", ") : value);
-  }
-  return new Response([204, 205, 304].includes(status) ? null : body, { status, headers: normalizedHeaders });
-}
-
 function proxyRequest(hostname, proxyPort, url, options = {}) {
   const parsed = new URL(url);
   const headers = new Headers(options.headers ?? {});
   headers.set("host", hostname + ".localhost:" + proxyPort);
+  headers.set("connection", "close");
+  headers.set("accept-encoding", "gzip");
   const requestHeaders = Object.fromEntries(headers.entries());
   const timeoutMs = options.timeoutMs ?? 45_000;
+  const requestPath = parsed.pathname + parsed.search;
   return new Promise((resolve, reject) => {
     let settled = false;
-    let responseEnded = false;
-    let responseReceived = false;
-    let responseStatus = null;
-    let responseLength = null;
     let receivedBytes = 0;
-    const startedAt = Date.now();
-    const requestPath = parsed.pathname + parsed.search;
+    let responseLength = null;
+    let status = null;
+    let responseEnded = false;
     const finish = (callback, value) => {
       if (settled) return;
       settled = true;
@@ -79,10 +72,10 @@ function proxyRequest(hostname, proxyPort, url, options = {}) {
       port: proxyPort,
       path: requestPath,
       method: options.method ?? "GET",
-      headers: requestHeaders
+      headers: requestHeaders,
+      agent: false
     }, (response) => {
-      responseReceived = true;
-      responseStatus = response.statusCode ?? null;
+      status = response.statusCode ?? null;
       responseLength = response.headers["content-length"] ?? null;
       const chunks = [];
       response.on("data", (chunk) => {
@@ -91,26 +84,36 @@ function proxyRequest(hostname, proxyPort, url, options = {}) {
       });
       response.on("end", () => {
         responseEnded = true;
-        finish(resolve, makeResponse(
-          response.statusCode ?? 502,
-          response.headers,
-          Buffer.concat(chunks)
-        ));
+        const normalizedHeaders = new Headers();
+        for (const [name, value] of Object.entries(response.headers)) {
+          if (value !== undefined) normalizedHeaders.set(name, Array.isArray(value) ? value.join(", ") : value);
+        }
+        let body = Buffer.concat(chunks);
+        if (normalizedHeaders.get("content-encoding") === "gzip") {
+          body = gunzipSync(body);
+          normalizedHeaders.delete("content-encoding");
+          normalizedHeaders.delete("content-length");
+          normalizedHeaders.delete("transfer-encoding");
+        }
+        finish(resolve, new Response([204, 205, 304].includes(status) ? null : body, {
+          status: status ?? 502,
+          headers: normalizedHeaders
+        }));
       });
       response.on("aborted", () => finish(reject, new Error(
-        "Portless response was aborted after " + (Date.now() - startedAt) + "ms: " + (options.method ?? "GET") + " " + requestPath +
-        " (HTTP " + (response.statusCode ?? "unknown") + ", received " + receivedBytes + " of " + (response.headers["content-length"] ?? "unknown") + " bytes)"
+        "Portless response was aborted: " + (options.method ?? "GET") + " " + requestPath +
+        " (HTTP " + (status ?? "unknown") + ", received " + receivedBytes + " of " + (responseLength ?? "unknown") + " bytes)"
       )));
       response.on("close", () => {
         if (!responseEnded) finish(reject, new Error(
-          "Portless response closed before completing after " + (Date.now() - startedAt) + "ms: " + (options.method ?? "GET") + " " + requestPath
+          "Portless response closed before completing: " + (options.method ?? "GET") + " " + requestPath +
+          " (HTTP " + (status ?? "unknown") + ", received " + receivedBytes + " of " + (responseLength ?? "unknown") + " bytes)"
         ));
       });
     });
     request.on("error", (error) => finish(reject, new Error(
-      error.message + " after " + (Date.now() - startedAt) + "ms: " + (options.method ?? "GET") + " " + requestPath +
-      " (response=" + responseReceived + ", HTTP " + (responseStatus ?? "none") + ", received " + receivedBytes +
-      " of " + (responseLength ?? "unknown") + " bytes)"
+      error.message + " (" + (options.method ?? "GET") + " " + requestPath + ", HTTP " + (status ?? "none") +
+      ", received " + receivedBytes + " of " + (responseLength ?? "unknown") + " bytes)"
     )));
     if (options.body !== undefined) request.write(options.body);
     request.end();
@@ -142,13 +145,19 @@ function waitForExitWithin(child, milliseconds) {
 
 async function stopOwnedProcessTree(child) {
   if (child.exitCode !== null || child.signalCode !== null) return;
+  if (process.platform === "win32" && child.pid) {
+    const result = spawnSync("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { encoding: "utf8", windowsHide: true });
+    if (result.error || result.status !== 0) {
+      throw new Error("Could not stop the task-owned Portless process tree: " + (result.error?.message ?? result.stderr ?? "exit " + result.status));
+    }
+    if (!(await waitForExitWithin(child, 5_000))) {
+      throw new Error("The task-owned Portless process tree remained after targeted cleanup.");
+    }
+    return;
+  }
   child.kill("SIGINT");
   let stopped = await waitForExitWithin(child, 5_000);
-  if (!stopped && process.platform === "win32" && child.pid) {
-    const result = spawnSync("taskkill.exe", ["/PID", String(child.pid), "/T", "/F"], { encoding: "utf8", windowsHide: true });
-    if (result.error || result.status !== 0) child.kill();
-    stopped = await waitForExitWithin(child, 5_000);
-  } else if (!stopped) {
+  if (!stopped) {
     child.kill("SIGTERM");
     stopped = await waitForExitWithin(child, 5_000);
   }
@@ -186,6 +195,24 @@ async function waitForListener(port, child, getOutput, timeoutMs = 10_000) {
   throw new Error("Portless proxy did not listen on 127.0.0.1:" + port + ". " + getOutput());
 }
 
+async function waitForProxyPid(stateDirectory, child, getOutput, timeoutMs = 10_000) {
+  const pidPath = path.join(stateDirectory, "proxy.pid");
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      throw new Error("Portless proxy exited before publishing its PID. " + getOutput());
+    }
+    try {
+      const proxyPid = Number((await readFile(pidPath, "utf8")).trim());
+      if (Number.isInteger(proxyPid) && proxyPid > 0) return proxyPid;
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  throw new Error("Portless proxy did not publish its PID after opening the listener. " + getOutput());
+}
+
 function spawnPortlessProxy(nodePath, cliPath, proxyPort, env) {
   const child = spawn(nodePath, [cliPath, "proxy", "start", "--foreground", "--no-tls", "-p", String(proxyPort)], {
     cwd: projectRoot,
@@ -218,14 +245,18 @@ function runPortlessAlias(nodePath, cliPath, args, env) {
   return result.stdout + result.stderr;
 }
 
-export async function startPortlessE2EDemo({ routeName, serverPath, dataPrefix, envOverrides = {} }) {
+export async function startPortlessE2EDemo({ routeName, serverPath, dataPrefix, envOverrides = {}, prepareDataDirectory = null }) {
   if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(routeName)) throw new Error("Invalid Portless E2E route name.");
   if (!/^[a-z0-9-]+-$/u.test(dataPrefix)) throw new Error("Invalid isolated E2E data-directory prefix.");
   const { cliPath, nodePath } = resolvePortlessRuntime();
-  const proxyPort = Number(process.env.NORTHSTAR_E2E_PORTLESS_PORT ?? "1377");
+  const proxyPort = Number(process.env.NORTHSTAR_E2E_PORTLESS_PORT ?? "1457");
   if (!Number.isInteger(proxyPort) || proxyPort < 1 || proxyPort > 65535) throw new Error("PORTLESS proxy port must be a valid TCP port.");
   await mkdir(temporaryRoot, { recursive: true });
   const dataDirectory = await mkdtemp(path.join(temporaryRoot, dataPrefix));
+  if (prepareDataDirectory !== null) {
+    if (typeof prepareDataDirectory !== "function") throw new Error("prepareDataDirectory must be a function when provided.");
+    await prepareDataDirectory(dataDirectory);
+  }
   const stateDirectory = path.join(dataDirectory, ".portless-state");
   const hostname = routeName + ".localhost";
   const baseUrl = "http://" + hostname + ":" + proxyPort;
@@ -245,19 +276,7 @@ export async function startPortlessE2EDemo({ routeName, serverPath, dataPrefix, 
   let child;
   let proxyTask;
   let stderr = "";
-  try {
-    const routesBeforeStart = runPortlessList(nodePath, cliPath, env);
-    if (routesBeforeStart.includes(hostname)) throw new Error("The stable E2E Portless route already exists: " + hostname + ". Stop only its identified owner before retrying.");
-    if (await probeTcpListener(proxyPort)) {
-      throw new Error("Port " + proxyPort + " is already listening. Inspect its owner in PortKiller before starting the E2E proxy.");
-    }
-    proxyTask = spawnPortlessProxy(nodePath, cliPath, proxyPort, env);
-    await waitForListener(proxyPort, proxyTask.child, proxyTask.getOutput);
-    const proxyPid = Number((await readFile(path.join(stateDirectory, "proxy.pid"), "utf8")).trim());
-    if (proxyPid !== proxyTask.child.pid) {
-      throw new Error("The Portless proxy listener is not owned by this E2E runner; refusing to manage it.");
-    }
-
+  const launchApp = () => {
     child = spawn(nodePath, [cliPath, routeName, process.env.NORTHSTAR_E2E_APP_NODE ?? "node", serverPath], {
       cwd: projectRoot,
       env,
@@ -269,7 +288,9 @@ export async function startPortlessE2EDemo({ routeName, serverPath, dataPrefix, 
     child.stderr.setEncoding("utf8");
     child.stderr.on("data", (chunk) => { stderr += chunk; });
     child.on("error", (error) => { stderr += error.message + "\n"; });
-
+    return child;
+  };
+  const waitForAppReady = async () => {
     const deadline = Date.now() + 15_000;
     let lastError;
     while (Date.now() < deadline) {
@@ -281,10 +302,53 @@ export async function startPortlessE2EDemo({ routeName, serverPath, dataPrefix, 
         if (response.status === 200) {
           const routesAfterStart = runPortlessList(nodePath, cliPath, env);
           if (!routesAfterStart.includes(hostname)) throw new Error("Portless did not register the expected route " + hostname + ".");
-          return {
+          return;
+        }
+        lastError = new Error("Named route returned HTTP " + response.status + ".");
+      } catch (error) {
+        lastError = error;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    throw new Error("Portless E2E route did not become ready at " + baseUrl + ". " + (lastError?.message ?? "startup timeout") + " " + stderr);
+  };
+  try {
+    const routesBeforeStart = runPortlessList(nodePath, cliPath, env);
+    if (routesBeforeStart.includes(hostname)) throw new Error("The stable E2E Portless route already exists: " + hostname + ". Stop only its identified owner before retrying.");
+    if (await probeTcpListener(proxyPort)) {
+      throw new Error("Port " + proxyPort + " is already listening. Inspect its owner in PortKiller before starting the E2E proxy.");
+    }
+    proxyTask = spawnPortlessProxy(nodePath, cliPath, proxyPort, env);
+    await waitForListener(proxyPort, proxyTask.child, proxyTask.getOutput);
+    const proxyPid = await waitForProxyPid(stateDirectory, proxyTask.child, proxyTask.getOutput);
+    if (proxyPid !== proxyTask.child.pid) {
+      throw new Error("The Portless proxy listener is not owned by this E2E runner; refusing to manage it.");
+    }
+
+    launchApp();
+    await waitForAppReady();
+    return {
             baseUrl,
             dataDirectory,
             child,
+            async restartApp({ envOverrides: restartEnvOverrides = {} } = {}) {
+              await stopOwnedProcessTree(child);
+              let currentRoutes = runPortlessList(nodePath, cliPath, env);
+              if (currentRoutes.includes(hostname)) {
+                runPortlessPrune(nodePath, cliPath, env);
+                currentRoutes = runPortlessList(nodePath, cliPath, env);
+              }
+              if (currentRoutes.includes(hostname)) throw new Error("The task-owned route remained registered after its server stopped: " + hostname);
+              for (const [key, value] of Object.entries(restartEnvOverrides)) {
+                for (const existingKey of Object.keys(env)) {
+                  if (existingKey.toUpperCase() === key.toUpperCase()) delete env[existingKey];
+                }
+                env[key] = String(value);
+              }
+              launchApp();
+              await waitForAppReady();
+              return { child, serverOutput: stderr };
+            },
             async registerAlias(aliasName, port) {
               if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(aliasName)) throw new Error("Invalid Portless alias name.");
               if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Portless alias port must be a valid TCP port.");
@@ -351,14 +415,6 @@ export async function startPortlessE2EDemo({ routeName, serverPath, dataPrefix, 
               }
             }
           };
-        }
-        lastError = new Error("Named route returned HTTP " + response.status + ".");
-      } catch (error) {
-        lastError = error;
-      }
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-    throw new Error("Portless E2E route did not become ready at " + baseUrl + ". " + (lastError?.message ?? "startup timeout") + " " + stderr);
   } catch (error) {
     const cleanupFailures = [];
     if (child) {

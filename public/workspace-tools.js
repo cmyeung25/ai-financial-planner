@@ -63,7 +63,8 @@ function commandLabel(command) {
     "confirm-household-completeness": "更新家庭成員名單",
     "set-household-member-inclusion": "更新成員是否加入計劃",
     "remove-household-member": "從計劃移除家庭成員",
-    "record-monthly-cashflow-batch": "更新分類預算或每月實際"
+    "record-monthly-cashflow-batch": "更新分類預算或每月實際",
+    "remove-monthly-cashflow-record": "從目前資料移除分類預算或實際"
   };
   return labels[command] ?? "更新計劃";
 }
@@ -125,7 +126,7 @@ export function attachWorkspaceTools({
     const card = createCard(
       element,
       "計劃記錄",
-      "每次更新都會記下資料從哪裏來、何時開始，以及金額是估算還是已確認。",
+      "每次更新都會記下資料來源和時間；你可以隨時查看、更正或移除。",
       "記錄在這部電腦"
     );
     const body = element("div", "history-body");
@@ -140,7 +141,7 @@ export function attachWorkspaceTools({
     const allRevisions = snapshot.revisions ?? [];
     const revisionsById = new Map(allRevisions.map((item) => [item.revisionId, item]));
     const cashflowRecordsById = new Map((snapshot.planning?.monthlyCashflowRecords ?? []).map((item) => [item.recordId, item]));
-    const categoryRows = new Map((snapshot.monthlyCashflowOverview?.rows ?? []).map((item) => [item.flowType + ":" + item.categoryId, item]));
+    const categoryRows = new Map((snapshot.monthlyCashflowOverview?.rows ?? []).map((item) => [item.flowType + ":" + item.categoryId + ":" + (item.budget?.customLabel ?? item.actual?.customLabel ?? ""), item]));
     const revisions = [...allRevisions].reverse();
     if (revisions.length === 0) {
       body.append(element("div", "ns-empty-state", "目前還沒有計劃記錄。"));
@@ -181,11 +182,7 @@ export function attachWorkspaceTools({
           change.className = "timeline-change";
           const primary = element("div", "timeline-change__primary");
           primary.append(element("strong", "timeline-change__label", label));
-          const certaintyLabel = field.certainty === "estimate" ? "估算"
-            : field.certainty === "unknown" ? "不清楚"
-              : field.certainty === "confirmed" ? "已確認"
-                : "";
-          primary.append(element("span", "timeline-change__value", value + (certaintyLabel ? " · " + certaintyLabel : "")));
+          primary.append(element("span", "timeline-change__value", value));
           change.append(primary);
 
           const metadata = [];
@@ -215,12 +212,11 @@ export function attachWorkspaceTools({
       if (cashflowChanges.length) {
         const list = document.createElement("ul");
         for (const record of cashflowChanges) {
-          const category = categoryRows.get(record.flowType + ":" + record.categoryId);
+          const category = categoryRows.get(record.flowType + ":" + record.categoryId + ":" + (record.customLabel ?? ""));
           const kindLabel = record.recordKind === "budget" ? "分類預算" : "每月實際";
           const flowLabel = record.flowType === "income" ? "收入" : "開支";
           const label = [kindLabel, flowLabel, category?.label ?? record.categoryId, record.month].join(" · ");
-          const value = record.amountMinor === null ? "未知"
-            : formatAmount(moneyFromCents, record.amountMinor) + (record.certainty === "estimate" ? " · 估算" : " · 已確認");
+          const value = record.amountMinor === null ? "未提供金額" : formatAmount(moneyFromCents, record.amountMinor);
           const change = document.createElement("li");
           change.className = "timeline-change";
           const primary = element("div", "timeline-change__primary");
@@ -240,7 +236,7 @@ export function attachWorkspaceTools({
       for (const [fieldId, fact] of Object.entries(snapshot.facts)) {
         const row = element("div", "history-fact");
         row.append(element("strong", "", fieldLabel(fieldId)));
-        row.append(element("span", "", formatAmount(moneyFromCents, fact.amountCents) + (fact.certainty === "estimate" ? " · 估算" : fact.certainty === "unknown" ? " · 不清楚" : "")));
+        row.append(element("span", "", fact.amountCents === null ? "未提供數值" : formatAmount(moneyFromCents, fact.amountCents)));
         row.append(element("small", "", (fact.sourceLabel ?? "你提供的資料") + " · " + (fact.validFrom ?? "開始月份未填") + " · 記錄時間：" + safeDate(fact.createdAt)));
         current.append(row);
       }
@@ -257,7 +253,7 @@ export function attachWorkspaceTools({
         const row = element("div", "history-fact");
         row.append(element("strong", "", actualScopeLabel(observation.scopeId, observation.accountLabel) + " · " + observation.asOfDate));
         const observationKindLabel = observation.observationKind === "unchanged" ? " · 和上次相同" : observation.observationKind === "correction" ? " · 更正" : "";
-        row.append(element("span", "", formatAmount(moneyFromCents, observation.amountCents) + observationKindLabel + (observation.certainty === "estimate" ? " · 估算" : " · 確認")));
+        row.append(element("span", "", formatAmount(moneyFromCents, observation.amountCents) + observationKindLabel));
         if (observation.supersedesObservationId) {
           row.append(element("small", "", (observation.observationKind === "unchanged" ? "沿用上次記錄 · 舊記錄仍在：" : "更正之前記錄 · 舊記錄仍在：") + observation.supersedesObservationId));
         }
@@ -305,7 +301,6 @@ export function attachWorkspaceTools({
       const values = Object.entries(snapshot.facts ?? {}).map(([fieldId, fact]) => ({
         fieldId,
         amountCents: fact.amountCents,
-        certainty: fact.certainty,
         effectiveMonth: fact.validFrom
       }));
       setCurrentIntent("查看或更改目前記錄的每月收支");
@@ -320,7 +315,7 @@ export function attachWorkspaceTools({
     if (!record) return "未記錄";
     return record.amountMinor === null
       ? "未知"
-      : formatAmount(moneyFromCents, record.amountMinor) + (record.certainty === "estimate" ? " · 估算" : " · 已確認");
+      : formatAmount(moneyFromCents, record.amountMinor);
   }
 
   function monthlyCashflowInputAmount(record) {
@@ -399,12 +394,12 @@ export function attachWorkspaceTools({
       setCurrentIntent(recordKind === "budget" ? "整理家庭每月分類預算" : "盤點指定月份的實際收入和開支");
       const title = recordKind === "budget" ? "設定分類預算" : "盤點每月實際收支";
       const description = recordKind === "budget"
-        ? "預算代表家庭打算如何安排；由選定月份起生效，之後可按月更新。先整理有用的分類即可。"
+        ? "預算代表家庭打算如何安排；由選定月份起生效，之後可按月更新。先整理有用的分類即可。輸入後按一次便會記錄，可在現況表更正或移除。"
         : "記錄已結束月份整月收到的收入和已支付的開支總額；不是月中截至目前的累計。會和預算分開保存。這不是逐筆交易帳。";
       const card = createCard(element, title, description, "草稿未保存");
       const body = element("div", "operation-body");
       let currentDraftValues = draftValues ? { ...draftValues } : {};
-      const intro = element("p", "", "有數字才填；留空代表這次不更改該分類，不代表金額是零。你可以用估算，或選「未知」。金額以目前計劃貨幣 " + snapshot.plan.currency + " 記錄。聊天中清楚提及的資料已預填，請逐項核對。");
+      const intro = element("p", "", "填入目前掌握的金額即可；留空代表這次不更改該分類，不代表金額是零。金額以目前計劃貨幣 " + snapshot.plan.currency + " 記錄。聊天中清楚提及的數字會直接帶入；保存後可在現況表更正或移除。");
       const monthField = element("label", "ns-field");
       monthField.append(element("span", "ns-field__label", recordKind === "budget" ? "預算開始月份" : "實際月份"));
       const monthInput = element("input", "ns-input");
@@ -419,10 +414,10 @@ export function attachWorkspaceTools({
       const form = document.createElement("form");
       form.noValidate = true;
       const actions = element("div", "operation-actions");
-      const preview = element("button", "ns-button ns-button--primary", "檢查這次資料");
-      preview.type = "submit";
-      actions.append(preview);
-      const note = element("div", "ns-alert ns-alert--info", "每個分類只記錄一個月度金額。確認後會加入新計劃版本；空白分類、其他月份和現金餘額不會改變。 ");
+      const save = element("button", "ns-button ns-button--primary", "記錄這次資料");
+      save.type = "submit";
+      actions.append(save);
+      const note = element("div", "ns-alert ns-alert--info", "每個分類只記錄一個月度金額。按一次便會保存；空白分類、其他月份和現金餘額不會改變。 ");
       form.append(monthField, categoryFields, error, actions, note);
       body.append(intro, form);
       card.append(body);
@@ -452,46 +447,26 @@ export function attachWorkspaceTools({
             input.autocomplete = "off";
             input.maxLength = 30;
             input.placeholder = "留空 = 不更改";
-            const key = flowType + ":" + row.categoryId;
-            input.id = "monthly-cashflow-" + key.replace(/[^a-z0-9_-]/giu, "-");
+            const key = flowType + ":" + row.categoryId + ":" + (row.budget?.customLabel ?? row.actual?.customLabel ?? "");
+            input.id = "monthly-cashflow-" + crypto.randomUUID();
             label.htmlFor = input.id;
-            const certainty = document.createElement("select");
-            certainty.className = "ns-select";
-            certainty.setAttribute("aria-label", row.label + "的資料狀態");
-            certainty.append(
-              new Option("選擇狀態", ""),
-              new Option("已確認", "confirmed"),
-              new Option("估算", "estimate"),
-              new Option("未知", "unknown")
-            );
             const exactPeriodRecord = currentRecord?.month === selectedMonth ? currentRecord : null;
             if (exactPeriodRecord) {
               input.value = monthlyCashflowInputAmount(exactPeriodRecord);
-              certainty.value = exactPeriodRecord.certainty;
             }
             if (currentDraftValues[key]) {
               input.value = currentDraftValues[key].amount ?? "";
-              certainty.value = currentDraftValues[key].certainty ?? "";
             }
             const sourceNote = currentDraftValues[key]?.sourceExcerpt
-              ? element("small", "candidate-source", "按你說過的原句預填，請核對：「" + currentDraftValues[key].sourceExcerpt + "」")
+              ? element("small", "candidate-source", "來源原句：「" + currentDraftValues[key].sourceExcerpt + "」")
               : null;
             input.addEventListener("input", () => {
-              const wasPrefilled = Boolean(currentDraftValues[key]?.sourceExcerpt);
-              currentDraftValues[key] = { amount: input.value, certainty: certainty.value };
-              if (wasPrefilled && sourceNote) sourceNote.textContent = "你已修改這項資料，請重新核對分類、金額和狀態。";
-            });
-            certainty.addEventListener("change", () => {
-              const wasPrefilled = Boolean(currentDraftValues[key]?.sourceExcerpt);
-              currentDraftValues[key] = { amount: input.value, certainty: certainty.value };
-              if (wasPrefilled && sourceNote) sourceNote.textContent = "你已修改這項資料，請重新核對分類、金額和狀態。";
+              currentDraftValues[key] = { ...currentDraftValues[key], amount: input.value };
             });
             label.append(input);
-            const controls = element("div", "monthly-cashflow-controls");
-            controls.append(certainty);
-            item.append(label, current, element("small", "ns-field__help", row.meaning), ...(sourceNote ? [sourceNote] : []), controls);
+            item.append(label, current, element("small", "ns-field__help", row.meaning), ...(sourceNote ? [sourceNote] : []));
             section.append(item);
-            renderedInputs.set(key, { flowType, categoryId: row.categoryId, input, certainty });
+            renderedInputs.set(key, { flowType, categoryId: row.categoryId, customLabel: row.budget?.customLabel ?? row.actual?.customLabel ?? null, input });
           }
           categoryFields.append(section);
         }
@@ -516,99 +491,39 @@ export function attachWorkspaceTools({
           return;
         }
         const entries = [];
-        const draftValues = {};
         for (const [key, control] of renderedInputs) {
           const amount = control.input.value.trim();
-          const certainty = control.certainty.value;
-          draftValues[key] = { amount, certainty };
-          if (!amount && !certainty) continue;
-          if (certainty === "unknown") {
-            if (amount) {
-              error.textContent = "選擇「未知」時請留空金額。";
-              error.hidden = false;
-              control.input.focus();
-              return;
-            }
-            entries.push({ flowType: control.flowType, categoryId: control.categoryId, amount: null, certainty });
-          } else {
-            if (!amount || !["confirmed", "estimate"].includes(certainty)) {
-              error.textContent = "每個有金額的分類都要選「已確認」或「估算」；也可以清空金額和狀態，略過該分類。";
-              error.hidden = false;
-              control.input.focus();
-              return;
-            }
-            entries.push({ flowType: control.flowType, categoryId: control.categoryId, amount, certainty });
-          }
+          if (!amount) continue;
+          entries.push({ flowType: control.flowType, categoryId: control.categoryId, customLabel: control.customLabel, amount });
         }
         if (!entries.length) {
           error.textContent = "這次沒有輸入要更新的分類；資料沒有改動。";
           error.hidden = false;
           return;
         }
-        preview.disabled = true;
+        save.disabled = true;
         try {
-          const candidate = await api("/api/cashflow/batch/prepare", { recordKind, month: selectedMonth, entries });
-          if (candidate.status === "unchanged") {
+          const saved = await api("/api/cashflow/batch/record", {
+            recordKind, month: selectedMonth, entries, requestId: crypto.randomUUID()
+          });
+          if (saved.status === "unchanged") {
             showToast("輸入內容和已記錄資料相同，沒有重複新增。");
-            preview.disabled = false;
+            save.disabled = false;
             return;
           }
-          renderMonthlyCashflowCandidate(candidate, draftValues);
+          await refreshSnapshot();
+          showToast((saved.recordKind === "budget" ? "分類預算" : "每月實際盤點") + "已記錄（第 " + String(saved.revisionNumber) + " 次更新）。");
+          renderMonthlyCashflowOverview(saved.overview, "已記錄的分類預算與實際盤點");
         } catch (reason) {
           error.textContent = reason.message;
           error.hidden = false;
-          preview.disabled = false;
+          save.disabled = false;
         }
       });
       canvasContent.focus?.();
     } catch (error) {
       showToast(error.message, true);
     }
-  }
-
-  function renderMonthlyCashflowCandidate(candidate, draftValues) {
-    const kindLabel = candidate.recordKind === "budget" ? "分類預算" : "每月實際盤點";
-    const card = createCard(element, "確認這次分類資料", candidate.month + " · " + kindLabel, "等你確認");
-    const body = element("div", "operation-body");
-    for (const entry of candidate.entries ?? []) {
-      const amount = entry.amountMinor === null ? "未知" : formatAmount(moneyFromCents, entry.amountMinor);
-      const status = entry.certainty === "estimate" ? "估算" : entry.certainty === "unknown" ? "未知" : "已確認";
-      const old = entry.previous
-        ? " · 原記錄：" + (entry.previous.amountMinor === null ? "未知" : formatAmount(moneyFromCents, entry.previous.amountMinor))
-        : " · 新分類記錄";
-      body.append(element("div", "candidate-row", entry.label + "：" + amount + "（" + status + "）" + old));
-    }
-    body.append(element("p", "candidate-source", "確認後會保存每項分類和本次修訂來源；預算和實際仍會分開，不會把其他月份或未填分類當作零。"));
-    const actions = element("div", "candidate-actions");
-    const edit = element("button", "ns-button ns-button--secondary", "返回修改");
-    edit.type = "button";
-    edit.addEventListener("click", () => { void openMonthlyCashflowFormWithDraft(candidate.recordKind, candidate.month, draftValues); });
-    const confirm = element("button", "ns-button ns-button--primary", "確認並保存這組資料");
-    confirm.type = "button";
-    confirm.addEventListener("click", async () => {
-      confirm.disabled = true;
-      try {
-        const saved = await api("/api/cashflow/batch/confirm", {
-          candidateId: candidate.candidateId,
-          confirmationToken: candidate.confirmationToken,
-          confirmed: true
-        });
-        await refreshSnapshot();
-        showToast((saved.recordKind === "budget" ? "分類預算" : "每月實際盤點") + "已保存（第 " + String(saved.revisionNumber) + " 次更新）。");
-        renderMonthlyCashflowOverview(saved.overview, "已保存的分類預算與實際盤點");
-      } catch (reason) {
-        showToast(reason.message, true);
-        confirm.disabled = false;
-      }
-    });
-    actions.append(edit, confirm);
-    body.append(actions);
-    card.append(body);
-    canvasContent.replaceChildren(card);
-  }
-
-  async function openMonthlyCashflowFormWithDraft(recordKind, month, draftValues) {
-    await openMonthlyCashflowForm({ recordKind, month, draftValues });
   }
 
   function renderScopeCard() {
@@ -690,8 +605,8 @@ export function attachWorkspaceTools({
       element,
       isUnchanged ? "記錄餘額和上次相同" : isCorrection ? "更正之前的餘額記錄" : "記錄現金餘額",
       isUnchanged
-        ? "請選一個較後的日期。金額和是否估算會沿用你選的上次記錄。"
-        : "請填日期和現金餘額。這筆記錄不會用來計算每月剩餘金額或全部財物。",
+        ? "請選一個較後的日期。金額會沿用你選的上次記錄。"
+        : "請填日期和現金餘額。資料會直接記錄，之後可在現況中更正或移除。這筆記錄不會用來計算每月剩餘金額或全部財物。",
       "還未記錄"
     );
     const form = element("form", "operation-form ns-library-stack");
@@ -763,46 +678,42 @@ export function attachWorkspaceTools({
     }
     if (isUnchanged) amount.readOnly = true;
     amountField.append(amount);
-    const certaintyField = element("label", "ns-field");
-    certaintyField.append(element("span", "ns-field__label", "這個金額是估算嗎？"));
-    const certainty = element("select", "ns-select");
-    certainty.name = "certainty";
-    certainty.append(new Option("估算", "estimate"), new Option("已確認", "confirmed"));
-    if (hasPreviousObservation) certainty.value = supersedesObservation.certainty;
-    if (isUnchanged) {
-      certainty.disabled = true;
-      certaintyField.append(element("span", "ns-field__help", "沿用上次的選擇。"));
-    }
-    certaintyField.append(certainty);
     const error = element("p", "operation-error ns-field__error", "");
     error.hidden = true;
     const actions = element("div", "operation-actions");
-    const preview = element("button", "ns-button ns-button--primary", "查看記錄內容");
-    preview.type = "submit";
-    actions.append(preview);
-    form.append(scopeField, accountLabelField, dateField, amountField, certaintyField, error, actions);
+    const save = element("button", "ns-button ns-button--primary", isUnchanged ? "記錄這次餘額" : isCorrection ? "記錄更正" : "記錄現金餘額");
+    save.type = "submit";
+    actions.append(save);
+    form.append(scopeField, accountLabelField, dateField, amountField, error, actions);
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
-      preview.disabled = true;
+      save.disabled = true;
       try {
-        const candidate = await api("/api/actuals/preview", {
+        const requestId = crypto.randomUUID();
+        const saved = await api("/api/actuals/record", {
           accountLabel: scope.value === "single_cash_account" ? accountLabel.value.trim() : null,
           scopeId: scope.value,
           asOfDate: date.value,
           amount: amount.value.trim(),
-          certainty: certainty.value,
+          requestId,
           supersedesObservationId: hasPreviousObservation ? supersedesObservation.observationId : null,
           ...(isUnchanged ? { unchanged: true } : {})
         });
-        renderActualCandidate(candidate);
+        const snapshot = await refreshSnapshot();
+        const observation = saved?.observation;
+        showToast(isUnchanged
+          ? "已記錄較後日期的餘額。"
+          : isCorrection ? "已記錄更正，舊資料仍保留在歷史中。" : "已記錄現金餘額。");
+        if (observation) renderHistory(snapshot);
+        else renderHistory(snapshot);
       } catch (reason) {
         error.textContent = reason.message;
         error.hidden = false;
-        preview.disabled = false;
+        save.disabled = false;
       }
     });
     card.append(form, element("div", "ns-alert ns-alert--pending", isUnchanged
-      ? "會用上次的金額和狀態新增一筆較後日期的記錄；不會改變目前計劃。"
+      ? "會用上次的金額新增一筆較後日期的記錄；不會改變目前計劃。"
       : "每筆記錄只寫下一個日期和一個戶口的餘額；空白不會當作零，也不會計算全部財物。"));
     canvasContent.replaceChildren(card);
   }
@@ -830,7 +741,7 @@ export function attachWorkspaceTools({
           const option = element("article", "history-fact");
           option.append(
             element("strong", "", actualScopeLabel(observation.scopeId, observation.accountLabel) + " · " + observation.asOfDate),
-            element("span", "", formatAmount(moneyFromCents, observation.amountCents) + (observation.certainty === "estimate" ? " · 估算" : " · 已確認")),
+            element("span", "", formatAmount(moneyFromCents, observation.amountCents)),
             element("small", "", "只沿用這筆記錄 · 記錄於 " + safeDate(observation.recordedAt))
           );
           const choose = element("button", "ns-button ns-button--secondary", "記錄和上次相同的金額");
@@ -845,50 +756,6 @@ export function attachWorkspaceTools({
     } catch (error) {
       showToast(error.message, true);
     }
-  }
-
-  function renderActualCandidate(candidate) {
-    const observation = candidate.observation;
-    const isUnchanged = observation.observationKind === "unchanged";
-    const card = createCard(element, isUnchanged ? "確認餘額和上次相同" : "確認這筆現金餘額", "確認後會加到現金餘額記錄；不會改變目前計劃或比較結果。", "等你確認");
-    const body = element("div", "operation-body");
-    if (candidate.supersedesObservation) {
-      const previous = candidate.supersedesObservation;
-      body.append(element("div", "candidate-source", "之前的記錄：" + actualScopeLabel(previous.scopeId, previous.accountLabel) + " · " + previous.asOfDate + " · " + formatAmount(moneyFromCents, previous.amountCents) + (previous.certainty === "estimate" ? " · 估算" : " · 已確認")));
-      body.append(element("div", "candidate-source", (isUnchanged ? "沿用記錄：" : "更正記錄：") + (previous.sourceLabel ?? "之前的記錄") + " · 記錄於 " + safeDate(previous.recordedAt)));
-    }
-    body.append(element("div", "candidate-row", actualScopeLabel(observation.scopeId, observation.accountLabel) + " · " + observation.asOfDate));
-    body.append(element("strong", "candidate-value", formatAmount(moneyFromCents, observation.amountCents) + (observation.certainty === "estimate" ? " · 估算" : " · 已確認")));
-    if (isUnchanged) body.append(element("p", "candidate-source", "這筆會記作和上次相同，並沿用原金額和狀態；上次的記錄仍保留。"));
-    else if (observation.supersedesObservationId) body.append(element("p", "candidate-source", "這會新增一筆更正記錄；舊記錄仍會保留。"));
-    const actions = element("div", "candidate-actions");
-    const edit = element("button", "ns-button ns-button--secondary", "返回修改");
-    edit.type = "button";
-    edit.addEventListener("click", () => renderActualForm(candidate.supersedesObservation, isUnchanged));
-    const confirm = element("button", "ns-button ns-button--primary", "確認並記錄");
-    confirm.type = "button";
-    confirm.addEventListener("click", async () => {
-      confirm.disabled = true;
-      try {
-        await api("/api/actuals/confirm", {
-          candidateId: candidate.candidateId,
-          confirmationToken: candidate.confirmationToken,
-          confirmed: true
-        });
-        const snapshot = await refreshSnapshot();
-        showToast(isUnchanged ? "已記錄餘額和上次相同；目前計劃沒有改變。" : "已記錄現金餘額；目前計劃沒有改變。");
-        renderHistory(snapshot);
-      } catch (error) {
-        showToast(error.message, true);
-        confirm.disabled = false;
-      }
-    });
-    actions.append(edit, confirm);
-    body.append(actions, element("div", "ns-alert ns-alert--info", isUnchanged
-      ? "這筆記錄使用較後日期和上次的金額。戶口名稱只留在這部電腦，不會把其他戶口的錢加在一起，也不會計算投資回報。"
-      : "這只記錄某一天的一筆餘額。戶口名稱只留在這部電腦；空白不會當作零，也不會把其他戶口的錢加在一起或計算投資回報。"));
-    card.append(body);
-    canvasContent.replaceChildren(card);
   }
 
   async function renderScenarioForm() {
@@ -915,17 +782,14 @@ export function attachWorkspaceTools({
         amount.id = label.htmlFor;
         const help = element("span", "ns-field__help", field.help);
         const meta = element("div", "scenario-field-meta");
-        const certainty = element("select", "ns-select");
-        certainty.name = field.fieldId + "-certainty";
-        certainty.append(new Option("估算", "estimate"), new Option("直接確認", "confirmed"));
         const effectiveMonth = element("input", "ns-input");
         effectiveMonth.type = "month";
         effectiveMonth.name = field.fieldId + "-effectiveMonth";
         effectiveMonth.setAttribute("aria-label", field.label + "的開始月份");
-        meta.append(certainty, effectiveMonth);
+        meta.append(effectiveMonth);
         wrapper.append(label, amount, help, meta);
         form.append(wrapper);
-        rows.push({ field, amount, certainty, effectiveMonth });
+        rows.push({ field, amount, effectiveMonth });
       }
       const disclaimer = element("div", "ns-alert ns-alert--pending", "留空表示新安排和目前一樣。若目前資料不清楚，就不能比較。這只比較你列出的每月金額，不會判斷你是否付得起。");
       const error = element("p", "operation-error ns-field__error", "");
@@ -939,10 +803,9 @@ export function attachWorkspaceTools({
         event.preventDefault();
         const changes = rows
           .filter(({ amount }) => amount.value.trim())
-          .map(({ field, amount, certainty, effectiveMonth }) => ({
+          .map(({ field, amount, effectiveMonth }) => ({
             fieldId: field.fieldId,
             amount: amount.value.trim(),
-            certainty: certainty.value,
             effectiveMonth: effectiveMonth.value || null
           }));
         if (changes.length === 0) {
@@ -1014,7 +877,7 @@ export function attachWorkspaceTools({
     }
     const changeList = document.createElement("ul");
     for (const change of evidence.changes) {
-      changeList.append(element("li", "", fieldLabel(change.fieldId) + "：" + moneyFromCents(change.amountCents) + (change.certainty === "estimate" ? " · 估算" : " · 已確認") + " · " + (change.effectiveMonth ?? "開始月份未填")));
+      changeList.append(element("li", "", fieldLabel(change.fieldId) + "：" + moneyFromCents(change.amountCents) + " · " + (change.effectiveMonth ?? "開始月份未填")));
     }
       body.append(element("h4", "", "新安排有哪些不同"), changeList);
     body.append(element("div", "ns-alert ns-alert--pending", evidence.limitations.join(" ")));
@@ -1180,5 +1043,5 @@ export function attachWorkspaceTools({
   exportButton.addEventListener("click", exportBackup);
   importInput.addEventListener("change", () => importBackup(importInput.files?.[0]));
 
-  return { renderHistory, renderScopeCard, openBudgetEditor, renderScenarioForm, openActualForm, renderActualCandidate, openMonthlyCashflowForm };
+  return { renderHistory, renderScopeCard, openBudgetEditor, renderScenarioForm, openActualForm, openMonthlyCashflowForm };
 }

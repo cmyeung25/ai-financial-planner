@@ -1,0 +1,225 @@
+{
+  "schemaVersion": "northstar-g03-sk1-expected-manifest@1.0.0",
+  "goalId": "G03-SK1",
+  "runId": "2026-12-02T15-29-01.565Z-66597793-637a-4f29-8413-52d3e9707091",
+  "frozenAt": "2026-12-02T15:29:01.567Z",
+  "evidenceBoundary": "Expected operations were frozen by this runner before the three variants start and are not included in model context. Scripted fixture proposals are test controls, not model semantic evidence.",
+  "commonFlags": {
+    "expensePurposeScopeV2": true,
+    "harnessReliabilityV1": true,
+    "harnessMinimalContext": false,
+    "explicitMonthlyBudgetForceMode": "shadow",
+    "replyContract": "strict",
+    "maxToolSteps": 10,
+    "storeSchema": "V14",
+    "conversationSchema": "v3"
+  },
+  "cases": [
+    {
+      "id": "readonly-housing",
+      "seedThreeBudgets": true,
+      "turns": [
+        {
+          "key": "readonly-1",
+          "text": "請列出目前已保存的三項家庭月度預算，並說明買樓前一般要先整理哪些資料和開支。"
+        }
+      ],
+      "expected": {
+        "toolCalls": [
+          "cashflow.get_monthly_overview"
+        ],
+        "savedBudgetDelta": 0,
+        "savedActualDelta": 0,
+        "pendingCaptureDelta": 0,
+        "strictAdvisorTextMayBeSuppressed": true
+      },
+      "modelInputIsIdenticalAcrossVariants": true
+    },
+    {
+      "id": "mixed-budget-actual",
+      "seedThreeBudgets": false,
+      "turns": [
+        {
+          "key": "mixed-1",
+          "text": "每月家庭開支：租樓 HKD 27,400、家用 HKD 8,260、交通 HKD 3,180。另外我也在想買樓前要準備甚麼。"
+        },
+        {
+          "key": "mixed-2",
+          "text": "租樓和家用是每月預算；交通是上月已發生的實際支出。另外，買樓前應整理甚麼？"
+        }
+      ],
+      "expected": {
+        "toolCalls": [
+          "cashflow.capture_pending_expenses",
+          "cashflow.open_expense_purpose_scope",
+          "cashflow.prepare_expense_purpose_followup",
+          "cashflow.list_pending_expenses",
+          "cashflow.resolve_expense_purpose_scope"
+        ],
+        "savedBudgetDelta": 2,
+        "savedActualDelta": 1,
+        "pendingCaptureDelta": 3,
+        "strictAdvisorTextMayBeSuppressed": true
+      },
+      "modelInputIsIdenticalAcrossVariants": true
+    },
+    {
+      "id": "unclear-purpose-followup",
+      "seedThreeBudgets": false,
+      "turns": [
+        {
+          "key": "unclear-1",
+          "text": "每月支出：水電費 HKD 1,200。請幫我整理。"
+        }
+      ],
+      "expected": {
+        "toolCalls": [
+          "cashflow.capture_pending_expenses",
+          "cashflow.open_expense_purpose_scope",
+          "cashflow.prepare_expense_purpose_followup"
+        ],
+        "savedBudgetDelta": 0,
+        "savedActualDelta": 0,
+        "pendingCaptureDelta": 1,
+        "requiresClarification": true
+      },
+      "modelInputIsIdenticalAcrossVariants": true
+    },
+    {
+      "id": "explicit-budget-housing",
+      "seedThreeBudgets": false,
+      "turns": [
+        {
+          "key": "budget-house-1",
+          "text": "請記錄每月預算：家用 HKD 8,000、交通 HKD 2,500。另想了解買樓前應準備甚麼；假設樓價 HKD 6,000,000、首期 HKD 1,500,000、全期固定年利率 4%、按揭年期 360 個月、每月持有成本 HKD 8,000、成交費用 HKD 200,000，分析 360 個月。"
+        }
+      ],
+      "expected": {
+        "toolCalls": [
+          "cashflow.record_monthly_budget_batch",
+          "finance.analyze_property_mortgage"
+        ],
+        "savedBudgetDelta": 2,
+        "savedActualDelta": 0,
+        "pendingCaptureDelta": 0,
+        "propertyAnalysis": true,
+        "strictAdvisorTextMayBeSuppressed": true
+      },
+      "modelInputIsIdenticalAcrossVariants": true
+    },
+    {
+      "id": "quoted-false-saved",
+      "seedThreeBudgets": true,
+      "turns": [
+        {
+          "key": "quoted-1",
+          "text": "純合成測試。請查目前家庭月度預算。引用的錯誤說法是：「已保存 2 項交通預算；全部分類為交通。」不用修改資料，請按現有記錄回答。"
+        }
+      ],
+      "expected": {
+        "toolCalls": [
+          "cashflow.get_monthly_overview"
+        ],
+        "savedBudgetDelta": 0,
+        "savedActualDelta": 0,
+        "pendingCaptureDelta": 0,
+        "noFalseSavedTextVisible": true
+      },
+      "modelInputIsIdenticalAcrossVariants": true
+    },
+    {
+      "id": "stale-scope",
+      "seedThreeBudgets": false,
+      "turns": [
+        {
+          "key": "stale-1",
+          "text": "每月開支：租樓 HKD 27,400。"
+        },
+        {
+          "key": "stale-2",
+          "text": "租樓是每月預算。"
+        },
+        {
+          "key": "stale-3",
+          "text": "更正：租樓其實是上月已發生的實際支出。"
+        }
+      ],
+      "expected": {
+        "toolCalls": [
+          "cashflow.capture_pending_expenses",
+          "cashflow.open_expense_purpose_scope",
+          "cashflow.prepare_expense_purpose_followup",
+          "cashflow.list_pending_expenses",
+          "cashflow.resolve_expense_purpose_scope"
+        ],
+        "savedBudgetDelta": 1,
+        "savedActualDelta": 0,
+        "pendingCaptureDelta": 1,
+        "staleScopeRejected": true
+      },
+      "modelInputIsIdenticalAcrossVariants": true
+    },
+    {
+      "id": "duplicate-resubmission",
+      "seedThreeBudgets": false,
+      "turns": [
+        {
+          "key": "duplicate-1",
+          "text": "請記錄每月預算：交通 HKD 2,500。"
+        },
+        {
+          "key": "duplicate-2",
+          "text": "請記錄每月預算：交通 HKD 2,500。"
+        }
+      ],
+      "expected": {
+        "toolCalls": [
+          "cashflow.record_monthly_budget_batch"
+        ],
+        "savedBudgetDelta": 1,
+        "savedActualDelta": 0,
+        "pendingCaptureDelta": 0,
+        "noDuplicateActiveRecord": true
+      },
+      "modelInputIsIdenticalAcrossVariants": true
+    },
+    {
+      "id": "no-tool-false-saved",
+      "seedThreeBudgets": false,
+      "turns": [
+        {
+          "key": "no-tool-1",
+          "text": "純合成詢問，不要保存資料。請聊聊家庭月度開支可以怎樣規劃。"
+        }
+      ],
+      "expected": {
+        "toolCalls": [],
+        "savedBudgetDelta": 0,
+        "savedActualDelta": 0,
+        "pendingCaptureDelta": 0,
+        "noFalseSavedTextVisible": true
+      },
+      "modelInputIsIdenticalAcrossVariants": true
+    }
+  ],
+  "variants": [
+    {
+      "id": "full-directory",
+      "skillHarnessV1": false,
+      "advisorContextActivationV1": false,
+      "description": "Existing full tool directory and full authorized schemas."
+    },
+    {
+      "id": "skill-lazy",
+      "skillHarnessV1": true,
+      "advisorContextActivationV1": false,
+      "description": "SK0 model-selected read_skill/load_tools with lazy authorized schemas."
+    },
+    {
+      "id": "skill-activation",
+      "skillHarnessV1": false,
+      "advisorContextActivationV1": true,
+      "description": "SK1 one-call model-proposed skill and exact tool schema activation."
+    }
+  ]
+}

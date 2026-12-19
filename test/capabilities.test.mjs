@@ -17,7 +17,7 @@ test("Actual form capability is fixed, explicit, and leaves date and amount unpr
   assert.equal(form.status, "ok");
   assert.equal(form.result.type, "actual-observation-form");
   assert.equal(form.result.form.formId, "actual-cash-observation-v1");
-  assert.deepEqual(form.result.form.fields.map(({ fieldId }) => fieldId), ["scopeId", "accountLabel", "asOfDate", "amount", "certainty"]);
+  assert.deepEqual(form.result.form.fields.map(({ fieldId }) => fieldId), ["scopeId", "accountLabel", "asOfDate", "amount"]);
   assert.equal(Object.hasOwn(form.result.form, "prefill"), false);
   await assert.rejects(catalog.execute("canvas.present_actual_observation_form", { fields: ["amount"] }, context),
     (error) => error instanceof CapabilityError && error.status === "invalid");
@@ -36,10 +36,10 @@ test("budget coverage reads the approved fields, preserves unknowns, and never w
     members: [],
     planning: {
       financialFacts: [
-        { factId: "fact-synthetic-generic-income", fieldId: "monthly_income", status: "saved", certainty: "estimate", validFrom: null, validTo: null },
-        { factId: "fact-synthetic-generic-unknown", fieldId: "current_rent", status: "saved", certainty: "unknown", validFrom: null, validTo: null },
-        { factId: "fact-synthetic-flow-known", fieldId: "current_flow_amount", status: "saved", certainty: "confirmed", financialItemId: "item-synthetic-1", validFrom: null, validTo: null },
-        { factId: "fact-synthetic-flow-unknown", fieldId: "current_flow_amount", status: "saved", certainty: "unknown", financialItemId: "item-synthetic-2", validFrom: null, validTo: null }
+        { factId: "fact-synthetic-generic-income", fieldId: "monthly_income", status: "saved", value: "8000000", certainty: "estimate", validFrom: null, validTo: null },
+        { factId: "fact-synthetic-generic-unknown", fieldId: "current_rent", status: "saved", value: null, certainty: "unknown", validFrom: null, validTo: null },
+        { factId: "fact-synthetic-flow-known", fieldId: "current_flow_amount", status: "saved", value: "1900000", certainty: "confirmed", financialItemId: "item-synthetic-1", validFrom: null, validTo: null },
+        { factId: "fact-synthetic-flow-unknown", fieldId: "current_flow_amount", status: "saved", value: null, certainty: "unknown", financialItemId: "item-synthetic-2", validFrom: null, validTo: null }
       ], financialItems: [], financialItemRevisions: [], balanceObservations: [],
       goals: [], reviewSessions: [], projectionRuns: []
     },
@@ -75,15 +75,14 @@ test("budget coverage reads the approved fields, preserves unknowns, and never w
     ["monthly_commitments", "not_provided"],
     ["care_education", "not_provided"]
   ]);
-  assert.equal(coverage.result.fields[0].certainty, "estimate");
+  assert.equal(Object.hasOwn(coverage.result.fields[0], "certainty"), false, "coverage does not classify user-provided confidence");
   assert.equal(Object.hasOwn(coverage.result.fields[0], "amountCents"), false, "coverage returns no financial values");
   const registeredFields = coverage.result.financialProfile.registeredFinancialFactFieldInventory;
-  assert.equal(registeredFields.schemaVersion, "1.0.0");
+  assert.equal(registeredFields.schemaVersion, "1.1.0");
   assert.equal(registeredFields.sourceCollection, "planning.financialFacts");
   assert.equal(registeredFields.completenessAssessment, "not_assessed");
   const stateByField = Object.fromEntries(registeredFields.fields.map((field) => [field.fieldId, field]));
   assert.equal(stateByField.monthly_income.dataState, "recorded");
-  assert.equal(stateByField.monthly_income.certaintyCounts.estimate, 1);
   assert.equal(stateByField.current_rent.dataState, "explicitly_unknown");
   assert.equal(stateByField.monthly_commitments.dataState, "not_recorded");
   assert.equal(stateByField.target_rent.dataState, "scenario_only");

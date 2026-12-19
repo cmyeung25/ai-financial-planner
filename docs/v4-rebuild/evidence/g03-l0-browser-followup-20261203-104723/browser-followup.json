@@ -1,0 +1,26 @@
+{
+  "goal": "G03-L0",
+  "kind": "post-save-browser-followup-preflight-failure",
+  "generatedAtLocal": "2026-12-03T10:36:15+08:00",
+  "providerInferenceSent": false,
+  "financialWriteSent": false,
+  "attempts": [
+    {
+      "command": "$env:NORTHSTAR_E2E_PORTLESS_PORT='15457'; node scripts/verify-g03-l0-provider-budget-http.mjs",
+      "exitCode": 1,
+      "result": "Blocked before the service was started",
+      "error": "Could not inspect Portless proxy port 15457: connect EACCES 127.0.0.1:15457"
+    },
+    {
+      "command": "$env:NORTHSTAR_E2E_PORTLESS_PORT='1457'; node scripts/verify-g03-l0-provider-budget-http.mjs",
+      "exitCode": 1,
+      "result": "Blocked before the service was started",
+      "error": "Could not inspect Portless proxy port 1457: connect EACCES 127.0.0.1:1457"
+    }
+  ],
+  "portlessList": "Only unrelated existing alias edu-rpg-s16-visual-review.localhost:1355 -> localhost:4590 was listed; no task route was created.",
+  "finding": "A saved-budget Browser reload on the same HTTP test instance remains NOT VERIFIED. No direct-port fallback was used.",
+  "testHarnessChange": "A temporary opt-in hold was added to the synthetic test script for this Browser follow-up, but the Portless proxy probe failed before service start; the unexecuted code was reverted. The test script is back to its earlier L0 hash.",
+  "currentTestScriptSha256": "FBFA4EEACDA235F97F20C41ADEE8602A328A9CD55B972B1CF4AC187194FEEAB3",
+  "currentTestScriptBytes": 13456
+}

@@ -1,0 +1,257 @@
+{
+  "schemaVersion": "northstar-g03-sk0-browser-check@1.0.0",
+  "observedAt": "2026-12-02T13:38:32.0106092Z",
+  "source": "Actual Browser interaction via CUA against task-owned Portless service; HTTP/Store readback from same dataDirectory",
+  "url": "http://northstar-sk0-browser.localhost:1464",
+  "pid": 33564,
+  "servedFingerprint": "9bc3e940bba9a7fcd53b5155ebb1c98f624ce6c4095206ad1bb3fd942846a0b4",
+  "providerMode": "synthetic-g03-sk0-scripted",
+  "providerCalls": 0,
+  "planId": "plan-6155b2d4-a129-4e0c-9d2c-984cf44fc49e",
+  "conversationId": "conversation-0c90ece1-14d4-4cde-9329-e1521749e73f",
+  "userText": "請記錄每月預算：家用 HKD 8,000、交通 HKD 2,500。另想了解買樓前應準備甚麼；假設樓價 HKD 6,000,000、首期 HKD 1,500,000、全期固定年利率 4%、按揭年期 360 個月、每月持有成本 HKD 8,000、成交費用 HKD 200,000，分析 360 個月。",
+  "scriptedProposals": [
+    {
+      "attempt": 1,
+      "proposalSource": "scripted-skill-lazy-scenario",
+      "kind": "tool_call",
+      "toolId": "advisor.read_skill",
+      "text": null,
+      "arguments": {
+        "skillId": "household-cashflow"
+      }
+    },
+    {
+      "attempt": 2,
+      "proposalSource": "scripted-skill-lazy-scenario",
+      "kind": "tool_call",
+      "toolId": "advisor.read_skill",
+      "text": null,
+      "arguments": {
+        "skillId": "property-planning"
+      }
+    },
+    {
+      "attempt": 3,
+      "proposalSource": "scripted-skill-lazy-scenario",
+      "kind": "tool_call",
+      "toolId": "advisor.load_tools",
+      "text": null,
+      "arguments": {
+        "toolIds": [
+          "cashflow.record_monthly_budget_batch",
+          "finance.analyze_property_mortgage"
+        ]
+      }
+    },
+    {
+      "attempt": 4,
+      "proposalSource": "scripted-action-manifest",
+      "kind": "tool_call",
+      "toolId": "cashflow.record_monthly_budget_batch",
+      "text": null,
+      "arguments": {
+        "entries": [
+          {
+            "flowType": "expense",
+            "categoryId": "household",
+            "customLabel": null,
+            "sourceExcerpt": "家用 HKD 8,000"
+          },
+          {
+            "flowType": "expense",
+            "categoryId": "transport",
+            "customLabel": null,
+            "sourceExcerpt": "交通 HKD 2,500"
+          }
+        ]
+      }
+    },
+    {
+      "attempt": 5,
+      "proposalSource": "scripted-action-manifest",
+      "kind": "tool_call",
+      "toolId": "finance.analyze_property_mortgage",
+      "text": null,
+      "arguments": {
+        "values": {
+          "purchasePrice": "6000000",
+          "downPayment": "1500000",
+          "annualMortgageRate": "4",
+          "loanTermMonths": "360",
+          "monthlyOwnershipCost": "8000",
+          "closingCosts": "200000",
+          "analysisHorizonMonths": "360",
+          "currentMonthlyRent": null
+        },
+        "sourceExcerpts": {
+          "purchasePrice": "樓價 HKD 6,000,000",
+          "downPayment": "首期 HKD 1,500,000",
+          "annualMortgageRate": "全期固定年利率 4%",
+          "loanTermMonths": "按揭年期 360 個月",
+          "monthlyOwnershipCost": "每月持有成本 HKD 8,000",
+          "closingCosts": "成交費用 HKD 200,000",
+          "analysisHorizonMonths": "分析 360 個月"
+        }
+      }
+    },
+    {
+      "attempt": 6,
+      "proposalSource": "scripted-action-manifest",
+      "kind": "final",
+      "toolId": null,
+      "text": "兩項每月預算已送交平台保存；置業情境已按提供的假設計算。",
+      "arguments": null
+    }
+  ],
+  "modelCalls": [
+    {
+      "attempt": 1,
+      "phase": "understand_intent",
+      "visibleToolIds": [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      "systemInstructionBytes": 65282,
+      "toolSchemaBytes": 868,
+      "toolDirectoryBytes": 12149,
+      "serializedRequestBytes": 80261,
+      "providerCalls": 0
+    },
+    {
+      "attempt": 2,
+      "phase": "understand_intent",
+      "visibleToolIds": [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      "systemInstructionBytes": 65282,
+      "toolSchemaBytes": 868,
+      "toolDirectoryBytes": 12149,
+      "serializedRequestBytes": 82283,
+      "providerCalls": 0
+    },
+    {
+      "attempt": 3,
+      "phase": "understand_intent",
+      "visibleToolIds": [
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      "systemInstructionBytes": 65282,
+      "toolSchemaBytes": 868,
+      "toolDirectoryBytes": 12149,
+      "serializedRequestBytes": 84155,
+      "providerCalls": 0
+    },
+    {
+      "attempt": 4,
+      "phase": "understand_intent",
+      "visibleToolIds": [
+        "cashflow.record_monthly_budget_batch",
+        "finance.analyze_property_mortgage",
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      "systemInstructionBytes": 65282,
+      "toolSchemaBytes": 5386,
+      "toolDirectoryBytes": 12149,
+      "serializedRequestBytes": 88986,
+      "providerCalls": 0
+    },
+    {
+      "attempt": 5,
+      "phase": "explain_monthly_cashflow_save",
+      "visibleToolIds": [
+        "finance.analyze_property_mortgage",
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      "systemInstructionBytes": 63877,
+      "toolSchemaBytes": 3321,
+      "toolDirectoryBytes": 11953,
+      "serializedRequestBytes": 86046,
+      "providerCalls": 0
+    },
+    {
+      "attempt": 6,
+      "phase": "explain_financial_toolkit_analysis",
+      "visibleToolIds": [
+        "finance.analyze_property_mortgage",
+        "advisor.read_skill",
+        "advisor.load_tools"
+      ],
+      "systemInstructionBytes": 69419,
+      "toolSchemaBytes": 3321,
+      "toolDirectoryBytes": 11953,
+      "serializedRequestBytes": 99976,
+      "providerCalls": 0
+    }
+  ],
+  "browserVisibleAssistantText": "【平台保存核對】Store 讀回及保存回條已核實 2 項預算；詳情可在 Canvas 查看。`n`n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+  "beforeReloadCanvas": "Canvas Summary displayed two saved monthly budgets and the deterministic property-mortgage analysis; advisory free text was suppressed by H2C Strict.",
+  "afterReload": {
+    "conversationTextMatchesPersisted": true,
+    "currentMonth": "2026-12",
+    "reason": "Property mortgage analysis returned as read-only/non-persisted; Summary reverted to its normal state after reload.",
+    "categories": [
+      "household HK$8,000/month",
+      "transport HK$2,500/month"
+    ],
+    "financeDataCanvasShowsTwoSavedBudgetRows": true,
+    "summaryAnalysisRemainedVisible": false
+  },
+  "storeSchemaVersion": 14,
+  "conversationSchemaVersion": 3,
+  "revisionId": "rev-0001-06156fa5",
+  "savedRecords": [
+    {
+      "recordId": "monthly-cashflow-5e75a84e-5201-45ce-94bf-05e6ffd0dae6",
+      "recordKind": "budget",
+      "categoryId": "household",
+      "amountMinor": "800000",
+      "currency": "HKD",
+      "month": "2026-12",
+      "source": "user_statement"
+    },
+    {
+      "recordId": "monthly-cashflow-5dfd00e8-33ab-4f47-9643-805ada2e6a0d",
+      "recordKind": "budget",
+      "categoryId": "transport",
+      "amountMinor": "250000",
+      "currency": "HKD",
+      "month": "2026-12",
+      "source": "user_statement"
+    }
+  ],
+  "receipts": [
+    {
+      "receiptId": "planning-receipt-3fc3d448-ca67-412b-b8b2-508e80d0523f",
+      "entityId": "monthly-cashflow-5e75a84e-5201-45ce-94bf-05e6ffd0dae6",
+      "command": "record-monthly-cashflow-batch",
+      "idempotencyKey": "monthly-cashflow-batch:monthly-cashflow-tool:run-8e1469ff-c2ca-4327-98f4-7e41dd500514:00"
+    },
+    {
+      "receiptId": "planning-receipt-b9fc8143-5a53-4b47-b1fb-f2554228938f",
+      "entityId": "monthly-cashflow-5dfd00e8-33ab-4f47-9643-805ada2e6a0d",
+      "command": "record-monthly-cashflow-batch",
+      "idempotencyKey": "monthly-cashflow-batch:monthly-cashflow-tool:run-8e1469ff-c2ca-4327-98f4-7e41dd500514:01"
+    }
+  ],
+  "persistedMessages": [
+    {
+      "messageId": "message-e5473dc6-5fee-4353-864f-878f068686c4",
+      "role": "user",
+      "content": "請記錄每月預算：家用 HKD 8,000、交通 HKD 2,500。另想了解買樓前應準備甚麼；假設樓價 HKD 6,000,000、首期 HKD 1,500,000、全期固定年利率 4%、按揭年期 360 個月、每月持有成本 HKD 8,000、成交費用 HKD 200,000，分析 360 個月。"
+    },
+    {
+      "messageId": "message-136d85e3-8f83-4e9b-b4d9-e829173dd259",
+      "role": "assistant",
+      "content": "【平台保存核對】Store 讀回及保存回條已核實 2 項預算；詳情可在 Canvas 查看。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。"
+    }
+  ],
+  "durableStorePath": "Z:\\northstar-v4\\.test-data\\g03-sk0-browser-o2DCLD\\plans\\plan-6155b2d4-a129-4e0c-9d2c-984cf44fc49e\\northstar-v4.json",
+  "conversationStorePath": "Z:\\northstar-v4\\.test-data\\g03-sk0-browser-o2DCLD\\plans\\plan-6155b2d4-a129-4e0c-9d2c-984cf44fc49e\\northstar-conversations.json",
+  "durableStoreSha256": "C14F50D65194C3D729B270022629C1FCC370C7A50A757B6D0897A73B57F2E8BD",
+  "conversationStoreSha256": "D50FB51F604408750C2251CD997831548E4F80B6465AF9AB1D409C4CB1966D23"
+}

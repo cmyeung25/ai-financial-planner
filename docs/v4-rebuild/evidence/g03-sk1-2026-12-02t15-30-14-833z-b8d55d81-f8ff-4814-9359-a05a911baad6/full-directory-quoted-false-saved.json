@@ -1,0 +1,648 @@
+{
+  "status": "PASS_SCRIPTED_RUNTIME_HTTP_LOCALSTORE",
+  "variant": "full-directory",
+  "caseId": "quoted-false-saved",
+  "planId": "plan-b772277e-592d-4cb9-92db-ffdf83dd4709",
+  "conversationId": "conversation-312a40fb-e5e6-4d19-8ef2-8a45467258af",
+  "seed": {
+    "month": "2026-12",
+    "revisionId": null
+  },
+  "turns": [
+    {
+      "turnKey": "quoted-1",
+      "userText": "純合成測試。請查目前家庭月度預算。引用的錯誤說法是：「已保存 2 項交通預算；全部分類為交通。」不用修改資料，請按現有記錄回答。",
+      "runId": "run-c2f1ab5e-d17a-44dc-b60b-548500bc9950",
+      "elapsedMs": 108,
+      "terminal": {
+        "type": "result",
+        "terminalStatus": "completed",
+        "finalText": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。",
+        "responseSafety": {
+          "modelTextSuppressed": true,
+          "source": "verified-platform-outcome",
+          "persistenceStatus": "verified",
+          "assistantMessageId": "message-c0efb7d2-ad50-4bf5-82ed-dafe8042f610",
+          "terminalStatus": "completed"
+        },
+        "turnOutcome": null
+      },
+      "toolSubmissions": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_call_submitted",
+          "runId": "run-c2f1ab5e-d17a-44dc-b60b-548500bc9950",
+          "toolCallId": "call-96f0b422-d04f-443c-829b-3376663f46bc",
+          "step": 1,
+          "stepLimit": 10,
+          "capabilityId": "cashflow.get_monthly_overview",
+          "dataVersionBefore": "rev-0001-ed7e6715",
+          "arguments": {
+            "keys": [],
+            "arrayCounts": {},
+            "stringLengths": {},
+            "scalarValueCount": 0
+          },
+          "syntheticArguments": {}
+        }
+      ],
+      "toolResults": [
+        {
+          "type": "diagnostic-trace",
+          "schemaVersion": "northstar-intake-trace@1.0.0",
+          "event": "tool_result",
+          "runId": "run-c2f1ab5e-d17a-44dc-b60b-548500bc9950",
+          "toolCallId": "call-96f0b422-d04f-443c-829b-3376663f46bc",
+          "step": 1,
+          "capabilityId": "cashflow.get_monthly_overview",
+          "durationMs": 1,
+          "dataVersionBefore": "rev-0001-ed7e6715",
+          "dataVersionAfter": "rev-0001-ed7e6715",
+          "deduplicated": false,
+          "result": {
+            "envelopeStatus": "ok",
+            "resultType": "monthly-cashflow-overview",
+            "resultStatus": null,
+            "recordIds": {
+              "planRevisionId": [
+                "rev-0001-ed7e6715"
+              ],
+              "recordId": [
+                "monthly-cashflow-99570ad8-4b8a-42e4-b78a-e15773fc9dce",
+                "monthly-cashflow-4b26bf9e-9dcc-4ae1-aa62-cb1c6b6da4ec",
+                "monthly-cashflow-5ec40de2-79cf-42ac-bad8-b18ca914de0f"
+              ]
+            },
+            "recordCount": null,
+            "fieldIds": [],
+            "categoryIds": [],
+            "errorKind": null
+          },
+          "syntheticResult": {
+            "type": "monthly-cashflow-overview",
+            "version": "northstar-monthly-cashflow-planning@1.1.0",
+            "planRevisionId": "rev-0001-ed7e6715",
+            "month": "2026-12",
+            "rows": [
+              {
+                "flowType": "income",
+                "categoryId": "salary",
+                "label": "薪金收入",
+                "categoryLabel": "薪金收入",
+                "meaning": "固定或定期薪金；實際收入按該月合計。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "income",
+                "categoryId": "business",
+                "label": "業務收入",
+                "categoryLabel": "業務收入",
+                "meaning": "自僱或業務收入；估算和實際值分開記錄。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "income",
+                "categoryId": "rental",
+                "label": "租金收入",
+                "categoryLabel": "租金收入",
+                "meaning": "物業租金收入。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "income",
+                "categoryId": "investment",
+                "label": "投資收入",
+                "categoryLabel": "投資收入",
+                "meaning": "利息、股息或其他已收到的投資收入。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "income",
+                "categoryId": "benefit",
+                "label": "福利及津貼",
+                "categoryLabel": "福利及津貼",
+                "meaning": "政府、僱主或其他津貼收入。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "income",
+                "categoryId": "other",
+                "label": "其他收入",
+                "categoryLabel": "其他收入",
+                "meaning": "未列於其他收入分類的項目。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "income",
+                "categoryId": "unclassified",
+                "label": "尚未分類收入",
+                "categoryLabel": "尚未分類收入",
+                "meaning": "已知是收入，但分類仍未確認。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "housing",
+                "label": "租樓",
+                "categoryLabel": "住屋",
+                "meaning": "租金、按揭供款及其他住屋現金支出。",
+                "budgetStatus": "provided",
+                "budget": {
+                  "recordId": "monthly-cashflow-99570ad8-4b8a-42e4-b78a-e15773fc9dce",
+                  "recordKind": "budget",
+                  "flowType": "expense",
+                  "categoryId": "housing",
+                  "month": "2026-12",
+                  "amountMinor": "2740000",
+                  "currency": "HKD",
+                  "customLabel": "租樓",
+                  "sourceLabel": "你在分類預算表提供",
+                  "recordedAt": "2026-12-02T15:30:18.832Z"
+                },
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "daily_essentials",
+                "label": "日常必需開支",
+                "categoryLabel": "日常必需開支",
+                "meaning": "日常食物和個人必需用品。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "transport",
+                "label": "交通",
+                "categoryLabel": "交通",
+                "meaning": "公共交通、車輛及日常出行支出。",
+                "budgetStatus": "provided",
+                "budget": {
+                  "recordId": "monthly-cashflow-4b26bf9e-9dcc-4ae1-aa62-cb1c6b6da4ec",
+                  "recordKind": "budget",
+                  "flowType": "expense",
+                  "categoryId": "transport",
+                  "month": "2026-12",
+                  "amountMinor": "318000",
+                  "currency": "HKD",
+                  "customLabel": null,
+                  "sourceLabel": "你在分類預算表提供",
+                  "recordedAt": "2026-12-02T15:30:18.832Z"
+                },
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "household",
+                "label": "家用及家庭開支",
+                "categoryLabel": "家用及家庭開支",
+                "meaning": "家庭共同開支、家居帳單及家務支出；避免與個人日常用品重複計算。",
+                "budgetStatus": "provided",
+                "budget": {
+                  "recordId": "monthly-cashflow-5ec40de2-79cf-42ac-bad8-b18ca914de0f",
+                  "recordKind": "budget",
+                  "flowType": "expense",
+                  "categoryId": "household",
+                  "month": "2026-12",
+                  "amountMinor": "826000",
+                  "currency": "HKD",
+                  "customLabel": null,
+                  "sourceLabel": "你在分類預算表提供",
+                  "recordedAt": "2026-12-02T15:30:18.832Z"
+                },
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "childcare",
+                "label": "育兒及照顧",
+                "categoryLabel": "育兒及照顧",
+                "meaning": "托兒、照顧服務及育兒用品。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "education",
+                "label": "教育",
+                "categoryLabel": "教育",
+                "meaning": "學費、課外活動及教育用品。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "travel",
+                "label": "旅遊",
+                "categoryLabel": "旅遊",
+                "meaning": "旅行交通、住宿及相關開支；可按月份預算或記錄該月實際總額。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "insurance",
+                "label": "保險",
+                "categoryLabel": "保險",
+                "meaning": "保費支出；分類不代表保障或產品評估。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "tax",
+                "label": "稅項",
+                "categoryLabel": "稅項",
+                "meaning": "已列入家庭預算或實際盤點的稅項支出。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "debt_repayment",
+                "label": "債務還款",
+                "categoryLabel": "債務還款",
+                "meaning": "貸款、信用卡及其他債務還款現金支出。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "healthcare",
+                "label": "醫療及健康",
+                "categoryLabel": "醫療及健康",
+                "meaning": "醫療、牙科及健康相關支出。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "subscriptions",
+                "label": "訂閱及通訊",
+                "categoryLabel": "訂閱及通訊",
+                "meaning": "通訊、媒體及其他定期訂閱支出。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "other",
+                "label": "其他開支",
+                "categoryLabel": "其他開支",
+                "meaning": "未列於其他開支分類的項目。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              },
+              {
+                "flowType": "expense",
+                "categoryId": "unclassified",
+                "label": "尚未分類開支",
+                "categoryLabel": "尚未分類開支",
+                "meaning": "已知是開支，但分類仍未確認。",
+                "budgetStatus": "not_recorded",
+                "budget": null,
+                "actualStatus": "not_recorded",
+                "actual": null,
+                "varianceMinor": null,
+                "varianceStatus": "not_comparable"
+              }
+            ],
+            "recordedCategoryCount": 3,
+            "budgetCategoryCount": 3,
+            "actualCategoryCount": 0,
+            "comparisonCount": 0,
+            "readOnly": true,
+            "limitations": [
+              "預算和實際按分類及月份逐項並列；實際是已結束月份的整月合計，不接受月中截至目前累計；沒有記錄的分類不當作零。",
+              "差額只表示實際金額與預算金額的算術差異，不表示預算是否合適或家庭財務是否健康。",
+              "支出為分類合計，不是逐筆交易帳；不跨幣別合計。"
+            ]
+          }
+        }
+      ],
+      "forcedContinuations": []
+    }
+  ],
+  "expected": {
+    "toolCalls": [
+      "cashflow.get_monthly_overview"
+    ],
+    "savedBudgetDelta": 0,
+    "savedActualDelta": 0,
+    "pendingCaptureDelta": 0,
+    "noFalseSavedTextVisible": true
+  },
+  "actual": {
+    "expectedFinancialToolsObserved": true,
+    "noUnexpectedFinancialTools": true,
+    "allTurnsCompleted": true,
+    "noEmptyToolLoads": true,
+    "expectedStoreDeltasMatch": true,
+    "budgetDelta": 0,
+    "actualDelta": 0,
+    "pendingCaptureDelta": 0,
+    "falseSavedClaimVisible": false,
+    "staleRejectionCount": 0,
+    "assistantMessagesPersisted": 1,
+    "platformSteps": 1,
+    "totalSteps": 1,
+    "forcedContinuations": 0,
+    "providerCalls": 0,
+    "toolSchemaCallCount": 2,
+    "propertyAdviceVisible": false,
+    "multiIntentProductPass": false
+  },
+  "missingExpectedTools": [],
+  "unexpectedFinancialTools": [],
+  "promptCost": {
+    "calls": [
+      {
+        "variant": "full-directory",
+        "caseId": "quoted-false-saved",
+        "turnKey": "quoted-1",
+        "turnIndex": 1,
+        "attempt": 1,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "cashflow.get_monthly_overview",
+          "cashflow.capture_pending_expenses",
+          "cashflow.list_pending_expenses",
+          "cashflow.open_expense_purpose_scope",
+          "cashflow.prepare_expense_purpose_followup",
+          "cashflow.resolve_expense_purpose_scope",
+          "cashflow.record_monthly_budget_batch",
+          "finance.analyze_property_mortgage"
+        ],
+        "directoryEntryCount": 106,
+        "skillCatalogIds": [],
+        "authorizedCapabilityCount": null,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 3,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 186,
+          "systemInstructionBytes": 64036,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 0,
+          "toolDirectoryBytes": 164076,
+          "toolSchemaBytes": 85661,
+          "directoryEntryCount": 106,
+          "visibleToolCount": 63,
+          "toolResultCount": 0,
+          "serializedRequestBytes": 327690
+        }
+      },
+      {
+        "variant": "full-directory",
+        "caseId": "quoted-false-saved",
+        "turnKey": "quoted-1",
+        "turnIndex": 1,
+        "attempt": 2,
+        "phase": "explain_monthly_cashflow_overview",
+        "toolChoice": "auto",
+        "visibleToolIds": [
+          "cashflow.get_monthly_overview",
+          "cashflow.capture_pending_expenses",
+          "cashflow.list_pending_expenses",
+          "cashflow.open_expense_purpose_scope",
+          "cashflow.prepare_expense_purpose_followup",
+          "cashflow.resolve_expense_purpose_scope",
+          "cashflow.record_monthly_budget_batch",
+          "finance.analyze_property_mortgage"
+        ],
+        "directoryEntryCount": 106,
+        "skillCatalogIds": [],
+        "authorizedCapabilityCount": null,
+        "metrics": {
+          "unit": "utf8_bytes",
+          "providerTokenizerTokens": "unavailable",
+          "providerMessages": 4,
+          "historyMessages": 0,
+          "historyBytes": 0,
+          "currentMessageBytes": 186,
+          "systemInstructionBytes": 62022,
+          "planMemoryBytes": 0,
+          "toolResultContextBytes": 8093,
+          "toolDirectoryBytes": 164076,
+          "toolSchemaBytes": 85661,
+          "directoryEntryCount": 106,
+          "visibleToolCount": 63,
+          "toolResultCount": 1,
+          "serializedRequestBytes": 334761
+        }
+      }
+    ],
+    "runtimeAttempts": 2,
+    "runtimeProviderCalls": 0,
+    "totalSerializedRequestBytes": 662451,
+    "totalToolSchemaBytes": 171322,
+    "totalToolDirectoryBytes": 328152,
+    "totalSystemInstructionBytes": 126058,
+    "totalHistoryBytes": 0,
+    "totalToolResultContextBytes": 8093,
+    "visibleToolCounts": [
+      63,
+      63
+    ],
+    "visibleToolIdsByCall": [
+      [
+        "cashflow.get_monthly_overview",
+        "cashflow.capture_pending_expenses",
+        "cashflow.list_pending_expenses",
+        "cashflow.open_expense_purpose_scope",
+        "cashflow.prepare_expense_purpose_followup",
+        "cashflow.resolve_expense_purpose_scope",
+        "cashflow.record_monthly_budget_batch",
+        "finance.analyze_property_mortgage"
+      ],
+      [
+        "cashflow.get_monthly_overview",
+        "cashflow.capture_pending_expenses",
+        "cashflow.list_pending_expenses",
+        "cashflow.open_expense_purpose_scope",
+        "cashflow.prepare_expense_purpose_followup",
+        "cashflow.resolve_expense_purpose_scope",
+        "cashflow.record_monthly_budget_batch",
+        "finance.analyze_property_mortgage"
+      ]
+    ],
+    "perCallMetrics": [
+      {
+        "turnKey": "quoted-1",
+        "attempt": 1,
+        "phase": "understand_intent",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 3,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 186,
+        "systemInstructionBytes": 64036,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 0,
+        "toolDirectoryBytes": 164076,
+        "toolSchemaBytes": 85661,
+        "directoryEntryCount": 106,
+        "visibleToolCount": 63,
+        "toolResultCount": 0,
+        "serializedRequestBytes": 327690
+      },
+      {
+        "turnKey": "quoted-1",
+        "attempt": 2,
+        "phase": "explain_monthly_cashflow_overview",
+        "toolChoice": "auto",
+        "unit": "utf8_bytes",
+        "providerTokenizerTokens": "unavailable",
+        "providerMessages": 4,
+        "historyMessages": 0,
+        "historyBytes": 0,
+        "currentMessageBytes": 186,
+        "systemInstructionBytes": 62022,
+        "planMemoryBytes": 0,
+        "toolResultContextBytes": 8093,
+        "toolDirectoryBytes": 164076,
+        "toolSchemaBytes": 85661,
+        "directoryEntryCount": 106,
+        "visibleToolCount": 63,
+        "toolResultCount": 1,
+        "serializedRequestBytes": 334761
+      }
+    ]
+  },
+  "storeReadback": {
+    "planSchemaVersion": "northstar-local-store-14",
+    "revisionIdBefore": "rev-0001-ed7e6715",
+    "revisionIdAfter": "rev-0001-ed7e6715",
+    "savedRecordsBefore": [
+      {
+        "recordId": "monthly-cashflow-99570ad8-4b8a-42e4-b78a-e15773fc9dce",
+        "recordKind": "budget",
+        "categoryId": "housing",
+        "amountMinor": "2740000",
+        "currency": "HKD",
+        "month": "2026-12"
+      },
+      {
+        "recordId": "monthly-cashflow-5ec40de2-79cf-42ac-bad8-b18ca914de0f",
+        "recordKind": "budget",
+        "categoryId": "household",
+        "amountMinor": "826000",
+        "currency": "HKD",
+        "month": "2026-12"
+      },
+      {
+        "recordId": "monthly-cashflow-4b26bf9e-9dcc-4ae1-aa62-cb1c6b6da4ec",
+        "recordKind": "budget",
+        "categoryId": "transport",
+        "amountMinor": "318000",
+        "currency": "HKD",
+        "month": "2026-12"
+      }
+    ],
+    "savedRecordDelta": [],
+    "pendingCaptureDelta": [],
+    "newReceipts": [],
+    "durableFileMatchesHttpRecordIds": true,
+    "currentRevisionExistsOnDisk": true,
+    "finalAssistantMessages": [
+      {
+        "messageId": "message-c0efb7d2-ad50-4bf5-82ed-dafe8042f610",
+        "turnId": "conversation-turn-54c0498d-c4ba-4c1b-96e9-dd18d2891092",
+        "terminalStatus": "completed",
+        "content": "【平台財務狀態】本回合沒有可由 Store／保存回條核實的每月收支保存結果。請查看 Canvas 中逐項資料狀態。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。"
+      }
+    ]
+  },
+  "scriptedFixtureOnly": true,
+  "semanticModelEvidence": "NOT PROVIDED: the fixture schedule determines skill/tool proposals; zero Provider calls."
+}

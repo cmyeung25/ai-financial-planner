@@ -9,7 +9,9 @@ import { MONTHLY_BUDGET_FIELD_IDS, financialFactFieldWriteAllowed } from "../dom
 import { CALC_POLICY_ID, CALC_POLICY_REVIEW_STATUS } from "../domain/cashflow.mjs";
 import { isMonthlyCashflowCategory } from "../domain/monthly-cashflow-planning.mjs";
 
-export const STORE_SCHEMA = "northstar-local-store-12";
+export const STORE_SCHEMA = "northstar-local-store-14";
+const STORE_SCHEMA_V13 = "northstar-local-store-13";
+const STORE_SCHEMA_V12 = "northstar-local-store-12";
 const STORE_SCHEMA_V11 = "northstar-local-store-11";
 const STORE_SCHEMA_V10 = "northstar-local-store-10";
 const STORE_SCHEMA_V9 = "northstar-local-store-9";
@@ -24,6 +26,7 @@ const FACT_KEYS = ["factId", "fieldId", "amountCents", "currency", "unit", "sour
 const FACT_SOURCE_LABELS = new Set([
   "本次規劃對話（已在 Canvas 核對）",
   "你在對話中提供",
+  "本次對話提供",
   "本次會談筆記（你要求整理並在 Canvas 核對）",
   "你在共享 Canvas 表格提供",
   "你確認採用的方案"
@@ -223,7 +226,7 @@ function migrateStoreV11(state) {
   if (!exactKeys(state.planning, planningKeys) || state.planning.domainSchemaVersion !== "northstar-financial-planning-domain-1.3.0") return null;
   return {
     ...state,
-    schemaVersion: STORE_SCHEMA,
+    schemaVersion: STORE_SCHEMA_V12,
     revisions: state.revisions.map((revision) => ({ ...revision, cashflowRecordIds: [] })),
     planning: {
       ...state.planning,
@@ -233,13 +236,51 @@ function migrateStoreV11(state) {
   };
 }
 
+function migrateStoreV12(state) {
+  if (state?.schemaVersion !== STORE_SCHEMA_V12 || !exactKeys(state, STORE_KEYS_V8) || !isRecord(state.planning)) return null;
+  const planningKeys = ["domainSchemaVersion", "goals", "goalRevisions", "reviewSessions", "actionItems", "financialFacts", "monthlyCashflowRecords", "financialItems", "financialItemRevisions", "balanceObservations", "projectionRuns", "receipts"];
+  if (!exactKeys(state.planning, planningKeys) || state.planning.domainSchemaVersion !== "northstar-financial-planning-domain-1.4.0") return null;
+  return {
+    ...state,
+    schemaVersion: STORE_SCHEMA_V13,
+    planning: {
+      ...state.planning,
+      domainSchemaVersion: "northstar-financial-planning-domain-1.5.0",
+      pendingMonthlyCashflowCaptures: []
+    }
+  };
+}
+
+function migrateStoreV13(state) {
+  if (state?.schemaVersion !== STORE_SCHEMA_V13 || !exactKeys(state, STORE_KEYS_V8) || !isRecord(state.planning)) return null;
+  const planningKeys = ["domainSchemaVersion", "goals", "goalRevisions", "reviewSessions", "actionItems", "financialFacts", "monthlyCashflowRecords", "pendingMonthlyCashflowCaptures", "financialItems", "financialItemRevisions", "balanceObservations", "projectionRuns", "receipts"];
+  if (!exactKeys(state.planning, planningKeys) || state.planning.domainSchemaVersion !== "northstar-financial-planning-domain-1.5.0" ||
+      !Array.isArray(state.planning.pendingMonthlyCashflowCaptures)) return null;
+  return {
+    ...state,
+    schemaVersion: STORE_SCHEMA,
+    planning: {
+      ...state.planning,
+      domainSchemaVersion: "northstar-financial-planning-domain-1.6.0",
+      pendingMonthlyCashflowCaptures: state.planning.pendingMonthlyCashflowCaptures.map((capture) => ({
+        ...capture,
+        sourceMessageId: null,
+        version: 1
+      })),
+      pendingMonthlyCashflowClarificationScopes: []
+    }
+  };
+}
+
 function migrateStore(state) {
+  if (state?.schemaVersion === STORE_SCHEMA) return state;
   const v7 = migrateStoreV1(state) ?? migrateStoreV2(state) ?? migrateStoreV3(state) ?? migrateStoreV4(state) ?? migrateStoreV5(state) ?? migrateStoreV6(state) ?? (state?.schemaVersion === STORE_SCHEMA_V7 ? state : null);
-  if (v7) return migrateStoreV11(migrateStoreV10(migrateStoreV9(migrateStoreV7(v7))));
+  if (v7) return migrateStoreV13(migrateStoreV12(migrateStoreV11(migrateStoreV10(migrateStoreV9(migrateStoreV7(v7))))));
   const v8 = migrateStoreV8(state);
-  if (v8) return migrateStoreV11(migrateStoreV10(migrateStoreV9(v8)));
+  if (v8) return migrateStoreV13(migrateStoreV12(migrateStoreV11(migrateStoreV10(migrateStoreV9(v8)))));
   const migrated = migrateStoreV10(migrateStoreV9(state) ?? state) ?? state;
-  return migrateStoreV11(migrated) ?? (migrated?.schemaVersion === STORE_SCHEMA ? migrated : null);
+  const v12 = migrateStoreV12(migrateStoreV11(migrated) ?? migrated) ?? (migrated?.schemaVersion === STORE_SCHEMA_V13 ? migrated : null);
+  return migrateStoreV13(v12) ?? (v12?.schemaVersion === STORE_SCHEMA ? v12 : null);
 }
 
 function isRecord(value) {
@@ -393,12 +434,14 @@ function validFlowEvents(evidence) {
     const component = componentByField.get(fieldId);
     if (!component || !exactKeys(event, [
       "eventId", "series", "fieldId", "label", "flowType", "amountCents", "currency", "unit", "effectiveMonth",
-      "ownerId", "payerId", "sourceFactId", "certainty", "sourceLabel"
-    ]) || event.eventId !== series + ":" + fieldId || event.series !== series || event.fieldId !== fieldId ||
+      "ownerId", "payerId", "sourceFactId", "sourceLabel"
+    ], ["certainty"]) || event.eventId !== series + ":" + fieldId || event.series !== series || event.fieldId !== fieldId ||
         event.label !== component.label || event.flowType !== flowType || !validCents(event.amountCents, { signed: true }) ||
         event.currency !== "HKD" || event.unit !== "monthly" || !validMonth(event.effectiveMonth) ||
         event.effectiveMonth !== component.effectiveMonth || !validFlowPersonReference(event.ownerId) || !validFlowPersonReference(event.payerId) ||
-        event.sourceFactId !== component.factId || event.certainty !== component.certainty || event.sourceLabel !== component.sourceLabel) return false;
+        event.sourceFactId !== component.factId ||
+        (event.certainty !== undefined && component.certainty !== undefined && event.certainty !== component.certainty) ||
+        event.sourceLabel !== component.sourceLabel) return false;
     const amount = BigInt(event.amountCents);
     if ((flowType === "income" && amount < 0n) || (flowType !== "income" && amount > 0n)) return false;
     totals[series] += amount;
@@ -408,8 +451,8 @@ function validFlowEvents(evidence) {
 }
 
 function validEvidence(evidence, comparison = false, expectedPlanId = null) {
-  const projectionKeys = ["evidenceId", "metricId", "currency", "unit", "planId", "revisionId", "calcPolicyId", "calcPolicyReviewStatus", "inputHash", "generatedAt", "sourceFactIds", "coverage", "missingFields", "periodConflict", "limitations", "period", "containsEstimates", "components"];
-  const projectionOptional = ["valueCents", "formula", "proposed", "current", "rentChangeCents", "idempotencyKey", "flowEvents"];
+  const projectionKeys = ["evidenceId", "metricId", "currency", "unit", "planId", "revisionId", "calcPolicyId", "calcPolicyReviewStatus", "inputHash", "generatedAt", "sourceFactIds", "coverage", "missingFields", "periodConflict", "limitations", "period", "components"];
+  const projectionOptional = ["valueCents", "formula", "proposed", "current", "rentChangeCents", "idempotencyKey", "flowEvents", "containsEstimates"];
   const comparisonKeys = ["evidenceId", "comparisonVersion", "metricId", "currency", "unit", "planId", "baseRevisionId", "calcPolicyId", "calcPolicyReviewStatus", "inputHash", "generatedAt", "status", "changes", "baseline", "proposed", "coverage", "limitations"];
   const comparisonOptional = ["deltaCents"];
   if (comparison) {
@@ -421,9 +464,9 @@ function validEvidence(evidence, comparison = false, expectedPlanId = null) {
         !/^[a-f0-9]{64}$/u.test(evidence.inputHash) || !validIso(evidence.generatedAt) ||
         evidence.status !== "preview" || !validEvidence(evidence.baseline, false, expectedPlanId) || !validEvidence(evidence.proposed, false, expectedPlanId)) return false;
     if (!Array.isArray(evidence.changes) || evidence.changes.length < 1 || evidence.changes.length > 2) return false;
-    const changesValid = evidence.changes.every((change) => exactKeys(change, ["fieldId", "amountCents", "certainty", "effectiveMonth"]) &&
+    const changesValid = evidence.changes.every((change) => exactKeys(change, ["fieldId", "amountCents", "effectiveMonth"], ["certainty"]) &&
       ["target_rent", "care_education"].includes(change.fieldId) && validCents(change.amountCents) &&
-      ["confirmed", "estimate"].includes(change.certainty) && validMonth(change.effectiveMonth));
+      (change.certainty === undefined || ["confirmed", "estimate"].includes(change.certainty)) && validMonth(change.effectiveMonth));
     return changesValid && ["complete_for_metric", "insufficient"].includes(evidence.coverage) &&
       (evidence.coverage === "complete_for_metric" ? validCents(evidence.deltaCents, { signed: true }) : !Object.hasOwn(evidence, "deltaCents")) &&
       Array.isArray(evidence.limitations) && evidence.limitations.length > 0 && evidence.limitations.every((item) => boundedString(item, 500));
@@ -435,7 +478,7 @@ function validEvidence(evidence, comparison = false, expectedPlanId = null) {
     evidence.calcPolicyId !== CALC_POLICY_ID || evidence.calcPolicyReviewStatus !== CALC_POLICY_REVIEW_STATUS ||
     !/^[a-f0-9]{64}$/u.test(evidence.inputHash) || !validIso(evidence.generatedAt) ||
     !["complete_for_metric", "insufficient"].includes(evidence.coverage) || typeof evidence.periodConflict !== "boolean" ||
-    typeof evidence.containsEstimates !== "boolean" || !Array.isArray(evidence.sourceFactIds) ||
+    (evidence.containsEstimates !== undefined && typeof evidence.containsEstimates !== "boolean") || !Array.isArray(evidence.sourceFactIds) ||
     !Array.isArray(evidence.missingFields) || !Array.isArray(evidence.components) || evidence.components.length > 5 ||
     !Array.isArray(evidence.limitations) || evidence.limitations.length === 0 || !evidence.limitations.every((item) => boundedString(item, 500))
   ) return false;
@@ -444,9 +487,9 @@ function validEvidence(evidence, comparison = false, expectedPlanId = null) {
       !validMonth(evidence.period.start) || !validMonth(evidence.period.end) || !boundedString(evidence.period.label, 100)) return false;
   if (!evidence.sourceFactIds.every((item) => boundedString(item, 120))) return false;
   if (!evidence.missingFields.every((item) => exactKeys(item, ["fieldId", "label"]) && LEGACY_BUDGET_FACT_FIELDS.has(item.fieldId) && boundedString(item.label, 100))) return false;
-  if (!evidence.components.every((item) => exactKeys(item, ["fieldId", "label", "factId", "amountCents", "certainty", "sourceLabel", "effectiveMonth"]) &&
+  if (!evidence.components.every((item) => exactKeys(item, ["fieldId", "label", "factId", "amountCents", "sourceLabel", "effectiveMonth"], ["certainty"]) &&
       LEGACY_BUDGET_FACT_FIELDS.has(item.fieldId) && boundedString(item.label, 100) && boundedString(item.factId, 120) && validCents(item.amountCents) &&
-      ["confirmed", "estimate"].includes(item.certainty) && boundedString(item.sourceLabel, 100) && validMonth(item.effectiveMonth))) return false;
+      (item.certainty === undefined || ["confirmed", "estimate"].includes(item.certainty)) && boundedString(item.sourceLabel, 100) && validMonth(item.effectiveMonth))) return false;
   if (evidence.coverage === "insufficient") return !Object.hasOwn(evidence, "valueCents") && !Object.hasOwn(evidence, "proposed") && !Object.hasOwn(evidence, "current") && validFlowEvents(evidence);
   return validCents(evidence.valueCents, { signed: true }) && CASHFLOW_FORMULAS.has(evidence.formula) &&
     exactKeys(evidence.proposed, ["label", "valueCents"]) && boundedString(evidence.proposed.label, 100) && validCents(evidence.proposed.valueCents, { signed: true }) &&
@@ -484,7 +527,7 @@ function assertStoreShape(state) {
     const priorHouseholdCompleteness = state.revisions[index - 1]?.householdCompleteness ?? "unknown";
     if (!exactKeys(revision, revisionKeys) || !boundedString(revision.revisionId, 120) || revisionIds.has(revision.revisionId) ||
         revision.revisionNumber !== index + 1 || revision.parentRevisionId !== (state.revisions[index - 1]?.revisionId ?? null) ||
-        !["confirm-budget-intake", "conversation-fact-auto-save", "undo-conversation-fact-auto-save", "adopt-scenario", "confirm-planning-scope", "confirm-household-completeness", "add-household-member", "set-household-member-inclusion", "remove-household-member", "set-goal-discovery-state", "confirm-goal", "add-financial-item", "add-financial-item-batch", "revise-financial-item", "record-balance-observation", "record-balance-observation-batch", "confirm-financial-fact", "confirm-financial-fact-batch", "supersede-financial-fact", "record-monthly-cashflow-batch"].includes(revision.command) ||
+        !["confirm-budget-intake", "conversation-fact-auto-save", "undo-conversation-fact-auto-save", "adopt-scenario", "confirm-planning-scope", "confirm-household-completeness", "add-household-member", "set-household-member-inclusion", "remove-household-member", "set-goal-discovery-state", "confirm-goal", "add-financial-item", "add-financial-item-batch", "revise-financial-item", "record-balance-observation", "record-balance-observation-batch", "confirm-financial-fact", "confirm-financial-fact-batch", "supersede-financial-fact", "record-monthly-cashflow-batch", "reclassify-monthly-cashflow-purpose", "resolve-monthly-cashflow-purpose", "remove-monthly-cashflow-record"].includes(revision.command) ||
         revision.calcPolicyId !== CALC_POLICY_ID || !["unknown", "partial", "confirmed"].includes(revision.scopeStatus) ||
         !["unknown", "partial", "confirmed"].includes(revision.householdCompleteness) || !validGoalDiscoveryState(revision.goalDiscoveryState) ||
         !validIso(revision.createdAt) || !validMembers(revision.members) || !validFacts(revision.facts, revision.members)) throw new Error("本機資料版本鏈無法安全讀取。");
@@ -597,8 +640,9 @@ function assertStoreShape(state) {
         (scenario.baseRevisionId !== null && !revisionIds.has(scenario.baseRevisionId)) || !validIso(scenario.createdAt) ||
         !["saved", "adopted"].includes(scenario.status) || !boundedString(scenario.idempotencyKey, 200) || !boundedString(scenario.payloadHash, 4096) ||
         !validEvidence(scenario.evidence, true, state.plan.planId) || !Array.isArray(scenario.changes) || scenario.changes.length < 1 || scenario.changes.length > 2 ||
-        !scenario.changes.every((change) => exactKeys(change, ["fieldId", "amountCents", "certainty", "effectiveMonth"]) &&
-          ["target_rent", "care_education"].includes(change.fieldId) && validCents(change.amountCents) && ["confirmed", "estimate"].includes(change.certainty) && validMonth(change.effectiveMonth)) ||
+        !scenario.changes.every((change) => exactKeys(change, ["fieldId", "amountCents", "effectiveMonth"], ["certainty"]) &&
+          ["target_rent", "care_education"].includes(change.fieldId) && validCents(change.amountCents) &&
+          (change.certainty === undefined || ["confirmed", "estimate"].includes(change.certainty)) && validMonth(change.effectiveMonth)) ||
         (scenario.status === "adopted" && !revisionIds.has(scenario.adoptedRevisionId))) throw new Error("本機方案資料無法安全讀取。");
   }
   const actualObservationIds = new Set();
@@ -1208,7 +1252,7 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
             source: "user_statement",
             sourceRef: "scenario:" + scenarioId,
             sourceLabel: "你確認採用的方案",
-            certainty: change.certainty,
+            certainty: change.certainty ?? "estimate",
             temporalBasis: change.effectiveMonth ? "user-selected-effective-month" : "effective-month-unspecified",
             validFrom: change.effectiveMonth ?? null,
             validTo: null,
@@ -1290,6 +1334,377 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
         receipts: state.planning.receipts
       });
     },
+    async capturePendingMonthlyCashflowBatch({ captures, planId, conversationId, sourceMessageId = null, batchId, payloadHash }) {
+      return mutate((draft) => {
+        if (!Array.isArray(captures) || captures.length < 1 || captures.length > 25 ||
+            !boundedString(planId, 160) || planId !== draft.plan.planId || !boundedString(conversationId, 160) ||
+            !(sourceMessageId === null || boundedString(sourceMessageId, 160)) ||
+            !boundedString(batchId, 120) || !boundedString(payloadHash, 4096)) return { status: "invalid", captures: [] };
+        const validCapture = (input) => isRecord(input) && exactKeys(input, ["label", "amountMinor", "currency", "sourceExcerpt"]) &&
+          boundedString(input.label, 120) && input.label.trim() === input.label &&
+          typeof input.amountMinor === "string" && /^(0|[1-9][0-9]*)$/u.test(input.amountMinor) &&
+          (input.currency === null || typeof input.currency === "string" && /^[A-Z]{3}$/u.test(input.currency)) &&
+          boundedString(input.sourceExcerpt, 320);
+        if (!captures.every(validCapture)) return { status: "invalid", captures: [] };
+        const captureIds = captures.map((_capture, index) => "monthly-cashflow-capture-" + digest(batchId + "\u0000" + String(index)).slice(0, 40));
+        const existing = captureIds.map((captureId) => draft.planning.pendingMonthlyCashflowCaptures.find((item) => item.captureId === captureId) ?? null);
+        if (existing.some(Boolean)) {
+          if (existing.length === captures.length && existing.every((item, index) => item &&
+              item.label === captures[index].label && item.amountMinor === captures[index].amountMinor &&
+              item.currency === captures[index].currency && item.sourceExcerpt === captures[index].sourceExcerpt &&
+              item.conversationId === conversationId && item.sourceMessageId === sourceMessageId)) {
+            return { status: "ok", captures: existing, replayed: true };
+          }
+          return { status: "idempotency_conflict", captures: [] };
+        }
+        const now = new Date().toISOString();
+        const saved = captures.map((capture, index) => ({
+          captureId: captureIds[index], planId, conversationId, ...clone(capture), cadence: "monthly", sourceMessageId, version: 1,
+          sourceType: "conversation", status: "pending", resolvedRecordIds: [], createdAt: now, updatedAt: now
+        }));
+        draft.planning.pendingMonthlyCashflowCaptures.push(...saved);
+        return { status: "ok", captures: saved, replayed: false };
+      });
+    },
+    async updatePendingMonthlyCashflowCapture({ captureId, expectedVersion, label, amountMinor, currency }) {
+      return mutate((draft) => {
+        const capture = draft.planning.pendingMonthlyCashflowCaptures.find((item) => item.captureId === captureId && item.status === "pending");
+        if (!capture) return { status: "not_found" };
+        if (!Number.isInteger(expectedVersion) || capture.version !== expectedVersion) return { status: "conflict", currentVersion: capture.version };
+        if (!boundedString(label, 120) || label.trim() !== label || typeof amountMinor !== "string" ||
+            !/^(0|[1-9][0-9]*)$/u.test(amountMinor) || !(currency === null || typeof currency === "string" && /^[A-Z]{3}$/u.test(currency))) {
+          return { status: "invalid" };
+        }
+        capture.label = label;
+        capture.amountMinor = amountMinor;
+        capture.currency = currency;
+        capture.sourceType = "canvas_edit";
+        capture.version += 1;
+        capture.updatedAt = new Date().toISOString();
+        for (const scope of draft.planning.pendingMonthlyCashflowClarificationScopes) {
+          const ref = scope.captureRefs.find((item) => item.captureId === captureId && ["open", "needs_currency"].includes(item.status));
+          if (!ref) continue;
+          ref.status = "stale";
+          scope.status = "stale";
+          scope.questionPromptMessageId = null;
+          scope.updatedAt = capture.updatedAt;
+        }
+        return { status: "ok", capture };
+      });
+    },
+    async removePendingMonthlyCashflowCapture({ captureId, expectedVersion }) {
+      return mutate((draft) => {
+        const capture = draft.planning.pendingMonthlyCashflowCaptures.find((item) => item.captureId === captureId && item.status === "pending");
+        if (!capture) return { status: "not_found" };
+        if (!Number.isInteger(expectedVersion) || capture.version !== expectedVersion) return { status: "conflict", currentVersion: capture.version };
+        capture.status = "removed";
+        capture.version += 1;
+        capture.updatedAt = new Date().toISOString();
+        for (const scope of draft.planning.pendingMonthlyCashflowClarificationScopes) {
+          const ref = scope.captureRefs.find((item) => item.captureId === captureId && ["open", "needs_currency"].includes(item.status));
+          if (!ref) continue;
+          ref.status = "stale";
+          scope.status = "stale";
+          scope.questionPromptMessageId = null;
+          scope.updatedAt = capture.updatedAt;
+        }
+        return { status: "ok", capture };
+      });
+    },
+    async openPendingMonthlyCashflowClarificationScope({ scopeId, planId, conversationId, openingMessageId, captureRefs }) {
+      return mutate((draft) => {
+        if (!boundedString(scopeId, 160) || !boundedString(planId, 160) || planId !== draft.plan.planId ||
+            !boundedString(conversationId, 160) || !boundedString(openingMessageId, 160) ||
+            !Array.isArray(captureRefs) || captureRefs.length < 1 || captureRefs.length > 25 ||
+            !captureRefs.every((ref) => isRecord(ref) && exactKeys(ref, ["captureId", "expectedVersion", "priorScopeId"]) &&
+              boundedString(ref.captureId, 160) && Number.isInteger(ref.expectedVersion) && ref.expectedVersion > 0 &&
+              (ref.priorScopeId === null || boundedString(ref.priorScopeId, 160))) ||
+            new Set(captureRefs.map((ref) => ref.captureId)).size !== captureRefs.length) return { status: "invalid", scope: null };
+        const existingScope = draft.planning.pendingMonthlyCashflowClarificationScopes.find((item) => item.scopeId === scopeId);
+        if (existingScope) {
+          const sameRequest = existingScope.openingMessageId === openingMessageId && existingScope.conversationId === conversationId &&
+            existingScope.captureRefs.length === captureRefs.length && existingScope.captureRefs.every((item, index) =>
+              item.captureId === captureRefs[index].captureId && item.expectedVersion === captureRefs[index].expectedVersion);
+          return sameRequest ? { status: "ok", scope: existingScope, replayed: true } : { status: "idempotency_conflict", scope: null };
+        }
+        const refs = [];
+          const questionMessageIds = new Set();
+        for (const requested of captureRefs) {
+          const capture = draft.planning.pendingMonthlyCashflowCaptures.find((item) => item.captureId === requested.captureId);
+          if (!capture || capture.planId !== planId || capture.conversationId !== conversationId || capture.version !== requested.expectedVersion ||
+              !["pending", "resolved"].includes(capture.status)) return { status: "conflict", scope: null };
+          const activeScope = draft.planning.pendingMonthlyCashflowClarificationScopes.find((scope) =>
+            scope.conversationId === conversationId && ["awaiting_question", "open", "partially_resolved"].includes(scope.status) &&
+            scope.captureRefs.some((ref) => ref.captureId === capture.captureId && ["open", "needs_currency"].includes(ref.status)));
+          if (activeScope) return { status: "conflict", scope: null, reason: "active_scope_exists" };
+          let priorRecordId = null;
+          if (capture.status === "resolved") {
+            const priorScope = draft.planning.pendingMonthlyCashflowClarificationScopes.find((scope) => scope.scopeId === requested.priorScopeId && scope.status === "resolved" &&
+              scope.conversationId === conversationId && scope.captureRefs.some((ref) => ref.captureId === capture.captureId && ref.status === "saved"));
+            if (!priorScope) return { status: "conflict", scope: null, reason: "prior_scope_missing" };
+            priorRecordId = capture.resolvedRecordIds.at(-1) ?? null;
+            const priorRecord = draft.planning.monthlyCashflowRecords.find((item) => item.recordId === priorRecordId && item.status === "saved");
+            const priorRef = priorScope.captureRefs.find((item) => item.captureId === capture.captureId && item.status === "saved");
+            if (!priorRecord || priorRef?.recordId !== priorRecordId) return { status: "conflict", scope: null, reason: "prior_record_changed" };
+            // A correction scope must receive a new, explicitly prepared assistant question.
+          } else if (requested.priorScopeId !== null) {
+            return { status: "invalid", scope: null };
+          }
+          refs.push({ captureId: capture.captureId, expectedVersion: capture.version, status: "open", purpose: null,
+            priorRecordId, recordId: null, receiptId: null, answerMessageId: null });
+        }
+        const now = new Date().toISOString();
+        const scope = {
+          scopeId, planId, conversationId, fieldId: "monthly_cashflow_record.recordKind", openingMessageId,
+          questionMessageIds: [...questionMessageIds], questionPromptMessageId: null,
+          receiptId: null,
+          status: "open",
+          captureRefs: refs, createdAt: now, updatedAt: now
+        };
+        draft.planning.pendingMonthlyCashflowClarificationScopes.push(scope);
+        return { status: "ok", scope, replayed: false };
+      });
+    },
+    async attachPendingMonthlyCashflowClarificationQuestion({ openingMessageId, conversationId, questionMessageId, scopeIds }) {
+      return mutate((draft) => {
+        if (!boundedString(openingMessageId, 160) || !boundedString(conversationId, 160) || !boundedString(questionMessageId, 160) ||
+            !Array.isArray(scopeIds) || scopeIds.length < 1 || scopeIds.length > 25 || scopeIds.some((scopeId) => !boundedString(scopeId, 160)) ||
+            new Set(scopeIds).size !== scopeIds.length) return { status: "invalid", scopeIds: [] };
+        const scopes = scopeIds.map((scopeId) => draft.planning.pendingMonthlyCashflowClarificationScopes.find((scope) =>
+          scope.scopeId === scopeId && scope.conversationId === conversationId) ?? null);
+        if (scopes.some((scope) => !scope || scope.status !== "awaiting_question" || scope.questionPromptMessageId !== openingMessageId ||
+            !scope.captureRefs.some((ref) => ["open", "needs_currency"].includes(ref.status)))) return { status: "conflict", scopeIds: [] };
+        const now = new Date().toISOString();
+        for (const scope of scopes) {
+          scope.questionMessageIds = [...new Set([...scope.questionMessageIds, questionMessageId])];
+          scope.questionPromptMessageId = null;
+          scope.status = "open";
+          scope.updatedAt = now;
+        }
+        return { status: "ok", scopeIds: scopes.map((scope) => scope.scopeId) };
+      });
+    },
+    async preparePendingMonthlyCashflowClarificationQuestion({ scopeId, conversationId, messageId }) {
+      return mutate((draft) => {
+        if (!boundedString(scopeId, 160) || !boundedString(conversationId, 160) || !boundedString(messageId, 160)) return { status: "invalid" };
+        const scope = draft.planning.pendingMonthlyCashflowClarificationScopes.find((item) => item.scopeId === scopeId && item.conversationId === conversationId);
+        if (!scope || !["open", "partially_resolved"].includes(scope.status) || !scope.captureRefs.some((ref) => ["open", "needs_currency"].includes(ref.status))) {
+          return { status: "conflict" };
+        }
+        scope.status = "awaiting_question";
+        scope.questionPromptMessageId = messageId;
+        scope.updatedAt = new Date().toISOString();
+        return { status: "ok", scope };
+      });
+    },
+    async resolvePendingMonthlyCashflowPurposeScope({ scopeId, conversationId, answerMessageId, expectedRevisionId, sourceRef, batchId, payloadHash, items }) {
+      return mutate((draft) => {
+        if (!boundedString(scopeId, 160) || !boundedString(conversationId, 160) || !boundedString(answerMessageId, 160) ||
+            !boundedString(sourceRef, 180) || !boundedString(batchId, 120) || !boundedString(payloadHash, 4096) ||
+            !Array.isArray(items) || items.length < 1 || items.length > 25) return { status: "invalid" };
+        const scope = draft.planning.pendingMonthlyCashflowClarificationScopes.find((item) => item.scopeId === scopeId && item.conversationId === conversationId);
+        if (!scope) return { status: "conflict" };
+        const scopeIdempotencyKey = `monthly-cashflow-purpose-scope:${scopeId}:${answerMessageId}`;
+        const existingScopeReceipt = draft.planning.receipts.find((item) => item.idempotencyKey === scopeIdempotencyKey);
+        if (existingScopeReceipt) {
+          if (existingScopeReceipt.payloadHash !== payloadHash) return { status: "idempotency_conflict" };
+          return { status: "ok", scope, records: scope.captureRefs.filter((ref) => ref.status === "saved").map((ref) => ({
+            record: draft.planning.monthlyCashflowRecords.find((record) => record.recordId === ref.recordId),
+            receipt: draft.planning.receipts.find((receipt) => receipt.receiptId === ref.receiptId)
+          })), scopeReceipt: existingScopeReceipt, planRevisionId: draft.plan.activeRevisionId, replayed: true };
+        }
+        if (!["open", "partially_resolved", "awaiting_question"].includes(scope.status) || scope.questionMessageIds.length === 0) return { status: "conflict" };
+        if (draft.plan.activeRevisionId !== expectedRevisionId) return { status: "conflict", activeRevisionId: draft.plan.activeRevisionId };
+        if (new Set(items.map((item) => item?.captureId)).size !== items.length) return { status: "invalid" };
+        const now = new Date().toISOString();
+        const prepared = [];
+        const rejected = [];
+        const proposedRecords = [];
+        for (const item of items) {
+          if (!isRecord(item) || !exactKeys(item, ["captureId", "purpose", "categoryId", "currency", "month", "allowCurrencyChange"]) ||
+              !boundedString(item.captureId, 160) || !(item.purpose === null || ["budget", "actual"].includes(item.purpose)) ||
+              !(item.categoryId === null || isMonthlyCashflowCategory("expense", item.categoryId)) ||
+              !(item.currency === null || typeof item.currency === "string" && /^[A-Z]{3}$/u.test(item.currency)) ||
+              !(item.month === null || typeof item.month === "string" && /^\d{4}-(?:0[1-9]|1[0-2])$/u.test(item.month)) || typeof item.allowCurrencyChange !== "boolean") return { status: "invalid" };
+          const ref = scope.captureRefs.find((candidate) => candidate.captureId === item.captureId && ["open", "needs_currency"].includes(candidate.status));
+          const capture = draft.planning.pendingMonthlyCashflowCaptures.find((candidate) => candidate.captureId === item.captureId);
+          if (!ref || !capture || capture.conversationId !== conversationId || capture.version !== ref.expectedVersion || !["pending", "resolved"].includes(capture.status)) {
+            rejected.push({ captureId: item.captureId, status: "rejected", reason: "stale_or_out_of_scope" });
+            continue;
+          }
+          if (item.currency !== null && capture.currency !== item.currency && capture.currency !== null && !item.allowCurrencyChange) {
+            rejected.push({ captureId: item.captureId, status: "rejected", reason: "currency_change_not_supported_by_source" });
+            continue;
+          }
+          const nextCurrency = item.currency ?? capture.currency;
+          if (item.purpose === null) {
+            if (!nextCurrency || capture.status !== "pending") {
+              rejected.push({ captureId: item.captureId, status: "rejected", reason: "purpose_or_currency_missing" });
+              continue;
+            }
+            prepared.push({ item, ref, capture, nextCurrency, action: "currency_only" });
+            continue;
+          }
+          if (!nextCurrency) {
+            prepared.push({ item, ref, capture, nextCurrency: null, action: "needs_currency" });
+            continue;
+          }
+          if (!item.categoryId || !item.month) {
+            rejected.push({ captureId: item.captureId, status: "rejected", reason: "category_or_month_missing" });
+            continue;
+          }
+          if (item.month > new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Hong_Kong", year: "numeric", month: "2-digit" }).format(new Date())) {
+            rejected.push({ captureId: item.captureId, status: "rejected", reason: "future_actual_month" });
+            continue;
+          }
+          let priorRecord = null;
+          if (capture.status === "resolved") {
+            priorRecord = draft.planning.monthlyCashflowRecords.find((record) => record.recordId === ref.priorRecordId && record.status === "saved") ?? null;
+            if (!priorRecord || !capture.resolvedRecordIds.includes(priorRecord.recordId)) {
+              rejected.push({ captureId: item.captureId, status: "rejected", reason: "prior_record_changed" });
+              continue;
+            }
+            if (priorRecord.recordKind === item.purpose && priorRecord.currency === nextCurrency) {
+              const priorReceipt = draft.planning.receipts.find((receipt) => receipt.entityType === "monthly_cashflow_record" && receipt.entityId === priorRecord.recordId);
+              if (!priorReceipt) return { status: "invalid" };
+              prepared.push({ item, ref, capture, nextCurrency, action: "unchanged", priorRecord, priorReceipt });
+              continue;
+            }
+          }
+          const categoryId = priorRecord?.categoryId ?? item.categoryId;
+          const customLabel = priorRecord?.customLabel ?? capture.label;
+          const month = priorRecord?.recordKind === item.purpose ? priorRecord.month : item.month;
+          const active = draft.planning.monthlyCashflowRecords.find((record) => record.status === "saved" && record.recordKind === item.purpose &&
+            record.recordId !== priorRecord?.recordId && record.flowType === "expense" && record.categoryId === categoryId &&
+            (record.customLabel ?? null) === customLabel && record.month === month) ?? null;
+          if (active) {
+            if (!priorRecord && active.amountMinor === capture.amountMinor && active.currency === nextCurrency) {
+              const priorReceipt = draft.planning.receipts.find((receipt) => receipt.entityType === "monthly_cashflow_record" && receipt.entityId === active.recordId);
+              if (!priorReceipt) return { status: "invalid" };
+              prepared.push({ item, ref, capture, nextCurrency, action: "link_existing", priorRecord: active, priorReceipt });
+              continue;
+            }
+            rejected.push({ captureId: item.captureId, status: "rejected", reason: "active_record_conflict" });
+            continue;
+          }
+          const record = {
+            recordId: "monthly-cashflow-" + randomUUID(), planId: draft.plan.planId, recordKind: item.purpose,
+            flowType: "expense", categoryId, customLabel, month, amountMinor: capture.amountMinor, currency: nextCurrency,
+            certainty: item.purpose === "budget" ? "estimate" : "confirmed", source: "user_statement", sourceRef,
+            sourceLabel: item.purpose === "budget" ? "你在對話中提供的月度預算" : "你在對話中提供的每月實際開支",
+            status: "saved", supersedesRecordId: priorRecord?.recordId ?? null, recordedAt: now, reviewedAt: now
+          };
+          proposedRecords.push({ record, ref, capture, item });
+          prepared.push({ item, ref, capture, nextCurrency, action: "save", record });
+        }
+        if (prepared.length === 0) return { status: "rejected", rejected, scope, records: [], planRevisionId: draft.plan.activeRevisionId };
+        const previousRevision = draft.revisions.find((revision) => revision.revisionId === draft.plan.activeRevisionId);
+        const committedAt = new Date(Math.max(Date.now(), (Date.parse(previousRevision?.createdAt ?? "") || 0) + 1)).toISOString();
+        for (const { record } of proposedRecords) {
+          if (record.supersedesRecordId) {
+            const prior = draft.planning.monthlyCashflowRecords.find((item) => item.recordId === record.supersedesRecordId);
+            if (!prior || prior.status !== "saved") return { status: "conflict", activeRevisionId: draft.plan.activeRevisionId };
+            prior.status = "superseded";
+          }
+          draft.planning.monthlyCashflowRecords.push(record);
+        }
+        const hasDurableRecords = proposedRecords.length > 0;
+        const planRevision = hasDurableRecords
+          ? makeRevision(draft, { command: "resolve-monthly-cashflow-purpose", facts: activeFacts(draft), members: activeMembers(draft), createdAt: committedAt })
+          : null;
+        const recordReceipts = new Map();
+        for (let index = 0; index < proposedRecords.length; index += 1) {
+          const { record } = proposedRecords[index];
+          const receipt = makePlanningReceipt({ idempotencyKey: `monthly-cashflow-purpose:${batchId}:${String(index).padStart(2, "0")}`,
+            payloadHash, command: "resolve-monthly-cashflow-purpose", entityType: "monthly_cashflow_record", entityId: record.recordId, committedAt });
+          draft.planning.receipts.push(receipt);
+          recordReceipts.set(record.recordId, receipt);
+        }
+        const outcomeRows = [];
+        for (const entry of prepared) {
+          const { item, ref, capture, nextCurrency } = entry;
+          if (entry.action === "save" || entry.action === "link_existing" || entry.action === "unchanged") {
+            const record = entry.record ?? entry.priorRecord;
+            const receipt = entry.action === "save" ? recordReceipts.get(record.recordId) : entry.priorReceipt;
+            if (capture.status === "pending") {
+              capture.resolvedRecordIds = [record.recordId];
+            } else if (!capture.resolvedRecordIds.includes(record.recordId)) capture.resolvedRecordIds.push(record.recordId);
+            capture.currency = nextCurrency;
+            capture.status = "resolved";
+            if (entry.action === "save") capture.version += 1;
+            capture.updatedAt = committedAt;
+            ref.expectedVersion = capture.version;
+            ref.purpose = item.purpose;
+            ref.status = "saved";
+            ref.recordId = record.recordId;
+            ref.receiptId = receipt.receiptId;
+            ref.priorRecordId = entry.action === "save" ? record.supersedesRecordId : ref.priorRecordId;
+            ref.answerMessageId = answerMessageId;
+            outcomeRows.push({ captureId: item.captureId, status: entry.action === "save" ? "saved" : "unchanged", recordId: record.recordId, receiptId: receipt.receiptId });
+          } else if (entry.action === "needs_currency") {
+            ref.purpose = item.purpose;
+            ref.status = "needs_currency";
+            ref.answerMessageId = answerMessageId;
+            outcomeRows.push({ captureId: item.captureId, status: "needs_currency" });
+          } else {
+            capture.currency = nextCurrency;
+            capture.version += 1;
+            capture.updatedAt = committedAt;
+            ref.expectedVersion = capture.version;
+            ref.status = "open";
+            ref.purpose = null;
+            ref.answerMessageId = answerMessageId;
+            outcomeRows.push({ captureId: item.captureId, status: "currency_updated", currency: nextCurrency });
+          }
+        }
+        for (const item of rejected) outcomeRows.push(item);
+        scope.status = scope.captureRefs.every((ref) => ref.status === "saved") ? "resolved" : "open";
+        scope.questionPromptMessageId = null;
+        scope.updatedAt = committedAt;
+        const scopeReceipt = makePlanningReceipt({ idempotencyKey: scopeIdempotencyKey, payloadHash,
+          command: "resolve-monthly-cashflow-purpose-scope", entityType: "monthly_cashflow_clarification_scope", entityId: scopeId, committedAt });
+        draft.planning.receipts.push(scopeReceipt);
+        scope.receiptId = scopeReceipt.receiptId;
+        return { status: rejected.length ? "partial" : "ok", scope, outcomes: outcomeRows,
+          records: prepared.filter((entry) => ["save", "link_existing", "unchanged"].includes(entry.action)).map((entry) => ({
+            record: entry.record ?? entry.priorRecord,
+            receipt: entry.action === "save" ? recordReceipts.get(entry.record.recordId) : entry.priorReceipt
+          })), rejected, scopeReceipt, planRevisionId: planRevision?.revisionId ?? draft.plan.activeRevisionId, replayed: false };
+      });
+    },
+    async updatePendingMonthlyCashflowClarificationScopes({ updates }) {
+      return mutate((draft) => {
+        if (!Array.isArray(updates) || updates.length < 1 || updates.length > 25) return { status: "invalid" };
+        const scopes = updates.map((update) => draft.planning.pendingMonthlyCashflowClarificationScopes.find((scope) => scope.scopeId === update.scopeId) ?? null);
+        if (scopes.some((scope, index) => !scope || !["open", "partially_resolved"].includes(scope.status) ||
+            !Array.isArray(updates[index].refs) || updates[index].refs.length < 1)) return { status: "conflict" };
+        for (let index = 0; index < updates.length; index += 1) {
+          const update = updates[index];
+          const scope = scopes[index];
+          for (const result of update.refs) {
+            const ref = scope.captureRefs.find((item) => item.captureId === result.captureId && item.expectedVersion === result.expectedVersion &&
+              ["open", "needs_currency"].includes(item.status));
+            const capture = draft.planning.pendingMonthlyCashflowCaptures.find((item) => item.captureId === result.captureId && item.status === "pending");
+            if (!ref || !capture || capture.version !== result.expectedVersion || !["budget", "actual"].includes(result.purpose) ||
+                !boundedString(result.answerMessageId, 160)) return { status: "conflict" };
+          }
+        }
+        const now = new Date().toISOString();
+        for (let index = 0; index < updates.length; index += 1) {
+          const update = updates[index];
+          const scope = scopes[index];
+          for (const result of update.refs) {
+            const ref = scope.captureRefs.find((item) => item.captureId === result.captureId);
+            ref.status = "needs_currency";
+            ref.purpose = result.purpose;
+            ref.answerMessageId = result.answerMessageId;
+          }
+          scope.status = scope.captureRefs.every((ref) => ref.status === "saved") ? "resolved" : "partially_resolved";
+          scope.updatedAt = now;
+        }
+        return { status: "ok", scopes };
+      });
+    },
     async createFinancialFact({ input, expectedRevisionId, sourceRef, idempotencyKey, payloadHash }) {
       return mutate((draft) => {
         const prior = draft.planning.receipts.find((receipt) => receipt.idempotencyKey === idempotencyKey);
@@ -1298,7 +1713,9 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
             planRevisionId: draft.plan.activeRevisionId, receipt: prior, replayed: true }
           : { status: "idempotency_conflict", receipt: null };
         const keys = ["fieldId", "subjectId", "financialItemId", "value", "unit", "currency", "cadence", "certainty", "temporalBasis", "validFrom", "validTo", "ownerId", "payerId"];
-        if (!exactKeys(input, keys) || !financialFactFieldWriteAllowed(input) || !boundedString(sourceRef, 180) || !boundedString(idempotencyKey, 200) || !boundedString(payloadHash, 4096)) return { status: "invalid" };
+        if (!exactKeys(input, keys, ["purpose"]) ||
+            !(input.purpose === undefined || input.fieldId === "as_is_monthly_expenses_total" && ["budget", "actual"].includes(input.purpose)) ||
+            !financialFactFieldWriteAllowed(input) || !boundedString(sourceRef, 180) || !boundedString(idempotencyKey, 200) || !boundedString(payloadHash, 4096)) return { status: "invalid" };
         if (draft.plan.activeRevisionId !== expectedRevisionId) return { status: "conflict", activeRevisionId: draft.plan.activeRevisionId };
         if (input.financialItemId !== null && !draft.planning.financialItems.some((item) => item.financialItemId === input.financialItemId)) return { status: "invalid" };
         const activePersonIds = new Set(["person-self", ...activeMembers(draft).map((member) => member.personId)]);
@@ -1310,7 +1727,7 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
         for (const item of matchingFacts) item.status = "superseded";
         const financialFact = {
           factId: "financial-fact-" + randomUUID(), ...clone(input), source: "user_statement", sourceRef,
-          sourceLabel: "用戶核對的規劃資料", status: "saved", reviewedAt: now, createdAt: now
+          sourceLabel: "你在對話中提供", status: "saved", reviewedAt: now, createdAt: now
         };
         draft.planning.financialFacts.push(financialFact);
         const planRevision = makeRevision(draft, { command: "confirm-financial-fact", facts: activeFacts(draft), members: activeMembers(draft) });
@@ -1343,7 +1760,9 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
         if (!Array.isArray(inputs) || inputs.length < 1 || inputs.length > 10 ||
             !inputs.every((input) => {
               const factKeys = ["fieldId", "subjectId", "financialItemId", "value", "unit", "currency", "cadence", "certainty", "temporalBasis", "validFrom", "validTo", "ownerId", "payerId"];
-              return exactKeys(input, factKeys) && financialFactFieldWriteAllowed(input);
+              return exactKeys(input, factKeys, ["purpose"]) &&
+                (input.purpose === undefined || input.fieldId === "as_is_monthly_expenses_total" && ["budget", "actual"].includes(input.purpose)) &&
+                financialFactFieldWriteAllowed(input);
             }) || !boundedString(sourceRef, 180) || !boundedString(batchId, 120) || !boundedString(payloadHash, 4096)) return { status: "invalid" };
         if (draft.plan.activeRevisionId !== expectedRevisionId) return { status: "conflict", activeRevisionId: draft.plan.activeRevisionId };
         const semanticKeys = new Set();
@@ -1364,7 +1783,7 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
           for (const item of matchingFacts) item.status = "superseded";
           const financialFact = {
             factId: "financial-fact-" + randomUUID(), ...clone(input), source: "user_statement", sourceRef,
-            sourceLabel: "用戶核對的規劃資料", status: "saved", reviewedAt: now, createdAt: now
+            sourceLabel: "你在對話中提供", status: "saved", reviewedAt: now, createdAt: now
           };
           draft.planning.financialFacts.push(financialFact);
           return financialFact;
@@ -1381,7 +1800,7 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
         return { status: "ok", financialFacts, planRevisionId: planRevision.revisionId, receipts, replayed: false };
       });
     },
-    async createMonthlyCashflowBatch({ inputs, expectedRevisionId, sourceRef, batchId, payloadHash }) {
+    async createMonthlyCashflowBatch({ inputs, expectedRevisionId, sourceRef, batchId, payloadHash, captureBindings = [], scopeUpdates = [] }) {
       return mutate((draft) => {
         const prefix = `monthly-cashflow-batch:${batchId}:`;
         const keys = Array.isArray(inputs) ? inputs.map((_item, index) => prefix + String(index).padStart(2, "0")) : [];
@@ -1400,7 +1819,9 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
           return { status: "idempotency_conflict", receipts: [] };
         }
         const inputKeys = ["recordKind", "flowType", "categoryId", "month", "amountMinor", "currency", "certainty", "supersedesRecordId"];
-        const validInput = (input) => exactKeys(input, inputKeys) && ["budget", "actual"].includes(input.recordKind) &&
+        const validInput = (input) => (exactKeys(input, inputKeys) || exactKeys(input, [...inputKeys, "customLabel"])) &&
+          (!Object.hasOwn(input, "customLabel") || input.customLabel === null || boundedString(input.customLabel, 80)) &&
+          ["budget", "actual"].includes(input.recordKind) &&
           ["income", "expense"].includes(input.flowType) && isMonthlyCashflowCategory(input.flowType, input.categoryId) &&
           /^\d{4}-(?:0[1-9]|1[0-2])$/u.test(input.month) &&
           (input.amountMinor === null || typeof input.amountMinor === "string" && /^(0|[1-9][0-9]*)$/u.test(input.amountMinor)) &&
@@ -1408,16 +1829,70 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
           ((input.certainty === "unknown") === (input.amountMinor === null)) &&
           (input.supersedesRecordId === null || boundedString(input.supersedesRecordId, 160));
         if (!Array.isArray(inputs) || inputs.length < 1 || inputs.length > 25 || !inputs.every(validInput) ||
-            !boundedString(sourceRef, 180) || !boundedString(batchId, 120) || !boundedString(payloadHash, 4096)) return { status: "invalid" };
+            !boundedString(sourceRef, 180) || !boundedString(batchId, 120) || !boundedString(payloadHash, 4096) ||
+            !Array.isArray(captureBindings) || captureBindings.some((binding) => !isRecord(binding) ||
+              !(exactKeys(binding, ["captureId", "inputIndex"]) || exactKeys(binding, ["captureId", "inputIndex", "scopeId", "expectedVersion", "priorRecordId"])) || !boundedString(binding.captureId, 160) ||
+              !Number.isInteger(binding.inputIndex) || binding.inputIndex < 0 || binding.inputIndex >= inputs.length) ||
+            new Set(captureBindings.map((binding) => binding.captureId)).size !== captureBindings.length ||
+            new Set(captureBindings.map((binding) => binding.inputIndex)).size !== captureBindings.length ||
+            !Array.isArray(scopeUpdates) || scopeUpdates.length > 25) return { status: "invalid" };
+        const refsToUpdate = [];
+        for (const update of scopeUpdates) {
+          if (!isRecord(update) || !exactKeys(update, ["scopeId", "expectedStatus", "answerMessageId", "refs"]) ||
+              !boundedString(update.scopeId, 160) || !["open", "partially_resolved"].includes(update.expectedStatus) ||
+              !boundedString(update.answerMessageId, 160) || !Array.isArray(update.refs) || update.refs.length < 1) return { status: "invalid" };
+          const scope = draft.planning.pendingMonthlyCashflowClarificationScopes.find((item) => item.scopeId === update.scopeId);
+          if (!scope || scope.status !== update.expectedStatus || !scope.questionMessageIds.length) return { status: "conflict", activeRevisionId: draft.plan.activeRevisionId };
+          for (const item of update.refs) {
+            if (!isRecord(item) || !exactKeys(item, ["captureId", "expectedVersion", "purpose", "status", "inputIndex"]) ||
+                !boundedString(item.captureId, 160) || !Number.isInteger(item.expectedVersion) || !["budget", "actual"].includes(item.purpose) ||
+                !["saved", "needs_currency"].includes(item.status) ||
+                (item.status === "saved" ? !Number.isInteger(item.inputIndex) || item.inputIndex < 0 || item.inputIndex >= inputs.length : item.inputIndex !== null)) {
+              return { status: "invalid" };
+            }
+            const scopedRef = scope.captureRefs.find((ref) => ref.captureId === item.captureId && ref.expectedVersion === item.expectedVersion &&
+              ["open", "needs_currency"].includes(ref.status));
+            const capture = draft.planning.pendingMonthlyCashflowCaptures.find((candidate) => candidate.captureId === item.captureId);
+            if (!scopedRef || !capture || capture.version !== item.expectedVersion || capture.conversationId !== scope.conversationId ||
+                (item.status === "saved" && !captureBindings.some((binding) => binding.captureId === item.captureId && binding.inputIndex === item.inputIndex && binding.scopeId === scope.scopeId)) ||
+                (item.status === "needs_currency" && capture.status !== "pending")) return { status: "conflict", activeRevisionId: draft.plan.activeRevisionId };
+            refsToUpdate.push({ scope, scopedRef, capture, update: item, answerMessageId: update.answerMessageId });
+          }
+        }
+        const capturesToResolve = captureBindings.map((binding) => ({
+          binding,
+          capture: draft.planning.pendingMonthlyCashflowCaptures.find((item) => item.captureId === binding.captureId && ["pending", "resolved"].includes(item.status)) ?? null
+        }));
+        if (capturesToResolve.some(({ binding, capture }) => !capture || capture.planId !== draft.plan.planId ||
+            capture.amountMinor !== inputs[binding.inputIndex].amountMinor || capture.currency !== inputs[binding.inputIndex].currency ||
+            (binding.scopeId !== undefined && (!Number.isInteger(binding.expectedVersion) || capture.version !== binding.expectedVersion ||
+              !boundedString(binding.scopeId, 160))))) {
+          return { status: "conflict", activeRevisionId: draft.plan.activeRevisionId };
+        }
         if (draft.plan.activeRevisionId !== expectedRevisionId) return { status: "conflict", activeRevisionId: draft.plan.activeRevisionId };
         const seen = new Set();
         const priorRecords = [];
-        for (const input of inputs) {
-          const key = [input.recordKind, input.flowType, input.categoryId, input.month].join("\u0000");
+        for (let index = 0; index < inputs.length; index += 1) {
+          const input = inputs[index];
+          const key = [input.recordKind, input.flowType, input.categoryId, input.customLabel ?? "", input.month].join("\u0000");
           if (seen.has(key)) return { status: "invalid" };
           seen.add(key);
           const active = draft.planning.monthlyCashflowRecords.find((record) => record.status === "saved" &&
-            [record.recordKind, record.flowType, record.categoryId, record.month].join("\u0000") === key) ?? null;
+            [record.recordKind, record.flowType, record.categoryId, record.customLabel ?? "", record.month].join("\u0000") === key) ?? null;
+          const binding = captureBindings.find((candidate) => candidate.inputIndex === index);
+          const reclassifying = binding?.priorRecordId !== undefined && binding.priorRecordId !== null;
+          if (reclassifying) {
+            const prior = draft.planning.monthlyCashflowRecords.find((record) => record.recordId === binding.priorRecordId && record.status === "saved");
+            const capture = capturesToResolve.find((item) => item.binding.captureId === binding.captureId)?.capture;
+            if (!prior || prior.recordKind === input.recordKind || capture?.status !== "resolved" ||
+                !capture.resolvedRecordIds.includes(prior.recordId) || input.supersedesRecordId !== prior.recordId || active !== null ||
+                prior.flowType !== input.flowType || prior.categoryId !== input.categoryId || (prior.customLabel ?? null) !== (input.customLabel ?? null) ||
+                prior.amountMinor !== input.amountMinor || prior.currency !== input.currency) {
+              return { status: active ? "conflict" : "not_found", activeRevisionId: draft.plan.activeRevisionId };
+            }
+            priorRecords.push(prior);
+            continue;
+          }
           if (input.supersedesRecordId === null ? active !== null : !active || active.recordId !== input.supersedesRecordId) {
             return { status: active ? "conflict" : "not_found", activeRevisionId: draft.plan.activeRevisionId };
           }
@@ -1430,6 +1905,7 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
           recordId: "monthly-cashflow-" + randomUUID(),
           planId: draft.plan.planId,
           ...clone(input),
+          customLabel: input.customLabel ?? null,
           source: "user_statement",
           sourceRef,
           sourceLabel: input.recordKind === "budget" ? "你在分類預算表提供" : "你在每月實際盤點表提供",
@@ -1438,16 +1914,77 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
           reviewedAt: now
         }));
         draft.planning.monthlyCashflowRecords.push(...monthlyCashflowRecords);
-        const planRevision = makeRevision(draft, { command: "record-monthly-cashflow-batch", facts: activeFacts(draft), members: activeMembers(draft), createdAt: now });
+        for (const { binding, capture } of capturesToResolve) {
+          capture.currency = monthlyCashflowRecords[binding.inputIndex].currency;
+          capture.status = "resolved";
+          capture.version += 1;
+          capture.resolvedRecordIds = [...new Set([...capture.resolvedRecordIds, monthlyCashflowRecords[binding.inputIndex].recordId])];
+          capture.updatedAt = now;
+        }
+        const hasPurposeReclassification = captureBindings.some((binding) => binding.priorRecordId !== undefined && binding.priorRecordId !== null);
+        const command = hasPurposeReclassification ? "reclassify-monthly-cashflow-purpose" : "record-monthly-cashflow-batch";
+        const planRevision = makeRevision(draft, { command, facts: activeFacts(draft), members: activeMembers(draft), createdAt: now });
         const receipts = monthlyCashflowRecords.map((record, index) => {
           const receipt = makePlanningReceipt({
-            idempotencyKey: keys[index], payloadHash, command: "record-monthly-cashflow-batch",
+            idempotencyKey: keys[index], payloadHash, command,
             entityType: "monthly_cashflow_record", entityId: record.recordId, committedAt: now
           });
           draft.planning.receipts.push(receipt);
           return receipt;
         });
+        for (const { scope, scopedRef, capture, update, answerMessageId } of refsToUpdate) {
+          scopedRef.purpose = update.purpose;
+          scopedRef.answerMessageId = answerMessageId;
+          if (update.status === "needs_currency") {
+            scopedRef.status = "needs_currency";
+            continue;
+          }
+          const record = monthlyCashflowRecords[update.inputIndex];
+          const receipt = receipts[update.inputIndex];
+          scopedRef.status = "saved";
+          scopedRef.recordId = record.recordId;
+          scopedRef.receiptId = receipt.receiptId;
+          scopedRef.priorRecordId = capture.resolvedRecordIds.find((id) => id !== record.recordId) ?? scopedRef.priorRecordId;
+          const activeRefs = scope.captureRefs.filter((ref) => ["open", "needs_currency"].includes(ref.status));
+          scope.status = scope.captureRefs.every((ref) => ref.status === "saved") ? "resolved"
+            : scope.captureRefs.some((ref) => ref.status === "stale") ? "stale"
+              : "partially_resolved";
+          scope.updatedAt = now;
+        }
         return { status: "ok", monthlyCashflowRecords, planRevisionId: planRevision.revisionId, receipts, replayed: false };
+      });
+    },
+    async removeMonthlyCashflowRecord({ recordId, expectedRevisionId, sourceRef, idempotencyKey, payloadHash }) {
+      return mutate((draft) => {
+        const priorReceipt = draft.planning.receipts.find((receipt) => receipt.idempotencyKey === idempotencyKey);
+        if (priorReceipt) {
+          if (priorReceipt.payloadHash !== payloadHash) return { status: "idempotency_conflict", receipt: null };
+          const removedRecord = draft.planning.monthlyCashflowRecords.find((item) => item.recordId === priorReceipt.entityId) ?? null;
+          const record = removedRecord?.supersedesRecordId
+            ? draft.planning.monthlyCashflowRecords.find((item) => item.recordId === removedRecord.supersedesRecordId) ?? null
+            : null;
+          return { status: "ok", record, removedRecord, planRevisionId: draft.plan.activeRevisionId, receipt: priorReceipt, replayed: true };
+        }
+        if (!boundedString(recordId, 160) || !boundedString(sourceRef, 180) || !boundedString(idempotencyKey, 200) || !boundedString(payloadHash, 4096)) {
+          return { status: "invalid" };
+        }
+        if (draft.plan.activeRevisionId !== expectedRevisionId) return { status: "conflict", activeRevisionId: draft.plan.activeRevisionId };
+        const record = draft.planning.monthlyCashflowRecords.find((item) => item.recordId === recordId && item.status === "saved");
+        if (!record) return { status: "not_found" };
+        const previousRevision = draft.revisions.find((revision) => revision.revisionId === draft.plan.activeRevisionId);
+        const now = new Date(Math.max(Date.now(), (Date.parse(previousRevision?.createdAt ?? "") || 0) + 1)).toISOString();
+        record.status = "superseded";
+        const removedRecord = {
+          ...clone(record), recordId: "monthly-cashflow-" + randomUUID(), status: "removed",
+          sourceRef, sourceLabel: "你在現況資料中移除", supersedesRecordId: record.recordId,
+          recordedAt: now, reviewedAt: now
+        };
+        draft.planning.monthlyCashflowRecords.push(removedRecord);
+        const planRevision = makeRevision(draft, { command: "remove-monthly-cashflow-record", facts: activeFacts(draft), members: activeMembers(draft), createdAt: now });
+        const receipt = makePlanningReceipt({ idempotencyKey, payloadHash, command: "remove-monthly-cashflow-record",
+          entityType: "monthly_cashflow_record", entityId: removedRecord.recordId, committedAt: now });
+        draft.planning.receipts.push(receipt);
+        return { status: "ok", record: clone(record), removedRecord, planRevisionId: planRevision.revisionId, receipt, replayed: false };
       });
     },
     async supersedeFinancialFact({ factId, expectedRevisionId, idempotencyKey, payloadHash }) {
@@ -1606,7 +2143,7 @@ export async function createLocalStore(directory, { beforeRename, planId = "plan
           parent = draft.planning.balanceObservations.find((item) => item.observationId === input.supersedesObservationId) ?? null;
           if (!parent || parent.financialItemId !== input.financialItemId || parent.currency !== input.currency ||
               draft.planning.balanceObservations.some((item) => item.supersedesObservationId === parent.observationId)) return { status: "conflict" };
-          if (input.observationKind === "unchanged" && (input.amountMinor !== parent.amountMinor || input.certainty !== parent.certainty || input.ownerId !== parent.ownerId || input.payerId !== parent.payerId || input.asOfDate <= parent.asOfDate)) return { status: "invalid" };
+          if (input.observationKind === "unchanged" && (input.amountMinor !== parent.amountMinor || input.ownerId !== parent.ownerId || input.payerId !== parent.payerId || input.asOfDate <= parent.asOfDate)) return { status: "invalid" };
         }
         if (typeof input.amountMinor !== "string" || !/^(0|[1-9][0-9]*)$/u.test(input.amountMinor) ||
             typeof input.currency !== "string" || !/^[A-Z]{3}$/u.test(input.currency) ||

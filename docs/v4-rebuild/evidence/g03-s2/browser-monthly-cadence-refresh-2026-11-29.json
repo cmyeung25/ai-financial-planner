@@ -1,0 +1,67 @@
+{
+  "goal": "G03-S2",
+  "evidenceType": "synthetic Browser + Runtime/HTTP + LocalStore readback; not Live model evidence",
+  "date": "2026-11-29",
+  "route": "http://northstar-v4-g03-s2-browser.localhost:1461/",
+  "testFixture": {
+    "script": "scripts/serve-g03-s2-browser.mjs",
+    "scenario": "source-capture-diagnostic",
+    "featureFlag": "NORTHSTAR_EXPENSE_PURPOSE_SCOPE_V2=1",
+    "providerCalls": 0,
+    "modelAdapter": "test-support/scripted-expense-purpose-model.mjs"
+  },
+  "sourceMessage": {
+    "messageId": "message-202c7f2f-8739-4bfe-919a-1df80102308d",
+    "text": "另一組合成月度開支（新增項目，不要更改先前已保存資料）：會所費 HKD 900、學校雜費 HKD 4,600、交通費 HKD 2,100。"
+  },
+  "assistantQuestion": {
+    "messageId": "message-1dcd6544-f62f-46d8-964d-272e175ac398",
+    "text": "已把你列出的每月開支保留在待整理清單。你列出的每項每月支出，分別是預算還是已發生的實際開支？"
+  },
+  "runtime": {
+    "modelInterfaceCalls": 5,
+    "forcedContinuations": 1,
+    "toolSequence": [
+      "cashflow.capture_pending_expenses",
+      "cashflow.list_pending_expenses",
+      "cashflow.open_expense_purpose_scope",
+      "cashflow.prepare_expense_purpose_followup"
+    ]
+  },
+  "canvasBeforeRefresh": {
+    "view": "財務資料",
+    "savedRecordCount": 0,
+    "pendingCaptureCount": 3,
+    "excludedFromIncomeExpenseCalculation": true,
+    "visibleItems": [
+      { "label": "會所費", "amount": "HK$900.00", "cadence": "每月 HKD", "status": "待釐清" },
+      { "label": "學校雜費", "amount": "HK$4,600.00", "cadence": "每月 HKD", "status": "待釐清" },
+      { "label": "交通費", "amount": "HK$2,100.00", "cadence": "每月 HKD", "status": "待釐清" }
+    ]
+  },
+  "browserRefresh": {
+    "action": "reload browser tab; reopen Canvas; select 財務資料",
+    "result": "PASS",
+    "sameThreeItemsAndStatusesVisible": true
+  },
+  "storeReadback": {
+    "dataDirectory": ".test-data/g03-s2-browser-KGJIR4",
+    "schemaVersion": "northstar-local-store-14",
+    "captures": [
+      { "captureId": "monthly-cashflow-capture-d24999f9866f3447224546a9d58099b8ce16f385", "label": "會所費", "amountMinor": "90000", "currency": "HKD", "cadence": "monthly", "version": 1, "status": "pending" },
+      { "captureId": "monthly-cashflow-capture-14c51220479037614297e823aaae1608010ebeca", "label": "學校雜費", "amountMinor": "460000", "currency": "HKD", "cadence": "monthly", "version": 1, "status": "pending" },
+      { "captureId": "monthly-cashflow-capture-5531805f7d94eda21f5097e57a708d128b9b22fc", "label": "交通費", "amountMinor": "210000", "currency": "HKD", "cadence": "monthly", "version": 1, "status": "pending" }
+    ],
+    "scope": {
+      "scopeId": "monthly-expense-purpose-scope:232154bdcf6d125294881a5f11d41aff7524b064",
+      "status": "open",
+      "questionMessageIds": ["message-1dcd6544-f62f-46d8-964d-272e175ac398"],
+      "allCaptureExpectedVersions": 1
+    },
+    "monthlyCashflowRecords": 0,
+    "financialRecordReceipts": 0,
+    "duplicateActiveRecords": 0
+  },
+  "visualEvidence": "Accessibility snapshots taken in Chrome before and after refresh showed the three items and pending labels. No screenshot file was exported.",
+  "boundary": "The scripted adapter supplied tool arguments. This proves the changed capability and UI/Store persistence path for the synthetic phrase; it is not an LLM semantic score and does not prove that port 1377 runs this code."
+}

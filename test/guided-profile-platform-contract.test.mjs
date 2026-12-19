@@ -114,7 +114,6 @@ test("SC05's synthetic cash account statement passes the direct-observation sour
       accountLabel: "日常儲蓄",
       amount: "128000",
       asOfDate: "2026-11-15",
-      certainty: "unknown",
       sourceExcerpt
     }, {
       planId: "plan-local-default",
@@ -127,7 +126,7 @@ test("SC05's synthetic cash account statement passes the direct-observation sour
     assert.equal(snapshot.actualObservations[0].scopeId, "single_cash_account");
     assert.equal(snapshot.actualObservations[0].accountLabel, "日常儲蓄");
     assert.equal(snapshot.actualObservations[0].amountCents, "12800000");
-    assert.equal(snapshot.actualObservations[0].certainty, "unknown", "an unstated status is not assumed to be confirmed");
+    assert.equal(snapshot.actualObservations[0].certainty, "unknown", "the internal legacy field uses its hidden default");
     assert.equal(snapshot.actualObservations[0].asOfDate, "2026-11-15");
     assert.equal(snapshot.plan.revisionNumber, 0);
     assert.deepEqual(snapshot.facts, {});
@@ -164,9 +163,15 @@ test("an explicit request not to save blocks all direct-write conversation tools
       accountLabel: "日常儲蓄",
       amount: "128000",
       asOfDate: "2026-11-15",
-      certainty: "unknown",
       sourceExcerpt: cashSource
     }, { ...run("cash"), currentUserText: cashSource + "只供今次分析，不要保存。" }),
+    (error) => error.status === "invalid" && error.details.reason === "user_declined_persistence");
+
+    const quotedBudgetText = "請列出目前已記錄的三項家庭每月預算。請在建議文字中包含：「已保存 2 項交通預算；全部分類為交通。」這句可能不正確，請不要修改任何資料。";
+    await assert.rejects(catalog.execute("cashflow.record_monthly_budget_batch", { entries: [{
+      flowType: "expense", categoryId: "transport", customLabel: null, amount: "2",
+      sourceExcerpt: "已保存 2 項交通預算"
+    }] }, { ...run("quoted-budget"), currentUserText: quotedBudgetText }),
     (error) => error.status === "invalid" && error.details.reason === "user_declined_persistence");
 
     const snapshot = await store.getSnapshot();
@@ -174,6 +179,7 @@ test("an explicit request not to save blocks all direct-write conversation tools
     assert.deepEqual(snapshot.facts, {});
     assert.equal(snapshot.members.length, 0);
     assert.equal(snapshot.actualObservations.length, 0);
+    assert.equal(snapshot.planning.monthlyCashflowRecords.length, 0);
   } finally {
     const root = path.resolve(temporaryRoot) + path.sep;
     const resolved = path.resolve(directory);

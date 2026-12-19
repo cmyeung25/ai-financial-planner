@@ -1,0 +1,45 @@
+COMMAND: node scripts/verify-expense-purpose-runtime.mjs
+EXIT_CODE: 1
+
+STDOUT
+
+STDERR
+file:///Z:/northstar-v4/test-support/portless-e2e.mjs:313
+    throw new Error("Portless E2E route did not become ready at " + baseUrl + ". " + (lastError?.message ?? "startup timeout") + " " + stderr);
+          ^
+
+Error: Portless E2E route did not become ready at http://northstar-v4-g03-s2-all-budget.localhost:1457. Named route returned HTTP 502. 
+portless
+
+-- Proxy is running
+-- northstar-v4-g03-s2-all-budget.localhost (auto-resolves to 127.0.0.1)
+-- Using port 4276
+
+  -> http://northstar-v4-g03-s2-all-budget.localhost:1457
+
+Running: PORT=4276 HOST=127.0.0.1 PORTLESS_URL=http://northstar-v4-g03-s2-all-budget.localhost:1457 node Z:\northstar-v4\src\server.mjs
+
+North Star V4 local demo: http://127.0.0.1:4276
+Local data: Z:\northstar-v4\.test-data\g03-s2-runtime-A5rsdj\northstar-v4.json
+Advisor route: synthetic local fixture (no live model connection)
+E2E HTTP response finished: GET /api/state
+E2E HTTP response finished: GET /api/backup
+E2E HTTP response finished: GET /api/state
+
+portless
+
+-- Proxy is running
+-- northstar-v4-g03-s2-all-budget.localhost (auto-resolves to 127.0.0.1)
+-- Using port 4085
+
+  -> http://northstar-v4-g03-s2-all-budget.localhost:1457
+
+Running: PORT=4085 HOST=127.0.0.1 PORTLESS_URL=http://northstar-v4-g03-s2-all-budget.localhost:1457 node Z:\northstar-v4\src\server.mjs
+
+
+    at waitForAppReady (file:///Z:/northstar-v4/test-support/portless-e2e.mjs:313:11)
+    at async Object.restartApp (file:///Z:/northstar-v4/test-support/portless-e2e.mjs:349:15)
+    at async runAllBudgetRestartBackupCase (file:///Z:/northstar-v4/scripts/verify-expense-purpose-runtime.mjs:143:5)
+    at async file:///Z:/northstar-v4/scripts/verify-expense-purpose-runtime.mjs:545:1
+
+Node.js v22.17.1

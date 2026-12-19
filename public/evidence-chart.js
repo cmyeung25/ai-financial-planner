@@ -112,7 +112,6 @@ export function cashflowWaterfallSteps(evidence) {
     endCents: evidence.proposed.valueCents,
     kind: "total",
     sourceLabel: "平台按上列項目計算",
-    certainty: evidence.containsEstimates ? "estimate" : "confirmed"
   });
   return steps;
 }
@@ -248,7 +247,7 @@ export function renderCashflowEvidence(evidence, { element, moneyFromCents, char
       const row = element("li", "ns-evidence-source");
       row.id = anchor;
       row.append(element("strong", "", (FIELD_LABELS[component.fieldId] ?? component.label) + " · " + group.label));
-      row.append(element("span", "", moneyFromCents(component.amountCents) + " · " + (component.certainty === "estimate" ? "估算" : "已確認")));
+      row.append(element("span", "", moneyFromCents(component.amountCents)));
       row.append(element("span", "", (component.sourceLabel || "沒有記錄來源") + " · " + (component.effectiveMonth || "開始月份未填")));
       sourceList.append(row);
     }
@@ -309,7 +308,7 @@ export function renderCashflowWaterfall(evidence, { element, moneyFromCents }) {
   table.setAttribute("aria-label", "每月收入、開支和餘額明細");
   const head = document.createElement("thead");
   const heading = document.createElement("tr");
-  for (const label of ["項目", "每月金額 · 港元", "資料來源和情況"]) {
+  for (const label of ["項目", "每月金額 · 港元", "資料來源和期間"]) {
     const cell = element("th", "", label);
     cell.scope = "col";
     heading.append(cell);
@@ -320,7 +319,7 @@ export function renderCashflowWaterfall(evidence, { element, moneyFromCents }) {
     const row = document.createElement("tr");
     const label = element("th", "", step.label);
     label.scope = "row";
-    const source = step.kind === "total" ? step.sourceLabel : [step.sourceLabel || "來源未記錄", step.effectiveMonth || "開始月份未填", step.certainty === "estimate" ? "估算" : "已確認"].join(" · ");
+    const source = step.kind === "total" ? step.sourceLabel : [step.sourceLabel || "來源未記錄", step.effectiveMonth || "開始月份未填"].join(" · ");
     row.append(label, element("td", "", signedMoney(step.amountCents)), element("td", "", source));
     body.append(row);
   }
@@ -384,7 +383,7 @@ export function renderCashBalanceHistory(presentation, { element, moneyFromCents
     marker.setAttribute("r", "4");
     marker.classList.add("ns-cash-history-chart__point");
     const title = document.createElementNS(ns, "title");
-    title.textContent = point.asOfDate + " · " + moneyFromCents(point.amountCents) + " · " + (point.certainty === "estimate" ? "估算" : "已確認");
+    title.textContent = point.asOfDate + " · " + moneyFromCents(point.amountCents);
     marker.append(title);
     svg.append(marker);
     if (index % labelStride === 0 || index === points.length - 1) {
@@ -414,7 +413,7 @@ export function renderCashBalanceHistory(presentation, { element, moneyFromCents
   table.setAttribute("aria-label", presentation.account.label + "現金餘額記錄");
   const head = document.createElement("thead");
   const heading = document.createElement("tr");
-  for (const label of ["日期", "餘額 · 港元", "估算或已確認", "記錄方式", "資料從哪裏來"]) {
+  for (const label of ["日期", "餘額 · 港元", "記錄方式", "資料從哪裏來"]) {
     const cell = element("th", "", label);
     cell.scope = "col";
     heading.append(cell);
@@ -426,7 +425,7 @@ export function renderCashBalanceHistory(presentation, { element, moneyFromCents
     const row = document.createElement("tr");
     const date = element("th", "", point.asOfDate);
     date.scope = "row";
-    row.append(date, element("td", "", moneyFromCents(point.amountCents)), element("td", "", point.certainty === "estimate" ? "估算" : "已確認"), element("td", "", kinds[point.observationKind] || "已記錄"), element("td", "", point.sourceLabel || "沒有記錄來源"));
+    row.append(date, element("td", "", moneyFromCents(point.amountCents)), element("td", "", kinds[point.observationKind] || "已記錄"), element("td", "", point.sourceLabel || "沒有記錄來源"));
     body.append(row);
   }
   table.append(head, body);

@@ -24,11 +24,14 @@ test("local model adapter makes one loopback request and returns only an allowli
     assert.equal(response.type, "tool_call");
     assert.equal(response.name, "canvas.present_intake_form");
     assert.equal(requestBody.stream, false);
+    assert.equal(requestBody.reasoning_effort, undefined);
+    assert.equal(requestBody.chat_template_kwargs, undefined);
     assert.equal(requestBody.temperature, 0);
     assert.equal(requestBody.tools.length, MODEL_TOOLS.length);
     assert.ok(requestBody.tools.some((tool) => tool.function.name === "canvas.add_session_note"));
     assert.ok(requestBody.tools.some((tool) => tool.function.name === "household.save_member_from_conversation"));
-    assert.ok(requestBody.tools.some((tool) => tool.function.name === "intake.save_conversation_facts"));
+    assert.equal(requestBody.tools.some((tool) => tool.function.name === "intake.save_conversation_facts"), false);
+    assert.ok(requestBody.tools.some((tool) => tool.function.name === "financial_facts.prepare_batch"));
     assert.ok(requestBody.tools.some((tool) => tool.function.name === "canvas.show_chart"));
     assert.ok(requestBody.tools.some((tool) => tool.function.name === "evidence.explain_current_cashflow"));
     assert.ok(requestBody.tools.some((tool) => tool.function.name === "planning.get_coverage"));
@@ -39,10 +42,39 @@ test("local model adapter makes one loopback request and returns only an allowli
     assert.ok(requestBody.messages[0].content.includes("No keyword list decides which tool you may choose"));
     assert.ok(requestBody.messages[0].content.includes("Before running a calculation, check that its required baseline facts are available"));
     assert.ok(requestBody.messages[0].content.includes("Do not invent missing amounts, dates, identities, family members, owners, payers, or effective months"));
-    assert.ok(requestBody.messages[0].content.includes("include the field name, the HKD currency marker, and its amount"));
+    assert.ok(requestBody.messages[0].content.includes("When a user gives clear current income, generic cash, uncategorized monthly expense total, or annual travel budget"));
+    assert.ok(requestBody.messages[0].content.includes("use cashflow.record_monthly_budget_batch directly"));
+    assert.ok(requestBody.messages[0].content.includes("If the message contains named monthly expense lines but does not say whether they are budgets or actual spending, always save every exact line first with cashflow.capture_pending_expenses"));
+    const pendingExpenseTool = requestBody.tools.find((tool) => tool.function.name === "cashflow.capture_pending_expenses");
+    assert.ok(pendingExpenseTool);
+    assert.deepEqual(Object.keys(pendingExpenseTool.function.parameters.properties.items.items.properties).sort(), ["label", "sourceExcerpt"],
+      "the platform parses amounts from the exact source instead of asking the model to duplicate or reformat them");
+    const budgetTool = requestBody.tools.find((tool) => tool.function.name === "cashflow.record_monthly_budget_batch");
+    assert.ok(budgetTool);
+    assert.equal(budgetTool.function.parameters.properties.entries.items.required.includes("amount"), false,
+      "budget amounts are derived from source excerpts; pending captures reuse stored amounts");
     assert.ok(requestBody.messages[0].content.includes("For a monthly target, its exact source quote must include the word 每月 or 每個月"));
-    assert.ok(requestBody.messages[0].content.includes("If the user asks what information is needed, first answer in chat with the specific inputs relevant to their question"));
+    assert.ok(requestBody.messages[0].content.includes("If the user asks what information is needed, first answer in chat with the sections relevant to their question"));
     assert.ok(requestBody.messages[0].content.includes("household income means the combined after-tax pay received by the whole household, not one person's salary"));
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("local model adapter forwards opt-in skill instructions into the provider messages", async () => {
+  const previousFetch = globalThis.fetch;
+  let requestBody;
+  globalThis.fetch = async (_url, options) => {
+    requestBody = JSON.parse(options.body);
+    return new Response(JSON.stringify({ choices: [{ message: { content: "已收到工作指引。" } }] }),
+      { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const model = createLocalChatModel({ endpoint: "http://127.0.0.1:11434", modelId: "synthetic-test-model" });
+    await model.complete({ phase: "understand_intent", text: "純合成的延遲載入技能測試。", history: [],
+      toolResults: [], toolDirectory: [], skillInstructions: "SK0 test guidance: load only authorized schemas." });
+    assert.ok(requestBody.messages.some((message) => message.role === "system" &&
+      message.content === "SK0 test guidance: load only authorized schemas."));
   } finally {
     globalThis.fetch = previousFetch;
   }
@@ -237,7 +269,7 @@ test("advisor can explain exact values from a recent unsaved Canvas analysis", a
     assert.equal(response.type, "final");
     assert.match(response.message, /HK\$30,000/u);
     assert.match(response.message, /HK\$21,000/u);
-    assert.ok(requestBody.messages.some((message) => message.content?.includes("最新 Canvas 本次試算的已核實資料") && message.content.includes("HK$30,000") && message.content.includes("HK$21,000")));
+    assert.ok(requestBody.messages.some((message) => message.content?.includes("最新 Canvas 本次試算使用的資料") && message.content.includes("HK$30,000") && message.content.includes("HK$21,000")));
   } finally {
     globalThis.fetch = previousFetch;
   }
@@ -420,18 +452,237 @@ test("direct-save denials and cash-observation receipts get truthful plain-langu
   assert.match(cash.message, /日常儲蓄/u);
   assert.match(cash.message, /2026-11-15/u);
   assert.match(cash.message, /HK\$128,000/u);
-  assert.match(cash.message, /未知|不清楚/u);
+  assert.doesNotMatch(cash.message, /估算|已核實|已確認/u);
   assert.match(cash.message, /不代表(?:家庭總資產|家裏全部財物)或每月收入/u);
+
+  const incomeReceipt = normalizeMessage({ content: "" }, "explain_tool_result", {
+    toolResult: { result: {
+      type: "financial-fact-batch-save",
+      status: "ok",
+      facts: [
+        { fieldId: "as_is_monthly_income_self", value: "48000", unit: "currency_amount", currency: "HKD", cadence: "monthly" },
+        { fieldId: "as_is_monthly_income_partner", value: "32000", unit: "currency_amount", currency: "HKD", cadence: "monthly" }
+      ]
+    } }
+  });
+  assert.match(incomeReceipt.message, /本人每月收入：48,000 HKD/u);
+  assert.match(incomeReceipt.message, /伴侶每月收入：32,000 HKD/u);
+  assert.doesNotMatch(incomeReceipt.message, /80,?000/u, "the reply names both stored amounts without calculating a household total");
+
+  const expenseTotalReceipt = normalizeMessage({ content: "" }, "explain_tool_result", {
+    toolResult: { result: {
+      type: "financial-fact-save",
+      status: "ok",
+      fact: { fieldId: "as_is_monthly_expenses_total", value: "44000", unit: "currency_amount", currency: "HKD", cadence: "monthly" }
+    } }
+  });
+  assert.match(expenseTotalReceipt.message, /每月開支總額（未分類）：44,000 HKD/u);
+  assert.match(expenseTotalReceipt.message, /實際開支，還是你打算設定的預算/u);
+  assert.match(expenseTotalReceipt.message, /不自行分到各類/u);
+  assert.doesNotMatch(expenseTotalReceipt.message, /先說總額/u);
+
+  const clarifiedExpenseTotal = normalizeMessage({ content: "" }, "explain_tool_result", {
+    text: "這是每月家庭開支預算總額，不是某一個分類。",
+    toolResult: { result: {
+      type: "financial-fact-save",
+      status: "ok",
+      fact: { fieldId: "as_is_monthly_expenses_total", value: "44000", unit: "currency_amount", currency: "HKD", cadence: "monthly" }
+    } }
+  });
+  assert.match(clarifiedExpenseTotal.message, /明白，你說的是預算總額/u);
+  assert.match(clarifiedExpenseTotal.message, /仍是未分類的每月總額/u);
+  assert.match(clarifiedExpenseTotal.message, /沒有保存成分類預算/u);
+  assert.doesNotMatch(clarifiedExpenseTotal.message, /實際開支，還是你打算設定的預算/u);
 
   const instructions = phaseMessages({ phase: "understand_intent", text: "只供今次分析，不要保存。" });
   assert.ok(instructions.some((message) => message.role === "system" && message.content.includes("If the user's current message says not to save")));
 });
 
-test("a grouped financial fact candidate fallback says the data is still unsaved", () => {
+test("a read after a saved fact still acknowledges the exact current-state amount", () => {
+  const savedFact = {
+    fieldId: "as_is_monthly_income_self", value: "50000", unit: "currency_amount",
+    currency: "HKD", cadence: "monthly", status: "saved"
+  };
+  const response = normalizeMessage({ content: "已記錄本人每月收入。" }, "explain_tool_result", {
+    text: "更正：我每月薪金應該是 HKD 50,000，之前的 48,000 寫錯。",
+    toolResult: { result: { type: "financial-facts-summary", facts: [savedFact] } },
+    toolResults: [
+      { capabilityId: "financial_facts.prepare", result: { type: "financial-fact-save", status: "ok", fact: savedFact } },
+      { capabilityId: "financial_facts.list", result: { type: "financial-facts-summary", facts: [savedFact] } }
+    ]
+  });
+  assert.match(response.message, /本人每月收入：50,000 HKD/u);
+});
+
+test("a grouped financial fact fallback says it is unsaved without requesting confirmation", () => {
   const reply = normalizeMessage({ content: "" }, "explain_tool_result", {
     toolResult: { result: { type: "financial-fact-batch-candidate", status: "pending_confirmation", persisted: false } }
   });
-  assert.match(reply.message, /相關財務資料整理成一組候選/u);
-  assert.match(reply.message, /仍未保存/u);
-  assert.match(reply.message, /確認後才會一併加入計劃/u);
+  assert.match(reply.message, /尚未記錄/u);
+  assert.match(reply.message, /不必先確認或分類數值/u);
+});
+
+test("a purpose-only answer preserves the saved uncategorized monthly total without a second save", () => {
+  const reply = normalizeMessage({
+    tool_calls: [{
+      type: "function",
+      function: { name: "financial_facts.prepare_batch", arguments: JSON.stringify({ facts: [] }) }
+    }]
+  }, "understand_intent", {
+    text: "這是每月家庭開支預算總額，不是某一個分類。",
+    history: [
+      { role: "user", content: "家庭每月開支大約 HKD 44,000。" },
+      { role: "assistant", content: "已記錄：每月開支總額（未分類）：44,000 HKD。這筆每月總額是目前／平常的實際開支，還是你打算設定的預算？" }
+    ]
+  });
+  assert.equal(reply.type, "final");
+  assert.match(reply.message, /明白，這是每月預算總額/u);
+  assert.match(reply.message, /先前記錄仍保留為未分類的每月開支總額/u);
+  assert.match(reply.message, /尚未拆成分類預算/u);
+  assert.doesNotMatch(reply.message, /尚未記錄|沒有保存原先|預算還是實際/u);
+});
+
+test("a repeated saved amount with a newly stated currency updates that same fact", () => {
+  const reply = normalizeMessage({ content: "" }, "understand_intent", {
+    text: "20,000 是港幣每月支出預算總額。",
+    history: [
+      { role: "user", content: "我每月大概花 20,000。" },
+      { role: "assistant", content: "已記錄：每月開支總額（未分類）：20,000。這筆每月總額是目前／平常的實際開支，還是你打算設定的預算？" }
+    ]
+  });
+  assert.equal(reply.type, "tool_call");
+  assert.equal(reply.name, "financial_facts.prepare");
+  assert.equal(reply.arguments.fieldId, "as_is_monthly_expenses_total");
+  assert.equal(reply.arguments.value, "20000");
+  assert.equal(reply.arguments.currency, "HKD");
+  assert.equal(reply.arguments.cadence, "monthly");
+  assert.equal(reply.arguments.sourceExcerpt, "20,000 是港幣每月支出預算總額。");
+});
+
+test("a later cashflow overview cannot hide a successful budget save receipt", () => {
+  const reply = normalizeMessage({ content: "資料不足以比較預算和實際支出。" }, "explain_monthly_cashflow_overview", {
+    toolResult: { result: { type: "monthly-cashflow-overview", status: "ok" } },
+    toolResults: [
+      { capabilityId: "cashflow.record_monthly_budget_batch", result: { type: "monthly-cashflow-save", status: "saved", savedCount: 3, records: [
+        { label: "交通", amountMinor: "150000", currency: "HKD" },
+        { label: "日常必需品", amountMinor: "420000", currency: "HKD" }
+      ] } },
+      { capabilityId: "cashflow.get_monthly_overview", result: { type: "monthly-cashflow-overview", status: "ok" } }
+    ]
+  });
+  assert.match(reply.message, /月度分類預算已記錄在計劃中/u);
+  assert.match(reply.message, /交通 1,500 HKD/u);
+  assert.match(reply.message, /日常必需品 4,200 HKD/u);
+  assert.match(reply.message, /各項仍分開保留/u);
+  assert.doesNotMatch(reply.message, /資料不足以比較/u);
+});
+
+test("a mixed asset, liability and repayment save receipt names each amount and type", () => {
+  const reply = normalizeMessage({ content: "已記錄月供預算。" }, "explain_tool_result", {
+    toolResults: [
+      { capabilityId: "financial_items.prepare_batch", result: {
+        type: "financial-item-batch-save", status: "ok",
+        financialItems: [
+          { financialItemId: "item-deposit" },
+          { financialItemId: "item-loan" }
+        ],
+        financialItemRevisions: [
+          { financialItemId: "item-deposit", kind: "asset", label: "銀行存款" },
+          { financialItemId: "item-loan", kind: "liability", label: "貸款尚欠" }
+        ]
+      } },
+      { capabilityId: "balance_observations.prepare_batch", result: {
+        type: "balance-observation-batch-save", status: "ok",
+        observations: [
+          { financialItemId: "item-deposit", amountMinor: "30000000", currency: "HKD", asOfDate: "2026-11-25" },
+          { financialItemId: "item-loan", amountMinor: "50000000", currency: "HKD", asOfDate: "2026-11-25" }
+        ]
+      } },
+      { capabilityId: "cashflow.record_monthly_budget_batch", result: {
+        type: "monthly-cashflow-save", status: "saved", records: [
+          { label: "每月預算還款", amountMinor: "800000", currency: "HKD" }
+        ]
+      } }
+    ]
+  });
+
+  assert.match(reply.message, /銀行存款 300,000 HKD/u);
+  assert.match(reply.message, /貸款尚欠 500,000 HKD/u);
+  assert.match(reply.message, /每月預算還款 8,000 HKD/u);
+  assert.match(reply.message, /月度分類預算已記錄/u);
+});
+
+test("an unclassified monthly expense total fallback asks its meaning and does not allocate it", () => {
+  const reply = normalizeMessage({ content: "" }, "explain_tool_result", {
+    text: "每月開支是 30,000。",
+    toolResult: { result: {
+      type: "financial-fact-batch-candidate",
+      status: "pending_confirmation",
+      persisted: false,
+      candidate: { facts: [{ fieldId: "as_is_monthly_expenses_total", value: "30,000", currency: null, cadence: "monthly", certainty: "confirmed" }] }
+    } }
+  });
+  assert.match(reply.message, /每月總額尚未記錄/u);
+  assert.match(reply.message, /我不會自行分到各類/u);
+  assert.match(reply.message, /目前／平均實際開支，還是打算設定的預算/u);
+  assert.match(reply.message, /幣別等未提供資料會留空/u);
+  assert.match(reply.message, /尚未記錄/u);
+});
+
+test("an as-is financial fact candidate takes priority over saved budget coverage", () => {
+  const coverage = {
+    type: "budget-coverage",
+    fields: [{ fieldId: "monthly_income", label: "家庭每月實收收入", status: "not_provided" }]
+  };
+  const candidate = {
+    type: "financial-fact-batch-candidate",
+    status: "pending_confirmation",
+    persisted: false,
+    candidate: { facts: [
+      { fieldId: "as_is_monthly_income_self", value: "52,000", currency: null, cadence: "monthly", certainty: "confirmed" },
+      { fieldId: "as_is_monthly_income_partner", value: "36,000", currency: null, cadence: "monthly", certainty: "confirmed" },
+      { fieldId: "as_is_cash_on_hand", value: "2,400,000", currency: null, cadence: null, certainty: "estimate" }
+    ] }
+  };
+  const reply = normalizeMessage({ content: "" }, "explain_tool_result", {
+    text: "每月我 52,000，伴侶 36,000；手上現金約 2,400,000。",
+    toolResults: [
+      { capabilityId: "planning.get_coverage", result: coverage },
+      { capabilityId: "financial_facts.prepare_batch", result: candidate }
+    ]
+  });
+
+  assert.match(reply.message, /尚未記錄/u);
+  assert.match(reply.message, /不必先確認或分類數值/u);
+  assert.doesNotMatch(reply.message, /家庭每月實收收入尚未提供/u);
+});
+
+for (const effort of ["low", "high", "off"]) test("local Qwen template setting " + effort, async t => {
+  const config = { endpoint: "http://127.0.0.1:11434", modelId: "qwen4", reasoningEffort: effort };
+  const model = createLocalChatModel(config);
+  assert.equal(model.reasoningEffort, effort);
+  t.mock.method(globalThis, "fetch", async (_, options) => {
+    const body = JSON.parse(options.body);
+    assert.equal(body.reasoning_effort, effort === "off" ? undefined : effort);
+    assert.deepEqual(body.chat_template_kwargs, effort === "off" ? { enable_thinking: false } : { reasoning_effort: effort });
+    return Response.json({ choices: [{ message: { content: "{}" } }] });
+  });
+  const result = await model.complete({ phase: "execution_plan", text: "synthetic", tools: [] });
+  assert.equal(result.message, "{}");
+});
+
+test("local advisory override only disables thinking during evidence reply", async t => {
+  const model = createLocalChatModel({ endpoint: "http://127.0.0.1:11434", modelId: "qwen4",
+    reasoningEffort: "low", advisorThinkingOff: true });
+  const requests = [], metrics = [];
+  t.mock.method(globalThis, "fetch", async (_, options) => {
+    requests.push(JSON.parse(options.body));
+    return Response.json({ choices: [{ message: { content: "{}" } }] });
+  });
+  for (const phase of ["execution_plan","advisor_evidence","execution_plan"]) {
+    await model.complete({ phase, text: "synthetic", tools: [], toolResults: [], onPromptMetrics: m => metrics.push(m.localEffort) });
+  }
+  assert.deepEqual(requests.map(r => r.reasoning_effort), ["low", undefined, "low"]);
+  assert.deepEqual(requests.map(r => r.chat_template_kwargs), [{reasoning_effort:"low"}, {enable_thinking:false}, {reasoning_effort:"low"}]);
+  assert.deepEqual(metrics, ["low","off","low"]);
 });

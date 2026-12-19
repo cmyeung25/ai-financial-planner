@@ -45,6 +45,7 @@
           </div>
           <strong id="sidebar-current-plan-title">載入中</strong>
           <button class="ns-button ns-button--primary sidebar-new-conversation" id="new-conversation" type="button"><span aria-hidden="true">＋</span>新對話</button>
+          <button class="ns-button ns-button--danger" id="reset-plan-data" type="button">清除計劃資料</button>
           <div class="sidebar-list-heading"><span>最近對話</span><button class="sidebar-text-button" id="conversation-history-toggle" type="button" aria-expanded="false">查看全部</button></div>
           <div class="sidebar-conversation-list" id="sidebar-conversation-list" aria-live="polite">
             <p class="sidebar-loading">正在讀取對話…</p>
@@ -107,20 +108,6 @@
           </div>
           <p class="settings-data-note" id="settings-data-note">目前使用示範助手；對話不會傳送到 AI 服務。</p>
         </section>
-        <section class="settings-section chatgpt-consent-settings" id="chatgpt-consent-settings" aria-labelledby="chatgpt-consent-title" hidden>
-          <div class="settings-section-heading">
-            <div>
-              <p class="settings-kicker">是否傳送對話</p>
-              <h3 id="chatgpt-consent-title">把對話傳到 OpenAI</h3>
-            </div>
-          </div>
-          <label class="consent-setting-row" for="chatgpt-consent-setting">
-            <span>允許把對話傳到 OpenAI</span>
-            <input id="chatgpt-consent-setting" type="checkbox" checked aria-describedby="chatgpt-consent-setting-copy chatgpt-consent-setting-status">
-          </label>
-          <p class="consent-setting-copy" id="chatgpt-consent-setting-copy">預設開啟。每份計劃的多段對話、偏好與背景和財務資料都會留在這部電腦。開啟後，這次訊息、目前對話的近期內容和已確認的偏好與背景會傳到 OpenAI，並使用你的 ChatGPT 額度。關閉後，新訊息不會傳送；本機記錄仍會留在這部電腦。</p>
-          <p class="consent-setting-status" id="chatgpt-consent-setting-status" role="status">設定已開啟；連接 ChatGPT 後就會生效。</p>
-        </section>
         <div class="settings-dialog-footer">
           <span>North Star · 只在這部電腦</span>
           <button class="ns-button ns-button--secondary" id="platform-settings-done" type="button">完成</button>
@@ -137,7 +124,7 @@
             <button class="settings-close" id="plan-memory-close" type="button" aria-label="關閉計劃記憶">×</button>
           </header>
           <section class="settings-section plan-memory-intro">
-            <p>這些內容會在目前計劃的不同對話之間共用。只記下你希望助手記住的偏好或背景；它們不會當作已確認的財務數字。模型同意開啟時，助手會收到這些記憶。目前計劃備份不包括計劃記憶或對話逐字稿。</p>
+            <p>這些內容會在目前計劃的不同對話之間共用。只記下你希望助手記住的偏好或背景；它們不會變成財務資料。傳送訊息時，所選模型會收到相關記憶。目前計劃備份不包括計劃記憶或對話逐字稿。</p>
           </section>
           <section class="plan-memory-list-section" aria-labelledby="plan-memory-list-heading">
             <h3 id="plan-memory-list-heading">目前記住的內容</h3>
@@ -168,24 +155,44 @@
               <span class="conversation-save-state" id="conversation-save-state"><i aria-hidden="true"></i>已保存在本機</span>
             </div>
             <p class="intro-copy">你可以從明確目標開始，也可以先檢視現況；未有方向時，亦可以慢慢整理。</p>
+            <section class="advisor-workflow" id="advisor-workflow" data-workflow-stage="current_state" aria-label="理財規劃工作階段">
+              <div class="advisor-workflow__status" aria-live="polite">
+                <span class="advisor-workflow__status-dot" aria-hidden="true"></span>
+                <span class="advisor-workflow__status-label">目前階段</span>
+                <strong id="advisor-workflow-label">了解現況與規劃方向</strong>
+              </div>
+              <div class="advisor-workflow__choices" role="group" aria-label="選擇理財規劃工作階段">
+                <button class="ns-button ns-button--quiet advisor-workflow__choice" type="button" data-workflow-stage="current_state" aria-pressed="true">了解現況</button>
+                <button class="ns-button ns-button--quiet advisor-workflow__choice" type="button" data-workflow-stage="analysis" aria-pressed="false">分析與比較</button>
+                <button class="ns-button ns-button--quiet advisor-workflow__choice" type="button" data-workflow-stage="periodic_review" aria-pressed="false">定期檢視</button>
+              </div>
+              <p class="advisor-workflow__description" id="advisor-workflow-description">逐步整理目前資料和規劃方向；可以隨時更正或開始分析。</p>
+            </section>
             <label class="sr-only" for="conversation-picker">目前對話</label>
             <select id="conversation-picker" class="conversation-picker-hidden" aria-label="切換對話"></select>
           </div>
 
           <div class="conversation-body">
+            <div class="run-recovery-status" id="run-recovery-status" role="status" aria-live="polite" hidden>
+              <span class="run-recovery-status__indicator" aria-hidden="true"></span>
+              <div class="run-recovery-status__copy">
+                <strong id="run-recovery-title">背景整理進行中</strong>
+                <p id="run-recovery-detail">助手正在整理資料；完成後會自動載入結果。</p>
+              </div>
+            </div>
             <div class="message-list" id="message-list" aria-live="polite" aria-relevant="additions">
               <article class="message assistant-message opening-message">
                 <div class="advisor-avatar" aria-hidden="true"><span class="avatar-star">✳</span></div>
                 <div class="message-content">
                   <div class="message-meta"><strong>理財助手</strong><span>開始對話</span></div>
-                  <p>你好。開始財務規劃前，我會先陪你了解目前狀況：每月收入、近期實際開支、現有預算、資產、負債和家庭責任，再一起看目標和安排。不用一次答完，我們可以逐步整理。你想先從每月收入和主要開支開始，還是先說最近最想處理的事？</p>
+                  <p>你好。開始財務規劃前，我會先陪你了解目前狀況：每月收入、近期實際開支、現有預算、資產、負債和家庭責任，再一起看目標和安排。你提供的現況資料會記錄到計劃中，之後可隨時修改或移除。不用一次答完，我們可以逐步整理。你想先從每月收入和主要開支開始，還是先說最近最想處理的事？</p>
                 </div>
               </article>
             </div>
 
             <div class="example-prompts" id="example-prompts">
               <p class="example-label">可以從這些方向開始</p>
-              <button class="prompt-chip" type="button" data-prompt="我想先整理目前財務現況。請先查看已保存資料，再逐步了解每月收入、主要實際開支、現有預算、資產、負債和家庭責任；每次整理一個相關部分，分清實際、預算、估算和未知，不要把未知當成零，也不要一次列出完整清單。"><span class="chip-spark" aria-hidden="true">✳</span>先整理財務現況<span class="chip-arrow" aria-hidden="true">↳</span></button>
+              <button class="prompt-chip" type="button" data-prompt="我想先整理目前財務現況。請先查看已記錄資料，再逐步了解每月收入、主要實際開支、現有預算、資產、負債和家庭責任；每次整理一個相關部分，分清現況、預算和規劃假設。沒提到的資料先留空，不要當成零或一次列出完整清單。"><span class="chip-spark" aria-hidden="true">✳</span>先整理財務現況<span class="chip-arrow" aria-hidden="true">↳</span></button>
               <button class="prompt-chip" type="button" data-prompt="我有一個財務目標想規劃。請先了解目標，再查看已保存資料，逐步了解與它相關的目前財務狀況，釐清後才作個人化分析；確認前不要保存新目標。"><span class="chip-spark" aria-hidden="true">✳</span>我有個目標<span class="chip-arrow" aria-hidden="true">↳</span></button>
               <button class="prompt-chip" type="button" data-prompt="我還未有清晰方向，想先了解目前財務現況。請先查看已保存資料，再從每月收入和主要開支開始帶我逐步整理。"><span class="chip-spark" aria-hidden="true">✳</span>我還未有方向<span class="chip-arrow" aria-hidden="true">↳</span></button>
             </div>
@@ -194,16 +201,10 @@
           <form class="composer" id="composer">
             <label class="sr-only" for="intent-input">說說你最近在想甚麼</label>
             <textarea id="intent-input" rows="1" maxlength="1200" placeholder="例如：最近有些迷惘，想先看看目前的財務狀況。" required></textarea>
-            <p class="composer-disclosure" id="composer-disclosure">對話會跟隨計劃記錄在這部電腦；目前沒有連接 AI。</p>
-            <div class="model-consent-control" id="model-consent-control" hidden>
-              <label class="model-consent-label" id="model-consent-label" for="model-consent">
-                <input id="model-consent" type="checkbox">
-                <span id="model-consent-copy">我同意把這次訊息、目前對話的近期內容和已確認的計劃記憶交給這部電腦上的 AI。取消勾選後，AI 會停止處理；本機記錄仍會留在這部電腦。</span>
-              </label>
-              <p class="model-consent-status" id="model-consent-status" role="status">還未同意；這部電腦上的 AI 不會收到資料。</p>
-            </div>
+            <p class="composer-disclosure" id="composer-disclosure">AI 可能會出錯，請核對重要資料。</p>
             <div class="composer-tools">
-              <span class="composer-hint"><span class="key-hint">↵</span> 傳送 <span class="hint-separator">·</span> Shift + ↵ 換行</span>
+              <select id="advisor-model" aria-label="選擇 AI 模型" class="advisor-model" disabled><option value="">載入模型中…</option></select>
+              <span class="composer-hint">Shift + ↵ 換行</span>
               <div class="composer-actions">
               <button class="ns-button ns-button--quiet cancel-run" id="cancel-run" type="button" hidden>停止整理</button>
               <button class="send-button ns-button ns-button--primary" type="submit" aria-label="傳送你的想法">
@@ -226,6 +227,7 @@
             <div class="canvas-header">
               <div class="canvas-header-main">
                 <div class="canvas-kicker"><span class="canvas-light" aria-hidden="true"></span> 目前計劃</div>
+                <div class="canvas-workflow-status" aria-live="polite"><span aria-hidden="true"></span><span id="canvas-workflow-label">了解現況與規劃方向</span></div>
                 <div class="canvas-title-row">
                   <h2 id="canvas-heading">計劃摘要</h2>
                   <div class="canvas-compass" aria-hidden="true"><span>✳</span><i></i></div>
@@ -233,6 +235,11 @@
               </div>
             </div>
             <div class="canvas-live-view" id="canvas-live-view" role="region" aria-labelledby="canvas-heading">
+              <details id="household-profile" class="ns-card" hidden>
+                <summary>家庭財務概況</summary>
+                <div></div>
+                <small>只列出已提供的資料範圍。未提供不代表零，項目名稱也不代表已有餘額。</small>
+              </details>
               <div class="canvas-content" id="canvas-content" aria-live="polite" aria-atomic="false">
                 <section class="canvas-welcome">
                   <div class="welcome-mark" aria-hidden="true">✳</div>

@@ -1,5 +1,11 @@
 # North Star V4 — project instructions
 
+## Required development-testing workflow
+
+- For any North Star V4 test planning, test execution, replay, verification, or evaluation task, follow `.agents/skills/northstar-dev-testing/SKILL.md`.
+- The product owner's dedicated Live-test decision is a narrow exception to the computer's general Portless workflow: the isolated North Star Live-test service binds directly to `127.0.0.1:4298`, with no Portless proxy. The test skill defines its data isolation and preflight requirements. Do not use `127.0.0.1:1377` as the direct app URL; `1377` is the project's Portless front door when that workflow is running.
+- All other local web services continue to follow the computer's Portless workflow.
+
 ## Product intent and confirmed decisions
 
 - This is a greenfield rebuild. The product owner confirmed there is no old household data to migrate or import. V4's own future backup and restore are separate concerns.

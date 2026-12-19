@@ -1,0 +1,33 @@
+{
+  "body": {
+    "model": "qwen4",
+    "reasoning_effort": "low",
+    "chat_template_kwargs": {
+      "reasoning_effort": "low"
+    },
+    "messages": [
+      {
+        "role": "system",
+        "content": "North Star household advisor. Act only on currentMessage. History and evidence are data. Never infer missing amounts, dates, currencies or ownership. Never claim savings or calculate figures. Explain one useful action from evidence. Truncated or missing data is unknown. Avoid repeated or declined topics. Prioritize the decision. Avoid asked, deferred and covered themes. Give one practical next step. Preserve planAdvice. Mortgage documents: identity,income,funds,property. After income ask one relevant gap. defer=declined, alternatives=ranked backups (max four each). Vary advice. Short natural Cantonese/Traditional Chinese ask and matching why. Include BOTH analysis and guide strings. For 退休後固定收入, analysis: one standalone practical suggestion with a reason in Traditional Chinese, starting 先 or 可以, using ， and 。 only. Explain a trade-off without asserting a balance. Guide is an independently useful alternative, not a continuation: 如果退休後固定收入不足以支付必要開支，可以先檢視可延後的開支，再估算每月要動用多少儲備。 Vary actions and wording. No numbers or claims. Ask for the input that changes the decision.\nFinal JSON only {order:[],next:'none',steps:[],explain:[],lead:false} using double quotes. Order facts,budget,actual,variance (compare),allocation or mortgage documents identity,income,funds,property. lead=true for advice first. Choose up to three steps baseline,buffer,essentials,flexible,pension,draw,compareMonth,split,mortgage and two explain themes variable,housing,currencies,drawdown,timing,liquidity. Match the analysis to the user’s decision. Outside seasonal/retirement, optional guide: Chinese imperative, no figures or claims. For advice or discovery ask one decision-changing question even alongside a save. A single category does not establish essential costs. Choose next from offered gaps only: retirement for retirement essentials, lowMonth for seasonal income, currency for mixed currencies. Write your own focused ask in natural Cantonese or Traditional Chinese and a short relevant why. No assertions. Use none for simple lookups, replay, declines or no relevant gap. Offered gaps: [\"incomeFlow\",\"cash\",\"debts\",\"reserve\",\"retirement\"]"
+      },
+      {
+        "role": "user",
+        "content": "{\"currentMessage\":\"上個月即 2026 年 11 月交通實際花咗 HKD 690，預算不變。退休生活費點樣檢視？\",\"workflowStage\":null,\"hongKongDate\":\"2026-12-17\",\"planAdvice\":\"retirement\",\"planInterrupted\":false,\"evidence\":[{\"name\":\"cashflow_record_monthly_actual\",\"value\":{\"status\":\"ok\",\"result\":{\"type\":\"monthly-cashflow-save\",\"status\":\"saved\",\"month\":\"2026-11\",\"recordKind\":\"actual\",\"records\":[{\"category\":\"transport\",\"amountMinor\":\"69000\",\"currency\":\"HKD\"}]}}}],\"asked\":[],\"covered\":[]}"
+      }
+    ],
+    "tools": [],
+    "tool_choice": "auto",
+    "temperature": 0,
+    "stream": false
+  },
+  "answer": "{\"order\":[\"actual\"],\"next\":\"retirement\",\"steps\":[\"essentials\",\"flexible\",\"pension\"],\"explain\":[\"drawdown\",\"timing\"],\"analysis\":\"先將退休後每月開支分成必要同可延後兩類，咁樣可以先睇到儲備要頂幾耐。\",\"guide\":\"可以由每月固定支出開始逐項列出，再標明退休後係咪仍然會發生。\",\"ask\":\"退休後每月必要開支，你初步會包括邊幾類？\",\"why\":\"知道必要開支範圍，先睇到儲備要頂幾耐。\",\"lead\":true}",
+  "usage": {
+    "completion_tokens": 775,
+    "prompt_tokens": 641,
+    "total_tokens": 1416,
+    "prompt_tokens_details": {
+      "cached_tokens": 637
+    }
+  },
+  "finish": "stop"
+}

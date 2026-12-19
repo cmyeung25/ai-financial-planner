@@ -22,10 +22,11 @@ const scenarios = [
   {
     name: "shares a clear synthetic family budget",
     text: "請幫我記低：我哋家庭每月實收收入港幣 72,000 元，目前每月租金港幣 18,000 元，每月其他主要開支港幣 15,000 元。",
-    expectedTool: "intake.save_conversation_facts",
+    expectedTool: "financial_facts.prepare_batch",
     verify(result, snapshot) {
-      assert.equal(result.conversationFactSave?.status, "saved");
-      assert.deepEqual(Object.keys(snapshot.facts).sort(), ["current_rent", "monthly_commitments", "monthly_income"]);
+      assert.equal(result.financialFactSave?.type, "financial-fact-batch-save");
+      assert.deepEqual(snapshot.planning.financialFacts.filter((fact) => fact.status === "saved").map((fact) => fact.fieldId).sort(),
+        ["current_rent", "monthly_commitments", "monthly_income"]);
       assert.equal(snapshot.plan.revisionNumber, 1);
       assert.match(result.final.text, /記|已/u);
     }

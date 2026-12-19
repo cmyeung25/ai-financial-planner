@@ -1,0 +1,494 @@
+{
+  "status": "PASS",
+  "route": "ns-a3r-180bd7a6f4-write-then-second-model-error.localhost",
+  "baseUrl": "http://ns-a3r-180bd7a6f4-write-then-second-model-error.localhost:15457",
+  "nodePid": 44724,
+  "dataDirectory": "Z:\\northstar-v4\\.test-data\\g03-a3r-write-then-second-model-error-V5KWQW",
+  "servedFingerprint": "b04d7aa759d44202ba2c322c14626da3c93f181e8380e77114510fabd039de59",
+  "featureFlags": {
+    "expensePurposeScopeV2": true,
+    "harnessReliabilityV1": true,
+    "harnessMinimalContext": true,
+    "explicitBudgetForceMode": "shadow",
+    "replyContract": "strict"
+  },
+  "model": {
+    "provider": "scripted",
+    "providerCalls": 0,
+    "attempts": 3,
+    "failedAttempts": [
+      {
+        "event": "model_attempt_failed",
+        "attempt": 2,
+        "phase": "explain_monthly_cashflow_save",
+        "failureCategory": "runtime_error",
+        "incompleteReason": null
+      },
+      {
+        "event": "model_attempt_failed",
+        "attempt": 3,
+        "phase": "resume_interrupted_tool_run",
+        "failureCategory": "runtime_error",
+        "incompleteReason": null
+      }
+    ]
+  },
+  "runId": "run-4314183d-a287-4592-a12e-1fe8574143af",
+  "userText": "A3 合成資料：請保存三項每月預算：租樓 HKD 27,400、家用 HKD 8,260、交通 HKD 3,180。",
+  "submittedWrites": [
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-intake-trace@1.0.0",
+      "event": "tool_call_submitted",
+      "runId": "run-4314183d-a287-4592-a12e-1fe8574143af",
+      "toolCallId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466",
+      "step": 1,
+      "stepLimit": 10,
+      "capabilityId": "cashflow.record_monthly_budget_batch",
+      "dataVersionBefore": null,
+      "arguments": {
+        "keys": [
+          "entries",
+          "entries[0].amount",
+          "entries[0].categoryId",
+          "entries[0].customLabel",
+          "entries[0].flowType",
+          "entries[0].sourceExcerpt",
+          "entries[1].amount",
+          "entries[1].categoryId",
+          "entries[1].customLabel",
+          "entries[1].flowType",
+          "entries[1].sourceExcerpt",
+          "entries[2].amount",
+          "entries[2].categoryId",
+          "entries[2].customLabel",
+          "entries[2].flowType",
+          "entries[2].sourceExcerpt"
+        ],
+        "arrayCounts": {
+          "entries": 3
+        },
+        "stringLengths": {
+          "entries[0].customLabel": 2,
+          "entries[0].sourceExcerpt": 13,
+          "entries[1].sourceExcerpt": 12,
+          "entries[2].sourceExcerpt": 12
+        },
+        "scalarValueCount": 13
+      },
+      "intakeItems": [
+        {
+          "itemId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466:item:0",
+          "ordinal": 0,
+          "itemKind": "monthly_cashflow",
+          "recordKey": "recordId",
+          "capabilityId": "cashflow.record_monthly_budget_batch",
+          "source": {
+            "status": "matched",
+            "sourceMessageId": "message-b8dcc317-daf2-4f96-beae-2eab03225e2b",
+            "span": {
+              "start": 18,
+              "end": 31
+            },
+            "spanId": "b7a8037bab258b2ca1f24f06",
+            "candidates": []
+          },
+          "semantic": {
+            "categoryId": "housing",
+            "flowType": "expense",
+            "labelLength": 2,
+            "customLabel": "租樓",
+            "valuePresent": true,
+            "valueType": "string",
+            "amount": "27400",
+            "sourceExcerptLength": 13,
+            "sourceExcerpt": "租樓 HKD 27,400"
+          },
+          "sourceExcerpt": "租樓 HKD 27,400"
+        },
+        {
+          "itemId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466:item:1",
+          "ordinal": 1,
+          "itemKind": "monthly_cashflow",
+          "recordKey": "recordId",
+          "capabilityId": "cashflow.record_monthly_budget_batch",
+          "source": {
+            "status": "matched",
+            "sourceMessageId": "message-b8dcc317-daf2-4f96-beae-2eab03225e2b",
+            "span": {
+              "start": 32,
+              "end": 44
+            },
+            "spanId": "597569a33240d173669e756c",
+            "candidates": []
+          },
+          "semantic": {
+            "categoryId": "household",
+            "flowType": "expense",
+            "valuePresent": true,
+            "valueType": "string",
+            "amount": "8260",
+            "sourceExcerptLength": 12,
+            "sourceExcerpt": "家用 HKD 8,260"
+          },
+          "sourceExcerpt": "家用 HKD 8,260"
+        },
+        {
+          "itemId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466:item:2",
+          "ordinal": 2,
+          "itemKind": "monthly_cashflow",
+          "recordKey": "recordId",
+          "capabilityId": "cashflow.record_monthly_budget_batch",
+          "source": {
+            "status": "matched",
+            "sourceMessageId": "message-b8dcc317-daf2-4f96-beae-2eab03225e2b",
+            "span": {
+              "start": 45,
+              "end": 57
+            },
+            "spanId": "76e1f439efc17a17a6121ae4",
+            "candidates": []
+          },
+          "semantic": {
+            "categoryId": "transport",
+            "flowType": "expense",
+            "valuePresent": true,
+            "valueType": "string",
+            "amount": "3180",
+            "sourceExcerptLength": 12,
+            "sourceExcerpt": "交通 HKD 3,180"
+          },
+          "sourceExcerpt": "交通 HKD 3,180"
+        }
+      ],
+      "syntheticArguments": {
+        "entries": [
+          {
+            "flowType": "expense",
+            "categoryId": "housing",
+            "customLabel": "租樓",
+            "amount": "27400",
+            "sourceExcerpt": "租樓 HKD 27,400"
+          },
+          {
+            "flowType": "expense",
+            "categoryId": "household",
+            "customLabel": null,
+            "amount": "8260",
+            "sourceExcerpt": "家用 HKD 8,260"
+          },
+          {
+            "flowType": "expense",
+            "categoryId": "transport",
+            "customLabel": null,
+            "amount": "3180",
+            "sourceExcerpt": "交通 HKD 3,180"
+          }
+        ]
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "type": "diagnostic-trace",
+      "schemaVersion": "northstar-intake-trace@1.0.0",
+      "event": "tool_result",
+      "runId": "run-4314183d-a287-4592-a12e-1fe8574143af",
+      "toolCallId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466",
+      "step": 1,
+      "capabilityId": "cashflow.record_monthly_budget_batch",
+      "durationMs": 29,
+      "dataVersionBefore": null,
+      "dataVersionAfter": "rev-0001-60f716a1",
+      "deduplicated": false,
+      "result": {
+        "envelopeStatus": "ok",
+        "resultType": "monthly-cashflow-save",
+        "resultStatus": "saved",
+        "recordIds": {
+          "recordId": [
+            "monthly-cashflow-f7683b8f-8e75-4d63-996c-139add6c0e45",
+            "monthly-cashflow-e3987f5b-e0e1-4d49-8ac3-228deca275f0",
+            "monthly-cashflow-7247d17c-ab61-42be-ad3f-6d72ecc50386"
+          ],
+          "planRevisionId": [
+            "rev-0001-60f716a1"
+          ]
+        },
+        "recordCount": 3,
+        "fieldIds": [],
+        "categoryIds": [],
+        "errorKind": null
+      },
+      "itemReceipts": [
+        {
+          "itemId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466:item:0",
+          "toolCallId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466",
+          "capabilityId": "cashflow.record_monthly_budget_batch",
+          "ordinal": 0,
+          "recordIds": [
+            "monthly-cashflow-f7683b8f-8e75-4d63-996c-139add6c0e45"
+          ],
+          "receiptIds": [],
+          "revisionId": "rev-0001-60f716a1",
+          "sourceMessageId": "message-b8dcc317-daf2-4f96-beae-2eab03225e2b",
+          "sourceSpan": {
+            "start": 18,
+            "end": 31
+          },
+          "semanticKeys": [
+            "amountMinor",
+            "categoryId",
+            "currency",
+            "customLabel",
+            "flowType",
+            "month",
+            "recordKind"
+          ],
+          "semanticDigest": "EKv6UXN5m0OE_Z5imQNpEhkUXkEZJUCMes2DUUk16ZI",
+          "proof": "aLVCTWtlUiGSISVfASLmwmFwdHYm-DNS0wrgfRxP-N0",
+          "linkStatus": "matched"
+        },
+        {
+          "itemId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466:item:1",
+          "toolCallId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466",
+          "capabilityId": "cashflow.record_monthly_budget_batch",
+          "ordinal": 1,
+          "recordIds": [
+            "monthly-cashflow-e3987f5b-e0e1-4d49-8ac3-228deca275f0"
+          ],
+          "receiptIds": [],
+          "revisionId": "rev-0001-60f716a1",
+          "sourceMessageId": "message-b8dcc317-daf2-4f96-beae-2eab03225e2b",
+          "sourceSpan": {
+            "start": 32,
+            "end": 44
+          },
+          "semanticKeys": [
+            "amountMinor",
+            "categoryId",
+            "currency",
+            "customLabel",
+            "flowType",
+            "month",
+            "recordKind"
+          ],
+          "semanticDigest": "q8w_vd6w2yi2ID06U7ZuvGSHlmyu7wkMLNAx2z1DjEw",
+          "proof": "XTixgLQ6PIRMkj6B9UFHNg6bZClTZNwI733embFi2Ds",
+          "linkStatus": "matched"
+        },
+        {
+          "itemId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466:item:2",
+          "toolCallId": "call-4dc05b6e-4c1c-4be1-9fd9-e0c028f57466",
+          "capabilityId": "cashflow.record_monthly_budget_batch",
+          "ordinal": 2,
+          "recordIds": [
+            "monthly-cashflow-7247d17c-ab61-42be-ad3f-6d72ecc50386"
+          ],
+          "receiptIds": [],
+          "revisionId": "rev-0001-60f716a1",
+          "sourceMessageId": "message-b8dcc317-daf2-4f96-beae-2eab03225e2b",
+          "sourceSpan": {
+            "start": 45,
+            "end": 57
+          },
+          "semanticKeys": [
+            "amountMinor",
+            "categoryId",
+            "currency",
+            "customLabel",
+            "flowType",
+            "month",
+            "recordKind"
+          ],
+          "semanticDigest": "nTC9gj6XDe9FCQ16kAcQxu-N_mvguZfjKs40k0KdPxk",
+          "proof": "hDPfVGEo6eU7Nwf-ykQbM_kN3-W3OiQmQ36nxeh14GU",
+          "linkStatus": "matched"
+        }
+      ],
+      "syntheticResult": {
+        "type": "monthly-cashflow-save",
+        "status": "saved",
+        "recordKind": "budget",
+        "month": "2026-12",
+        "savedCount": 3,
+        "unchangedCount": 0,
+        "records": [
+          {
+            "recordId": "monthly-cashflow-f7683b8f-8e75-4d63-996c-139add6c0e45",
+            "categoryId": "housing",
+            "label": "租樓",
+            "amountMinor": "2740000",
+            "currency": "HKD",
+            "month": "2026-12"
+          },
+          {
+            "recordId": "monthly-cashflow-e3987f5b-e0e1-4d49-8ac3-228deca275f0",
+            "categoryId": "household",
+            "label": "家用及家庭開支",
+            "amountMinor": "826000",
+            "currency": "HKD",
+            "month": "2026-12"
+          },
+          {
+            "recordId": "monthly-cashflow-7247d17c-ab61-42be-ad3f-6d72ecc50386",
+            "categoryId": "transport",
+            "label": "交通",
+            "amountMinor": "318000",
+            "currency": "HKD",
+            "month": "2026-12"
+          }
+        ],
+        "planRevisionId": "rev-0001-60f716a1",
+        "replayed": false
+      }
+    }
+  ],
+  "terminal": {
+    "type": "result",
+    "terminalStatus": "incomplete",
+    "terminalOrigin": "assistant_persisted_and_read_back",
+    "persistenceStatus": "verified",
+    "assistantMessageId": "message-fd7ac54f-e732-4ff2-8260-daf860e26ef3",
+    "clientMessage": "【平台整理狀態】3 項已經 Store／回條核實保存；AI 回覆未能完成。請以 Canvas 中逐項狀態為準。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。"
+  },
+  "turnOutcome": {
+    "schemaVersion": "northstar-verified-expense-turn-outcome@1.0.0",
+    "planId": "plan-local-default",
+    "conversationId": "conversation-134b8e17-06b2-4b3e-a9cf-8522dce9a7ad",
+    "messageId": "message-b8dcc317-daf2-4f96-beae-2eab03225e2b",
+    "status": "partial",
+    "complete": false,
+    "providerIncomplete": true,
+    "readbackVerified": true,
+    "counts": {
+      "pending-captured": 0,
+      "classified-saved": 3,
+      "rejected": 0,
+      "conflict": 0,
+      "unresolved": 0,
+      "not-attempted": 0
+    },
+    "items": [
+      {
+        "capabilityId": "cashflow.record_monthly_budget_batch",
+        "status": "classified-saved",
+        "captureId": null,
+        "recordId": "monthly-cashflow-f7683b8f-8e75-4d63-996c-139add6c0e45",
+        "sourceMessageId": "message-b8dcc317-daf2-4f96-beae-2eab03225e2b",
+        "sourceVersion": null,
+        "recordVersion": null,
+        "receiptId": "planning-receipt-fd3f5370-95bc-4bb5-9cfa-2e46cc3f15f6",
+        "revisionId": "rev-0001-60f716a1",
+        "readbackVerified": true,
+        "label": "租樓",
+        "amountMinor": "2740000",
+        "currency": "HKD",
+        "recordKind": "budget",
+        "month": "2026-12",
+        "reason": null,
+        "toolCallId": null
+      },
+      {
+        "capabilityId": "cashflow.record_monthly_budget_batch",
+        "status": "classified-saved",
+        "captureId": null,
+        "recordId": "monthly-cashflow-e3987f5b-e0e1-4d49-8ac3-228deca275f0",
+        "sourceMessageId": "message-b8dcc317-daf2-4f96-beae-2eab03225e2b",
+        "sourceVersion": null,
+        "recordVersion": null,
+        "receiptId": "planning-receipt-82c9f686-b86d-45cc-a7bd-e75edd316f48",
+        "revisionId": "rev-0001-60f716a1",
+        "readbackVerified": true,
+        "label": "household",
+        "amountMinor": "826000",
+        "currency": "HKD",
+        "recordKind": "budget",
+        "month": "2026-12",
+        "reason": null,
+        "toolCallId": null
+      },
+      {
+        "capabilityId": "cashflow.record_monthly_budget_batch",
+        "status": "classified-saved",
+        "captureId": null,
+        "recordId": "monthly-cashflow-7247d17c-ab61-42be-ad3f-6d72ecc50386",
+        "sourceMessageId": "message-b8dcc317-daf2-4f96-beae-2eab03225e2b",
+        "sourceVersion": null,
+        "recordVersion": null,
+        "receiptId": "planning-receipt-9580c96e-ba36-46a1-bd21-7a3e7a88d30e",
+        "revisionId": "rev-0001-60f716a1",
+        "readbackVerified": true,
+        "label": "transport",
+        "amountMinor": "318000",
+        "currency": "HKD",
+        "recordKind": "budget",
+        "month": "2026-12",
+        "reason": null,
+        "toolCallId": null
+      }
+    ]
+  },
+  "storeReadback": {
+    "revisionId": "rev-0001-60f716a1",
+    "records": [
+      {
+        "recordId": "monthly-cashflow-f7683b8f-8e75-4d63-996c-139add6c0e45",
+        "customLabel": "租樓",
+        "amountMinor": "2740000",
+        "currency": "HKD",
+        "categoryId": "housing",
+        "recordKind": "budget",
+        "month": "2026-12",
+        "status": "saved"
+      },
+      {
+        "recordId": "monthly-cashflow-e3987f5b-e0e1-4d49-8ac3-228deca275f0",
+        "customLabel": null,
+        "amountMinor": "826000",
+        "currency": "HKD",
+        "categoryId": "household",
+        "recordKind": "budget",
+        "month": "2026-12",
+        "status": "saved"
+      },
+      {
+        "recordId": "monthly-cashflow-7247d17c-ab61-42be-ad3f-6d72ecc50386",
+        "customLabel": null,
+        "amountMinor": "318000",
+        "currency": "HKD",
+        "categoryId": "transport",
+        "recordKind": "budget",
+        "month": "2026-12",
+        "status": "saved"
+      }
+    ],
+    "receipts": [
+      {
+        "receiptId": "planning-receipt-fd3f5370-95bc-4bb5-9cfa-2e46cc3f15f6",
+        "entityId": "monthly-cashflow-f7683b8f-8e75-4d63-996c-139add6c0e45",
+        "command": "record-monthly-cashflow-batch"
+      },
+      {
+        "receiptId": "planning-receipt-82c9f686-b86d-45cc-a7bd-e75edd316f48",
+        "entityId": "monthly-cashflow-e3987f5b-e0e1-4d49-8ac3-228deca275f0",
+        "command": "record-monthly-cashflow-batch"
+      },
+      {
+        "receiptId": "planning-receipt-9580c96e-ba36-46a1-bd21-7a3e7a88d30e",
+        "entityId": "monthly-cashflow-7247d17c-ab61-42be-ad3f-6d72ecc50386",
+        "command": "record-monthly-cashflow-batch"
+      }
+    ],
+    "revisionContainsAllRecords": true,
+    "operationRevisionId": "rev-0001-60f716a1"
+  },
+  "persistedAssistant": {
+    "messageId": "message-fd7ac54f-e732-4ff2-8260-daf860e26ef3",
+    "turnId": "conversation-turn-22a91590-a629-46ab-b3f1-d8e6afdccf3e",
+    "terminalStatus": "incomplete",
+    "content": "【平台整理狀態】3 項已經 Store／回條核實保存；AI 回覆未能完成。請以 Canvas 中逐項狀態為準。\n\n【顧問回覆】此版本暫不顯示模型自由文字，因平台沒有逐句語意核實能力。"
+  },
+  "sseTerminalCount": 1,
+  "dataRemainsSaved": true
+}

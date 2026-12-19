@@ -22,7 +22,7 @@ test("production UI loads V4 tokens before shared primitives and page compositio
   assert.match(designLibraryHtml, new RegExp(`Design system v${version}\\b`, "u"));
 });
 
-test("ChatGPT account connection lives in platform settings while send consent stays in the composer", () => {
+test("ChatGPT account connection lives in platform settings with a composer model picker", () => {
   const settingsStart = indexHtml.indexOf('<dialog class="platform-settings"');
   const settingsEnd = indexHtml.indexOf("</dialog>", settingsStart);
   const composerStart = indexHtml.indexOf('<form class="composer"');
@@ -37,8 +37,9 @@ test("ChatGPT account connection lives in platform settings while send consent s
   assert.match(settingsMarkup, /id="check-chatgpt-model"/u);
   assert.match(settingsMarkup, /id="chatgpt-model-check-status"/u);
   assert.doesNotMatch(composerMarkup, /id="(?:connect|disconnect)-chatgpt"/u);
-  assert.match(composerMarkup, /id="model-consent"/u);
-  assert.match(composerMarkup, /id="open-settings-from-consent"/u);
+  assert.match(composerMarkup, /<select id="advisor-model"/u);
+  assert.match(composerMarkup, /AI 可能會出錯/u);
+  assert.doesNotMatch(indexHtml, /id="(?:model-consent|chatgpt-consent-setting)"/u);
 });
 
 test("production typography uses the responsive V4 font tokens", () => {
